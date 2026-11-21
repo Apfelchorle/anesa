@@ -14,6 +14,7 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&show, &hide, &sep, &check_updates, &sep, &quit])?;
 
     let _tray = TrayIconBuilder::new()
+        .icon(app.default_window_icon().cloned().unwrap())
         .menu(&menu)
         .tooltip("Hayase")
         .on_menu_event(|app, event| match event.id.as_ref() {
