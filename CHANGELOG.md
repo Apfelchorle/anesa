@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to this project (interface/).
+
+## 2026-11-30
+
+- feat: sync interface to upstream, add repo-tied update checker & changelog workflow (9c85d76)
+## 2026-11-21
+
+- Add anitorrent extension hosts to native proxy allowlist (04a5a2b)
+## 2026-11-21
+
+- fix: abnormally high polling rate [skip ci] (d854e17)
+## 2026-11-21
+
+- fix: build issue (f47a5bf)
+## 2026-11-21
+
+- [bugfix] fix cors issue (0ef4e75)
+## 2026-11-21
+
+- Implement live stream-tapped subtitle extraction (7579046)
+## 2026-11-20
+
+- f (aad2bb5)
+## 2026-11-20
+
+- ai bug fix no idea if this will work (6cfada9)
+## 2026-11-20
+
+- ai bug fix no idea if this will work (45d2052)
+## 2026-11-20
+
+- add sub logging fix ani list auth (18f0770)
+## 2026-11-20
+
+- fix subtitles & update icon (b883087)
+## 2026-11-20
+
+- fix subtitles & update icon (3ca6c18)
+## 2026-11-20
+
+- fix subtitles & update icon (4ce1817)
+## 2026-11-20
+
+- Handle idle detection denial and improve Windows disk space detection (be08056)
+## 2026-11-20
+
+- Proxy first-party extension hosts to avoid CORS in workers (1066484)
+## 2026-11-20
+
+- Strip AniList @_unmask directives before sending queries (a09a740)
+## 2026-11-20
+
+- Fix Tauri IPC CSP and proxy CORS-blocked metadata APIs (da5b631)
+## 2026-11-20
+
+- Vendor interface, remove update checks, and build without hayase-app dependency (3867a5a)
