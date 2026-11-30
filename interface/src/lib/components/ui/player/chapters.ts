@@ -1,6 +1,5 @@
 import { writable } from 'simple-store-svelte'
 
-import type { AnimeThemesResponse } from '#lib/modules/animethemes/types'
 import type { MediaInfo } from './util.ts'
 
 import { themes } from '#lib/modules/animethemes'
@@ -77,18 +76,18 @@ export default class Chapters {
   }
 
   // if an opening shows up for the first time for this episode, we dont want to skip!
-  async getFirstOccurences (promise: Promise<AnimeThemesResponse | null>) {
+  async getFirstOccurences (promise: ReturnType<typeof themes>) {
     const res = await promise
-    if (!res?.anime?.[0]?.animethemes) return { op: this.mediaInfo.episode === 1, ed: this.mediaInfo.episode === 1 }
+    if (!res[0]) return { op: this.mediaInfo.episode === 1, ed: this.mediaInfo.episode === 1 }
     const occurences = { op: false, ed: false }
-    for (const anime of res.anime) {
-      for (const theme of anime.animethemes ?? []) {
-        for (const entry of theme.animethemeentries ?? []) {
-          if (!entry.episodes) continue
-          const [first] = entry.episodes.split('-')
+    for (const { themes } of res) {
+      for (const { type, entries } of themes) {
+        for (const { episodes } of entries) {
+          if (!episodes) continue
+          const [first] = episodes.split('-')
           if (first && parseInt(first) === this.mediaInfo.episode) {
-            if (theme.type === 'OP') occurences.op = true
-            else if (theme.type === 'ED') occurences.ed = true
+            if (type === 'OP') occurences.op = true
+            else if (type === 'ED') occurences.ed = true
           }
         }
       }

@@ -308,12 +308,67 @@ pub fn accent_color() -> String {
     "#ffffff".into()
 }
 
-// --- Update checks (plugin scaffolded; wire to tauri-plugin-updater in a later pass) ---
+// --- Update checks (tied to Apfelchorle/anesa GitHub releases) ---
+
+static LATEST_RELEASE_URL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn version_newer(remote: &str, current: &str) -> bool {
+    let parse = |s: &str| -> Vec<u64> {
+        s.trim_start_matches('v')
+            .split('.')
+            .filter_map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok())
+            .collect()
+    };
+    let r = parse(remote);
+    let c = parse(current);
+    for i in 0..r.len().max(c.len()) {
+        let rv = r.get(i).copied().unwrap_or(0);
+        let cv = c.get(i).copied().unwrap_or(0);
+        if rv != cv {
+            return rv > cv;
+        }
+    }
+    false
+}
 
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<bool, String> {
-    let _ = app.emit(EVENT_UPDATE_PROGRESS, 0.0_f64);
-    Ok(false)
+    let current = app.package_info().version.to_string();
+    let client = reqwest::Client::builder()
+        .user_agent("anesa-updater")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = match client
+        .get("https://api.github.com/repos/Apfelchorle/anesa/releases/latest")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            log::warn!("update check failed: {e}");
+            return Ok(false);
+        }
+    };
+    if !resp.status().is_success() {
+        return Ok(false);
+    }
+    let json: serde_json::Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => {
+            log::warn!("update check parse failed: {e}");
+            return Ok(false);
+        }
+    };
+    let tag = json.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
+    let url = json.get("html_url").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let newer = version_newer(tag, &current);
+    if newer {
+        if let Some(u) = url {
+            *LATEST_RELEASE_URL.lock().unwrap() = Some(u);
+        }
+    }
+    let _ = app.emit(EVENT_UPDATE_PROGRESS, if newer { 0.0_f64 } else { 100.0_f64 });
+    Ok(newer)
 }
 
 #[tauri::command]
@@ -324,8 +379,12 @@ pub async fn update_ready(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub fn update_and_restart(app: AppHandle) {
-    let _ = app.emit(EVENT_UPDATE_PROGRESS, 100.0_f64);
-    app.restart();
+    let url = LATEST_RELEASE_URL
+        .lock()
+        .unwrap()
+        .clone()
+        .unwrap_or_else(|| "https://github.com/Apfelchorle/anesa/releases/latest".to_string());
+    let _ = app.opener().open_url(url, None::<String>);
 }
 
 #[allow(dead_code)]
