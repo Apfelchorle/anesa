@@ -4,6 +4,12 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- Rollback debug dependency (084e2d4)
+## 2026-12-01
+
+- Rollback debug dependency (0177621)
+## 2026-12-01
+
 - fix: updated pnpm & rust major versions (f85e374)
 ## 2026-12-01
 
