@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- feat: let users solve the AniList Cloudflare challenge once (2884ae4)
+## 2026-12-01
+
 - fix: proxy AniList images only after direct load fails (b404108)
 ## 2026-12-01
 
