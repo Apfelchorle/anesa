@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- chore: update svelte [skip ci] (eee1e5d)
+## 2026-12-01
+
 - Rollback debug dependency (084e2d4)
 ## 2026-12-01
 
