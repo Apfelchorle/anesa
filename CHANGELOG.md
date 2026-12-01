@@ -2,6 +2,9 @@
 
 All notable changes to this project (interface/).
 
+## 2026-12-01
+
+- feat: sync interface to upstream (download UI + mobile search modal) (fdc9792)
 ## 2026-11-30
 
 - feat: sync interface to upstream, add repo-tied update checker & changelog workflow (9c85d76)
