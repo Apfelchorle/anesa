@@ -75,7 +75,7 @@
 		"clsx": "^2.1.1",
 		"cobe": "github:thaunknown/cobe",
 		"date-fns": "^4.4.0",
-		"debug": "^4.4.1",
+		"debug": "4.4.1",
 		"doc999tor-fast-geoip": "^1.1.488",
 		"dompurify": "^3.5.0",
 		"events": "^3.3.0",

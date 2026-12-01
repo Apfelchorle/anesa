@@ -75,8 +75,8 @@ importers:
         specifier: ^4.4.0
         version: 4.4.0
       debug:
-        specifier: ^4.4.3
-        version: 4.4.3
+        specifier: 4.4.1
+        version: 4.4.1
       doc999tor-fast-geoip:
         specifier: ^1.1.488
         version: 1.1.488
@@ -1404,6 +1404,15 @@ packages:
 
   debug@3.2.7:
     resolution: {integrity: sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ==}
+    peerDependencies:
+      supports-color: '*'
+    peerDependenciesMeta:
+      supports-color:
+        optional: true
+
+  debug@4.4.1:
+    resolution: {integrity: sha512-KcKCqiftBJcZr++7ykoDIEwSa3XWowTfNPo92BYxjXiyYEVrUQh2aLyhxBCwww+heortUFxEJYcRzosstTEBYQ==}
+    engines: {node: '>=6.0'}
     peerDependencies:
       supports-color: '*'
     peerDependenciesMeta:
@@ -3212,7 +3221,7 @@ snapshots:
   '@eslint/config-array@0.21.2':
     dependencies:
       '@eslint/object-schema': 2.1.7
-      debug: 4.4.3
+      debug: 4.4.1
       minimatch: 3.1.5
     transitivePeerDependencies:
       - supports-color
@@ -3228,7 +3237,7 @@ snapshots:
   '@eslint/eslintrc@3.3.7':
     dependencies:
       ajv: 6.15.0
-      debug: 4.4.3
+      debug: 4.4.1
       espree: 10.4.0
       globals: 14.0.0
       ignore: 5.3.2
@@ -3554,7 +3563,7 @@ snapshots:
 
   '@thaunknown/simple-peer@9.12.1':
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.1
       err-code: 3.0.1
       get-browser-rtc: 1.1.0
       queue-microtask: 1.2.3
@@ -3961,7 +3970,7 @@ snapshots:
       chrome-dgram: 3.0.6
       clone: 2.1.2
       compact2string: 1.4.2
-      debug: 4.4.3
+      debug: 4.4.1
       ip: 1.1.9
       lru: 3.1.0
       minimist: 1.2.8
@@ -4182,6 +4191,10 @@ snapshots:
   date-fns@4.4.0: {}
 
   debug@3.2.7:
+    dependencies:
+      ms: 2.1.3
+
+  debug@4.4.1:
     dependencies:
       ms: 2.1.3
 
@@ -4526,7 +4539,7 @@ snapshots:
       ajv: 6.15.0
       chalk: 4.1.2
       cross-spawn: 7.0.6
-      debug: 4.4.3
+      debug: 4.4.1
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
