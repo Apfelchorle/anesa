@@ -7,6 +7,7 @@ mod security;
 mod settings;
 mod torrent;
 mod tray;
+mod verify;
 
 use player::PlayerState;
 use settings::{migrate_from_electron, AppSettings, SettingsState};
@@ -219,6 +220,7 @@ pub fn run() {
             commands::debug,
             commands::profile,
             proxy::proxy_fetch,
+            verify::open_anilist_verification,
         ]);
 
     builder
