@@ -6,12 +6,13 @@
 //! `fetch` for everything else (streaming, assets, extensions, etc.).
 
 use std::collections::HashMap;
+use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use reqwest::header::{
-    HeaderMap, HeaderName, HeaderValue, ACCEPT, ACCEPT_ENCODING, ACCEPT_LANGUAGE, LOCATION,
+    HeaderMap, HeaderName, HeaderValue, ACCEPT, ACCEPT_ENCODING, ACCEPT_LANGUAGE, COOKIE, LOCATION,
     REFERER, USER_AGENT,
 };
 use reqwest::{Client, Method, StatusCode, Url};
@@ -86,6 +87,31 @@ const ANILIST_IMAGE_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64
 const ANILIST_IMAGE_ACCEPT: &str =
     "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
 
+/// Clearance captured from a real WebView2 after the user solves Cloudflare's
+/// challenge for AniList's image CDN. Stored globally so the proxy can attach
+/// it (and the matching user agent) to AniList image requests.
+#[derive(Clone, Debug, Default)]
+pub struct AniListSession {
+    pub cookie: String,
+    pub user_agent: String,
+}
+
+static ANILIST_SESSION: OnceLock<Mutex<Option<AniListSession>>> = OnceLock::new();
+
+pub fn set_anilist_session(session: Option<AniListSession>) {
+    let lock = ANILIST_SESSION.get_or_init(|| Mutex::new(None));
+    if let Ok(mut guard) = lock.lock() {
+        *guard = session;
+    }
+}
+
+fn anilist_session() -> Option<AniListSession> {
+    ANILIST_SESSION
+        .get()
+        .and_then(|lock| lock.lock().ok())
+        .and_then(|guard| guard.clone())
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ProxyRequest {
     pub url: String,
@@ -158,7 +184,7 @@ fn header_allowed_for_host(name: &str, host: &str) -> bool {
     }
 }
 
-fn build_headers(input: &HashMap<String, String>, host: &str) -> HeaderMap {
+fn build_headers(input: &HashMap<String, String>, host: &str, session: Option<&AniListSession>) -> HeaderMap {
     let mut headers = HeaderMap::new();
     for (name, value) in input {
         let name = name.to_ascii_lowercase();
@@ -195,7 +221,24 @@ fn build_headers(input: &HashMap<String, String>, host: &str) -> HeaderMap {
     // bot management sees a normal browser request.
     if matches!(host, "s3.anilist.co" | "s4.anilist.co") {
         headers.insert(REFERER, HeaderValue::from_static("https://anilist.co/"));
-        headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+        if let Some(session) = session {
+            if !session.user_agent.is_empty() {
+                if let Ok(value) = HeaderValue::from_str(&session.user_agent) {
+                    headers.insert(USER_AGENT, value);
+                } else {
+                    headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+                }
+            } else {
+                headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+            }
+            if !session.cookie.is_empty() {
+                if let Ok(value) = HeaderValue::from_str(&session.cookie) {
+                    headers.insert(COOKIE, value);
+                }
+            }
+        } else {
+            headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+        }
         headers.insert(ACCEPT, HeaderValue::from_static(ANILIST_IMAGE_ACCEPT));
         headers.insert(ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9"));
         headers.insert("sec-fetch-dest", HeaderValue::from_static("image"));
@@ -291,7 +334,7 @@ pub async fn proxy_fetch(request: ProxyRequest) -> Result<ProxyResponse, String>
     let mut method = parse_method(&request.method)?;
     let mut body = decode_body(request.body_base64)?;
     let mut host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    let mut headers = build_headers(&request.headers, &host);
+    let mut headers = build_headers(&request.headers, &host, anilist_session().as_ref());
 
     for _ in 0..=MAX_REDIRECTS {
         let mut builder = client().request(method.clone(), url.clone());
@@ -320,7 +363,7 @@ pub async fn proxy_fetch(request: ProxyRequest) -> Result<ProxyResponse, String>
                 let next_host = url.host_str().unwrap_or_default().to_ascii_lowercase();
                 if next_host != host {
                     // Never carry credentials across an origin boundary.
-                    headers = build_headers(&request.headers, &next_host);
+                    headers = build_headers(&request.headers, &next_host, anilist_session().as_ref());
                     headers.remove(reqwest::header::AUTHORIZATION);
                     headers.remove("simkl-api-key");
                     host = next_host;
@@ -369,7 +412,7 @@ mod tests {
 
     #[test]
     fn forces_identity_encoding() {
-        let headers = build_headers(&HashMap::new(), "hayase.ani.zip");
+        let headers = build_headers(&HashMap::new(), "hayase.ani.zip", None);
         assert_eq!(headers.get(ACCEPT_ENCODING).unwrap(), "identity");
     }
 
@@ -379,7 +422,7 @@ mod tests {
         input.insert("Authorization".into(), "Bearer token".into());
         input.insert("Origin".into(), "http://tauri.localhost".into());
         input.insert("Cookie".into(), "secret=1".into());
-        let headers = build_headers(&input, "graphql.anilist.co");
+        let headers = build_headers(&input, "graphql.anilist.co", None);
         assert!(headers.contains_key("authorization"));
         assert!(!headers.contains_key("origin"));
         assert!(!headers.contains_key("cookie"));
@@ -391,27 +434,27 @@ mod tests {
         input.insert("Authorization".into(), "Bearer token".into());
         input.insert("simkl-api-key".into(), "key".into());
 
-        let anizip = build_headers(&input, "hayase.ani.zip");
+        let anizip = build_headers(&input, "hayase.ani.zip", None);
         assert!(!anizip.contains_key("authorization"));
         assert!(!anizip.contains_key("simkl-api-key"));
 
-        let simkl = build_headers(&input, "api.simkl.com");
+        let simkl = build_headers(&input, "api.simkl.com", None);
         assert!(simkl.contains_key("authorization"));
         assert!(simkl.contains_key("simkl-api-key"));
     }
 
     #[test]
     fn adds_anizip_referer_only_for_anizip() {
-        let headers = build_headers(&HashMap::new(), "hayase.ani.zip");
+        let headers = build_headers(&HashMap::new(), "hayase.ani.zip", None);
         assert_eq!(headers.get(REFERER).unwrap(), "https://hayase.watch/");
-        let headers = build_headers(&HashMap::new(), "api.aniskip.com");
+        let headers = build_headers(&HashMap::new(), "api.aniskip.com", None);
         assert!(!headers.contains_key(REFERER));
     }
 
     #[test]
     fn uses_browser_profile_for_anilist_images() {
         for host in ["s3.anilist.co", "s4.anilist.co"] {
-            let headers = build_headers(&HashMap::new(), host);
+            let headers = build_headers(&HashMap::new(), host, None);
             assert_eq!(headers.get(REFERER).unwrap(), "https://anilist.co/");
             assert_eq!(headers.get(USER_AGENT).unwrap(), ANILIST_IMAGE_USER_AGENT);
             assert_eq!(headers.get(ACCEPT).unwrap(), ANILIST_IMAGE_ACCEPT);
@@ -420,9 +463,20 @@ mod tests {
             assert_eq!(headers.get("sec-fetch-mode").unwrap(), "no-cors");
             assert_eq!(headers.get("sec-fetch-site").unwrap(), "same-site");
         }
-        let headers = build_headers(&HashMap::new(), "graphql.anilist.co");
+        let headers = build_headers(&HashMap::new(), "graphql.anilist.co", None);
         assert!(!headers.contains_key(REFERER));
         assert!(!headers.contains_key(USER_AGENT));
+    }
+
+    #[test]
+    fn attaches_session_cookie_and_ua() {
+        let session = AniListSession {
+            cookie: "cf_clearance=abc; __cf_bm=def".to_string(),
+            user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36".to_string(),
+        };
+        let headers = build_headers(&HashMap::new(), "s4.anilist.co", Some(&session));
+        assert_eq!(headers.get(COOKIE).unwrap(), "cf_clearance=abc; __cf_bm=def");
+        assert_eq!(headers.get(USER_AGENT).unwrap(), "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
     }
 
     #[test]

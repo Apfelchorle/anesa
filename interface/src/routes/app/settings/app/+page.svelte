@@ -6,6 +6,7 @@
   import { SingleCombo } from '#lib/components/ui/combobox'
   import { Switch } from '#lib/components/ui/switch'
   import urqlClient, { storage } from '#lib/modules/anilist/urql-client'
+  import { unlockAniListImages } from '#lib/modules/images'
   import native from '#lib/modules/native'
   import { settings, SUPPORTS, debug } from '#lib/modules/settings'
   import { readFile, saveFile } from '#lib/utils'
@@ -67,6 +68,17 @@
       })
     }
   }
+
+  async function verifyAniListImages () {
+    try {
+      await unlockAniListImages()
+    } catch (error) {
+      const err = error as Error
+      toast.error('AniList verification failed', {
+        description: err.message || 'Could not verify AniList images.'
+      })
+    }
+  }
 </script>
 
 <div class='font-weight-bold text-xl font-bold'>App Settings</div>
@@ -86,6 +98,10 @@
     Reset EVERYTHING To Default
   </Button>
 </div>
+
+<SettingCard title='Verify AniList Images' description='AniList image CDN is protected by Cloudflare. If covers or avatars fail to load, open a verification window, solve the challenge, and reload the app.'>
+  <Button on:click={verifyAniListImages} class='btn btn-primary font-bold'>Verify</Button>
+</SettingCard>
 
 <div class='font-weight-bold text-xl font-bold'>Debug Settings</div>
 <SettingCard title='Logging Levels' description='Enable logging of specific parts of the app. These logs are saved to %appdata$/Hayase/logs/main.log or ~/config/Hayase/logs/main.log.'>

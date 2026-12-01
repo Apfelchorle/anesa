@@ -72,9 +72,8 @@ export async function resolveImage (src: string | null | undefined): Promise<str
       const blob = await response.blob()
       if (!blob.type.startsWith('image/')) throw new Error(`Unexpected image content type: ${blob.type}`)
       return remember(src, URL.createObjectURL(blob))
-    } catch {
-      // Do not route failed images through a third-party proxy. The webview
-      // gets a second chance to load the CDN URL directly without a referer.
+    } catch (error) {
+      console.warn('AniList image fallback failed', src, error)
       return src
     } finally {
       pending.delete(src)
@@ -83,4 +82,23 @@ export async function resolveImage (src: string | null | undefined): Promise<str
 
   pending.set(src, request)
   return await request
+}
+
+export function clearImageCache (): void {
+  for (const value of resolved.values()) {
+    if (value.startsWith('blob:')) URL.revokeObjectURL(value)
+  }
+  resolved.clear()
+  pending.clear()
+}
+
+export async function unlockAniListImages (): Promise<void> {
+  if (!native.isApp) throw new Error('Not running in the app')
+  const tauri = (globalThis as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: unknown) => Promise<unknown> } } }).__TAURI__
+  const internals = (globalThis as { __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__
+  const invoke = tauri?.core?.invoke ?? internals?.invoke
+  if (!invoke) throw new Error('Tauri invoke unavailable')
+  await invoke('open_anilist_verification')
+  clearImageCache()
+  location.reload()
 }
