@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- chore: fix lockfile (b44b9a0)
+## 2026-12-01
+
 - chore: update svelte [skip ci] (eee1e5d)
 ## 2026-12-01
 
