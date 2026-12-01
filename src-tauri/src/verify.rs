@@ -34,9 +34,12 @@ pub async fn open_anilist_verification(app: AppHandle) -> Result<String, String>
     .map_err(|e| e.to_string())?;
 
     let (close_tx, close_rx) = tokio::sync::oneshot::channel();
+    let close_tx = std::sync::Arc::new(std::sync::Mutex::new(Some(close_tx)));
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::Destroyed = event {
-            let _ = close_tx.send(());
+            if let Some(tx) = close_tx.lock().ok().and_then(|mut guard| guard.take()) {
+                let _ = tx.send(());
+            }
         }
     });
 
