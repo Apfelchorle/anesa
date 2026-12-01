@@ -59,6 +59,7 @@
 		"@fontsource/geist-mono": "^5.3.0",
 		"@lucide/svelte": "^1.83.0",
 		"@prgm/sveltekit-progress-bar": "3.0.2",
+		"@tauri-apps/plugin-dialog": "^2.9.0",
 		"@thaunknown/web-irc": "^1.0.3",
 		"@urql/core": "^6.0.3",
 		"@urql/exchange-auth": "^3.0.0",
