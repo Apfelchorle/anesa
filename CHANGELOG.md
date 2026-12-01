@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- fix: dependency mismatch (212dee3)
+## 2026-12-01
+
 - chore: fix lockfile (b44b9a0)
 ## 2026-12-01
 
