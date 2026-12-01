@@ -1,0 +1,16 @@
+# Dependencies
+node_modules
+interface/node_modules
+
+# Build outputs
+src-tauri/target
+interface/build
+interface/.svelte-kit
+
+# VCS
+.git
+
+# Logs / env
+*.log
+.env
+.env.*
