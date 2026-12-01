@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- fix: resolve pre-existing svelte-check errors (09efc85)
+## 2026-12-01
+
 - feat: let users solve the AniList Cloudflare challenge once (2884ae4)
 ## 2026-12-01
 
