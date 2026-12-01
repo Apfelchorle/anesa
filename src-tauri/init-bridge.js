@@ -21,6 +21,8 @@
   var PROXY_HOSTS = {
     'graphql.anilist.co': true,
     'anilist.co': true,
+    's3.anilist.co': true,
+    's4.anilist.co': true,
     'hayase.ani.zip': true,
     'api.animethemes.moe': true,
     'api.aniskip.com': true,

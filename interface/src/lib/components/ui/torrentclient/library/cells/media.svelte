@@ -1,4 +1,5 @@
 <script lang='ts'>
+  import { Load } from '#lib/components/ui/img'
   import { client } from '#lib/modules/anilist'
 
   export let mediaID: number | undefined
@@ -19,7 +20,7 @@
 {:else if $query?.data?.Media}
   <div class='flex items-center gap-3 min-w-0 w-full'>
     {#if $query.data.Media.coverImage?.medium}
-      <img src={$query.data.Media.coverImage.medium} alt='' class='h-12 w-8 shrink-0 rounded object-cover' decoding='async' loading='lazy' />
+      <Load src={$query.data.Media.coverImage.medium} alt='' class='h-12 w-8 shrink-0 rounded object-cover' />
     {/if}
     <div class='min-w-0'>
       <div class='truncate font-medium'>{$query.data.Media.title?.userPreferred ?? 'TBA'}</div>
