@@ -26,9 +26,7 @@ try {
     // Permission may be denied (common in WebView2/Tauri on Windows). Treat as non-fatal.
     const start = async () => {
       try {
-        // @ts-expect-error non-standard API
-        if (typeof IdleDetectorCtor.requestPermission === 'function') {
-          // @ts-expect-error non-standard API
+        if (typeof IdleDetectorCtor?.requestPermission === 'function') {
           const perm = await IdleDetectorCtor.requestPermission()
           if (perm === 'denied') return
         }
@@ -42,7 +40,7 @@ try {
         idleDetector = { userState: 'active', screenState: 'unlocked' }
       }
     }
-    void start()
+    start()
   }
 } catch (error) {
   console.warn('Idle detection unavailable:', error)

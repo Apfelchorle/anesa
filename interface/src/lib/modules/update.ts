@@ -2,7 +2,7 @@ import native from './native'
 
 export const outdatedComponent = (async (): Promise<'ui' | 'client' | undefined> => {
   try {
-    const hasUpdate = await native.checkUpdate()
+    const hasUpdate = (await native.checkUpdate()) as unknown as boolean
     if (hasUpdate) return 'client'
   } catch (error) {
     console.error('Failed to check for updates', error)

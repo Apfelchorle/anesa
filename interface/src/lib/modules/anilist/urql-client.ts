@@ -112,7 +112,7 @@ export default new class URQLClient extends Client {
     const challenge = verifier
     const { code, state: returnedState } = await native.authAL(
       `https://anilist.co/api/v2/oauth/authorize?response_type=code&client_id=${get(anilistClientID)}&state=${state}&code_challenge=${challenge}&code_challenge_method=plain&redirect_uri=${encodeURIComponent(redirect)}`
-    )
+    ) as unknown as { code: string, state: string }
     if (returnedState && returnedState !== state) throw new Error('AniList OAuth state mismatch')
 
     const tokenRes = await fetch('https://anilist.co/api/v2/oauth/token', {
