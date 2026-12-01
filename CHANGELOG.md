@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-01
 
+- fix: updated pnpm & rust major versions (f85e374)
+## 2026-12-01
+
 - feat: sync interface to upstream (download UI + mobile search modal) (fdc9792)
 ## 2026-11-30
 
