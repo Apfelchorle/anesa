@@ -98,4 +98,15 @@ await window.native.addTorrent('abc', 21, 3, false)
 const addCall = calls.find(c => c.cmd === 'add_torrent')
 assert.deepEqual(addCall.args, { id: 'abc', mediaId: 21, episode: 3, background: false })
 
+// AniList's image CDN is proxied as well, so the interface can load covers
+// through Rust when Cloudflare challenges a plain webview image request.
+res = await window.fetch('https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx179950-g95odyBfYEbU.jpg', {
+  headers: { Accept: 'image/avif,image/webp,image/*,*/*;q=0.8' }
+})
+assert.equal(res.status, 200)
+const imageCall = calls.at(-1)
+assert.equal(imageCall.cmd, 'proxy_fetch')
+assert.equal(imageCall.args.request.url, 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx179950-g95odyBfYEbU.jpg')
+assert.equal(imageCall.args.request.headers.accept, 'image/avif,image/webp,image/*,*/*;q=0.8')
+
 console.log('bridge shim tests passed')

@@ -9,6 +9,7 @@
   import type { DataBodyRow } from 'svelte-headless-table'
   import type { SelectedRowsState } from 'svelte-headless-table/plugins'
 
+  import { Load } from '#lib/components/ui/img'
   import * as Table from '#lib/components/ui/table'
   import { client } from '#lib/modules/anilist'
   import { cn, fastPrettyBytes } from '#lib/utils'
@@ -46,7 +47,7 @@
       {#if $query.data?.Media}
         <div class='flex items-center gap-3 min-w-0 w-full text-foreground'>
           {#if $query.data.Media.coverImage?.medium}
-            <img src={$query.data.Media.coverImage.medium} alt='' class='h-12 w-8 shrink-0 rounded object-cover' decoding='async' loading='lazy' />
+            <Load src={$query.data.Media.coverImage.medium} alt='' class='h-12 w-8 shrink-0 rounded object-cover' />
           {/if}
           <div class='truncate font-medium'>{$query.data.Media.title?.userPreferred ?? 'TBA'}</div>
         </div>

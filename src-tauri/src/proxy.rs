@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use reqwest::header::{
-    HeaderMap, HeaderName, HeaderValue, ACCEPT_ENCODING, LOCATION, REFERER,
+    HeaderMap, HeaderName, HeaderValue, ACCEPT, ACCEPT_ENCODING, ACCEPT_LANGUAGE, LOCATION,
+    REFERER, USER_AGENT,
 };
 use reqwest::{Client, Method, StatusCode, Url};
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,10 @@ use serde::{Deserialize, Serialize};
 const ALLOWED_PROXY_HOSTS: &[&str] = &[
     "graphql.anilist.co",
     "anilist.co",
+    // AniList's image CDN. WebView2 image requests can be challenged by
+    // Cloudflare, so the interface fetches these through this proxy instead.
+    "s3.anilist.co",
+    "s4.anilist.co",
     "hayase.ani.zip",
     "api.animethemes.moe",
     "api.aniskip.com",
@@ -73,6 +78,13 @@ const MAX_REQUEST_BYTES: usize = 12 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
 const MAX_HEADER_VALUE_BYTES: usize = 8 * 1024;
+
+/// AniList's image CDN is fronted by Cloudflare's bot management. Use a normal
+/// browser request profile for these hosts instead of the app's API user agent,
+/// while keeping the fixed AniList referer that avoids hotlink challenges.
+const ANILIST_IMAGE_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+const ANILIST_IMAGE_ACCEPT: &str =
+    "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
 
 #[derive(Debug, Deserialize)]
 pub struct ProxyRequest {
@@ -175,6 +187,20 @@ fn build_headers(input: &HashMap<String, String>, host: &str) -> HeaderMap {
     // host-specific header; the webview's own referer is never forwarded.
     if host == "hayase.ani.zip" && !headers.contains_key(REFERER) {
         headers.insert(REFERER, HeaderValue::from_static("https://hayase.watch/"));
+    }
+
+    // AniList's image CDN expects image requests to originate from AniList.
+    // Never forward the webview's `http://tauri.localhost` referer. The
+    // remaining headers mimic an image embedded on anilist.co so Cloudflare's
+    // bot management sees a normal browser request.
+    if matches!(host, "s3.anilist.co" | "s4.anilist.co") {
+        headers.insert(REFERER, HeaderValue::from_static("https://anilist.co/"));
+        headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+        headers.insert(ACCEPT, HeaderValue::from_static(ANILIST_IMAGE_ACCEPT));
+        headers.insert(ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9"));
+        headers.insert("sec-fetch-dest", HeaderValue::from_static("image"));
+        headers.insert("sec-fetch-mode", HeaderValue::from_static("no-cors"));
+        headers.insert("sec-fetch-site", HeaderValue::from_static("same-site"));
     }
 
     headers
@@ -328,6 +354,7 @@ mod tests {
     fn allows_known_hosts_only() {
         assert!(validate_proxy_url("https://hayase.ani.zip/v1/episodes?anilist_id=21").is_ok());
         assert!(validate_proxy_url("https://graphql.anilist.co").is_ok());
+        assert!(validate_proxy_url("https://s4.anilist.co/file/anilistcdn/").is_ok());
         assert!(validate_proxy_url("https://example.com/").is_err());
         assert!(validate_proxy_url("https://hayase.ani.zip.evil.example/").is_err());
     }
@@ -379,6 +406,23 @@ mod tests {
         assert_eq!(headers.get(REFERER).unwrap(), "https://hayase.watch/");
         let headers = build_headers(&HashMap::new(), "api.aniskip.com");
         assert!(!headers.contains_key(REFERER));
+    }
+
+    #[test]
+    fn uses_browser_profile_for_anilist_images() {
+        for host in ["s3.anilist.co", "s4.anilist.co"] {
+            let headers = build_headers(&HashMap::new(), host);
+            assert_eq!(headers.get(REFERER).unwrap(), "https://anilist.co/");
+            assert_eq!(headers.get(USER_AGENT).unwrap(), ANILIST_IMAGE_USER_AGENT);
+            assert_eq!(headers.get(ACCEPT).unwrap(), ANILIST_IMAGE_ACCEPT);
+            assert_eq!(headers.get(ACCEPT_LANGUAGE).unwrap(), "en-US,en;q=0.9");
+            assert_eq!(headers.get("sec-fetch-dest").unwrap(), "image");
+            assert_eq!(headers.get("sec-fetch-mode").unwrap(), "no-cors");
+            assert_eq!(headers.get("sec-fetch-site").unwrap(), "same-site");
+        }
+        let headers = build_headers(&HashMap::new(), "graphql.anilist.co");
+        assert!(!headers.contains_key(REFERER));
+        assert!(!headers.contains_key(USER_AGENT));
     }
 
     #[test]
