@@ -14,6 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::events::{EVENT_ERROR, EVENT_TORRENT_SUBTITLE, EVENT_UPDATE_PROGRESS};
+use crate::net::NetState;
 use crate::player::PlayerState;
 use crate::security::{
     resolve_macos_app, validate_download_dir, validate_external_url, validate_infohash,
@@ -222,9 +223,24 @@ pub async fn update_settings(
 }
 
 #[tauri::command]
-pub fn set_doh(settings: State<'_, SettingsState>, dns: String) -> AppSettings {
-    // Persisted for the Rust networking layer; DoH resolution is not wired yet.
-    settings.update(|s| s.doh = Some(dns))
+pub fn set_doh(
+    settings: State<'_, SettingsState>,
+    net: State<'_, NetState>,
+    dns: String,
+) -> Result<AppSettings, String> {
+    let dns = dns.trim();
+    let doh = if dns.is_empty() { None } else { Some(dns) };
+    net.set_doh(doh)?;
+    Ok(settings.update(|s| s.doh = doh.map(str::to_string)))
+}
+
+#[tauri::command]
+pub fn enable_cors(net: State<'_, NetState>, urls: Vec<String>) -> Result<Vec<String>, String> {
+    let added = net.cors().add_urls(&urls)?;
+    if !added.is_empty() {
+        log::info!("Enabled CORS proxy hosts: {}", added.join(", "));
+    }
+    Ok(added)
 }
 
 #[tauri::command]
@@ -332,12 +348,9 @@ fn version_newer(remote: &str, current: &str) -> bool {
 }
 
 #[tauri::command]
-pub async fn check_update(app: AppHandle) -> Result<bool, String> {
+pub async fn check_update(app: AppHandle, net: State<'_, NetState>) -> Result<bool, String> {
     let current = app.package_info().version.to_string();
-    let client = reqwest::Client::builder()
-        .user_agent("anesa-updater")
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = net.clients().updater.clone();
     let resp = match client
         .get("https://api.github.com/repos/Apfelchorle/anesa/releases/latest")
         .send()

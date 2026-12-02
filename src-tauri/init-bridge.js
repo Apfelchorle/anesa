@@ -456,7 +456,13 @@
     pluginPopup: function () { return Promise.resolve() },
 
     // --- OS/media integration (browser fallbacks / stubs) ---
-    enableCORS: function () { return Promise.resolve() },
+    enableCORS: function (urls) {
+      return invoke('enable_cors', { urls: urls || [] }).then(function (added) {
+        if (Array.isArray(added)) {
+          for (var i = 0; i < added.length; i++) PROXY_HOSTS[added[i]] = true
+        }
+      })
+    },
     setExperimentalGPU: function () { return Promise.resolve() },
     transparency: function () { return Promise.resolve() },
     toggleDiscordDetails: function () { return Promise.resolve() },

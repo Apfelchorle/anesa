@@ -1,14 +1,14 @@
 //! Controlled fetch proxy for first-party APIs that do not send CORS headers.
 //!
 //! This is deliberately **not** a general-purpose proxy. Only exact hosts in
-//! [`ALLOWED_PROXY_HOSTS`] may be reached, credentials in URLs are rejected,
-//! and requests/responses are size-limited. The webview keeps using normal
-//! `fetch` for everything else (streaming, assets, extensions, etc.).
+//! [`ALLOWED_PROXY_HOSTS`] or the runtime CORS allowlist may be reached,
+//! credentials in URLs are rejected, and requests/responses are size-limited.
+//! The webview keeps using normal `fetch` for everything else (streaming,
+//! assets, extensions, etc.).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::OnceLock;
-use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use reqwest::header::{
@@ -17,6 +17,9 @@ use reqwest::header::{
 };
 use reqwest::{Client, Method, StatusCode, Url};
 use serde::{Deserialize, Serialize};
+use tauri::State;
+
+use crate::net::{CorsAllowlist, NetState};
 
 /// Hosts used by the first-party interface that are known to be CORS-blocked.
 /// Keep this in sync with `PROXY_HOSTS` in `src-tauri/init-bridge.js` and the
@@ -135,21 +138,7 @@ fn default_method() -> String {
     "GET".to_string()
 }
 
-fn client() -> &'static Client {
-    static CLIENT: OnceLock<Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        Client::builder()
-            .timeout(Duration::from_secs(30))
-            .connect_timeout(Duration::from_secs(10))
-            // Redirects are followed manually so every hop is revalidated.
-            .redirect(reqwest::redirect::Policy::none())
-            .user_agent("Hayase/0.1 (+https://github.com/Apfelchorle/anesa)")
-            .build()
-            .expect("failed to build proxy HTTP client")
-    })
-}
-
-fn validate_proxy_url(raw: &str) -> Result<Url, String> {
+fn validate_proxy_url(raw: &str, cors: &CorsAllowlist) -> Result<Url, String> {
     let url = Url::parse(raw).map_err(|_| "Invalid proxy URL".to_string())?;
     if url.scheme() != "https" {
         return Err("Proxy only allows https URLs".into());
@@ -161,7 +150,7 @@ fn validate_proxy_url(raw: &str) -> Result<Url, String> {
         .host_str()
         .ok_or_else(|| "Proxy URL is missing a host".to_string())?
         .to_ascii_lowercase();
-    if !ALLOWED_PROXY_HOSTS.iter().any(|allowed| *allowed == host) {
+    if !ALLOWED_PROXY_HOSTS.iter().any(|allowed| *allowed == host) && !cors.contains(&host) {
         return Err(format!("Proxy host is not allowed: {host}"));
     }
     if url.port().is_some_and(|port| port != 443) {
@@ -173,23 +162,35 @@ fn validate_proxy_url(raw: &str) -> Result<Url, String> {
 /// Credentials are scoped to the API that issued them. A compromised renderer
 /// (or a redirected request) must not be able to replay a token against another
 /// allowlisted host.
-fn header_allowed_for_host(name: &str, host: &str) -> bool {
+fn header_allowed_for_host(name: &str, host: &str, dynamic: bool) -> bool {
     match name {
-        "authorization" => matches!(
-            host,
-            "graphql.anilist.co" | "anilist.co" | "api.myanimelist.net" | "api.simkl.com" | "kitsu.app"
-        ),
+        "authorization" => {
+            dynamic
+                || matches!(
+                    host,
+                    "graphql.anilist.co"
+                        | "anilist.co"
+                        | "api.myanimelist.net"
+                        | "api.simkl.com"
+                        | "kitsu.app"
+                )
+        }
         "simkl-api-key" | "client-id" => host == "api.simkl.com",
         _ => true,
     }
 }
 
-fn build_headers(input: &HashMap<String, String>, host: &str, session: Option<&AniListSession>) -> HeaderMap {
+fn build_headers(
+    input: &HashMap<String, String>,
+    host: &str,
+    session: Option<&AniListSession>,
+    dynamic: bool,
+) -> HeaderMap {
     let mut headers = HeaderMap::new();
     for (name, value) in input {
         let name = name.to_ascii_lowercase();
         if !ALLOWED_REQUEST_HEADERS.contains(&name.as_str())
-            || !header_allowed_for_host(&name, host)
+            || !header_allowed_for_host(&name, host, dynamic)
         {
             continue;
         }
@@ -329,15 +330,33 @@ async fn read_response(response: reqwest::Response) -> Result<ProxyResponse, Str
 /// `init-bridge.js` fetch shim and the extension worker relay in the main
 /// window; workers never receive `invoke` themselves.
 #[tauri::command]
-pub async fn proxy_fetch(request: ProxyRequest) -> Result<ProxyResponse, String> {
-    let mut url = validate_proxy_url(&request.url)?;
+pub async fn proxy_fetch(
+    net: State<'_, NetState>,
+    request: ProxyRequest,
+) -> Result<ProxyResponse, String> {
+    let clients = net.clients();
+    let cors = net.cors();
+    proxy_fetch_with(&clients.proxy, &cors, request).await
+}
+
+async fn proxy_fetch_with(
+    client: &Client,
+    cors: &CorsAllowlist,
+    request: ProxyRequest,
+) -> Result<ProxyResponse, String> {
+    let mut url = validate_proxy_url(&request.url, cors)?;
     let mut method = parse_method(&request.method)?;
     let mut body = decode_body(request.body_base64)?;
     let mut host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    let mut headers = build_headers(&request.headers, &host, anilist_session().as_ref());
+    let mut headers = build_headers(
+        &request.headers,
+        &host,
+        anilist_session().as_ref(),
+        cors.contains(&host),
+    );
 
     for _ in 0..=MAX_REDIRECTS {
-        let mut builder = client().request(method.clone(), url.clone());
+        let mut builder = client.request(method.clone(), url.clone());
         if !headers.is_empty() {
             builder = builder.headers(headers.clone());
         }
@@ -358,12 +377,17 @@ pub async fn proxy_fetch(request: ProxyRequest) -> Result<ProxyResponse, String>
                 let next = url
                     .join(location)
                     .map_err(|_| "Proxy redirect URL is invalid".to_string())?;
-                url = validate_proxy_url(next.as_str())?;
+                url = validate_proxy_url(next.as_str(), cors)?;
 
                 let next_host = url.host_str().unwrap_or_default().to_ascii_lowercase();
                 if next_host != host {
                     // Never carry credentials across an origin boundary.
-                    headers = build_headers(&request.headers, &next_host, anilist_session().as_ref());
+                    headers = build_headers(
+                        &request.headers,
+                        &next_host,
+                        anilist_session().as_ref(),
+                        cors.contains(&next_host),
+                    );
                     headers.remove(reqwest::header::AUTHORIZATION);
                     headers.remove("simkl-api-key");
                     host = next_host;
@@ -393,26 +417,57 @@ pub async fn proxy_fetch(request: ProxyRequest) -> Result<ProxyResponse, String>
 mod tests {
     use super::*;
 
+    fn validate(raw: &str) -> Result<Url, String> {
+        validate_proxy_url(raw, &CorsAllowlist::default())
+    }
+
+    fn test_client() -> Client {
+        Client::builder()
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .expect("test HTTP client")
+    }
+
     #[test]
     fn allows_known_hosts_only() {
-        assert!(validate_proxy_url("https://hayase.ani.zip/v1/episodes?anilist_id=21").is_ok());
-        assert!(validate_proxy_url("https://graphql.anilist.co").is_ok());
-        assert!(validate_proxy_url("https://s4.anilist.co/file/anilistcdn/").is_ok());
-        assert!(validate_proxy_url("https://example.com/").is_err());
-        assert!(validate_proxy_url("https://hayase.ani.zip.evil.example/").is_err());
+        assert!(validate("https://hayase.ani.zip/v1/episodes?anilist_id=21").is_ok());
+        assert!(validate("https://graphql.anilist.co").is_ok());
+        assert!(validate("https://s4.anilist.co/file/anilistcdn/").is_ok());
+        assert!(validate("https://example.com/").is_err());
+        assert!(validate("https://hayase.ani.zip.evil.example/").is_err());
     }
 
     #[test]
     fn rejects_non_https_and_credentials() {
-        assert!(validate_proxy_url("http://hayase.ani.zip/").is_err());
-        assert!(validate_proxy_url("https://user:pass@hayase.ani.zip/").is_err());
-        assert!(validate_proxy_url("https://hayase.ani.zip:8443/").is_err());
-        assert!(validate_proxy_url("https://hayase.ani.zip:443/").is_ok());
+        assert!(validate("http://hayase.ani.zip/").is_err());
+        assert!(validate("https://user:pass@hayase.ani.zip/").is_err());
+        assert!(validate("https://hayase.ani.zip:8443/").is_err());
+        assert!(validate("https://hayase.ani.zip:443/").is_ok());
+    }
+
+    #[test]
+    fn allows_runtime_cors_hosts() {
+        let cors = CorsAllowlist::default();
+        assert!(validate_proxy_url("https://cdn.example.com/file", &cors).is_err());
+        cors.add_urls(&["https://cdn.example.com/file".into()])
+            .unwrap();
+        assert!(validate_proxy_url("https://cdn.example.com/file", &cors).is_ok());
+        assert!(validate_proxy_url("https://cdn.example.com.evil.test/", &cors).is_err());
+    }
+
+    #[test]
+    fn allows_authorization_for_dynamic_hosts() {
+        let mut input = HashMap::new();
+        input.insert("Authorization".into(), "Bearer extension-token".into());
+        let headers = build_headers(&input, "cdn.example.com", None, true);
+        assert!(headers.contains_key("authorization"));
+        let headers = build_headers(&input, "cdn.example.com", None, false);
+        assert!(!headers.contains_key("authorization"));
     }
 
     #[test]
     fn forces_identity_encoding() {
-        let headers = build_headers(&HashMap::new(), "hayase.ani.zip", None);
+        let headers = build_headers(&HashMap::new(), "hayase.ani.zip", None, false);
         assert_eq!(headers.get(ACCEPT_ENCODING).unwrap(), "identity");
     }
 
@@ -422,7 +477,7 @@ mod tests {
         input.insert("Authorization".into(), "Bearer token".into());
         input.insert("Origin".into(), "http://tauri.localhost".into());
         input.insert("Cookie".into(), "secret=1".into());
-        let headers = build_headers(&input, "graphql.anilist.co", None);
+        let headers = build_headers(&input, "graphql.anilist.co", None, false);
         assert!(headers.contains_key("authorization"));
         assert!(!headers.contains_key("origin"));
         assert!(!headers.contains_key("cookie"));
@@ -434,27 +489,27 @@ mod tests {
         input.insert("Authorization".into(), "Bearer token".into());
         input.insert("simkl-api-key".into(), "key".into());
 
-        let anizip = build_headers(&input, "hayase.ani.zip", None);
+        let anizip = build_headers(&input, "hayase.ani.zip", None, false);
         assert!(!anizip.contains_key("authorization"));
         assert!(!anizip.contains_key("simkl-api-key"));
 
-        let simkl = build_headers(&input, "api.simkl.com", None);
+        let simkl = build_headers(&input, "api.simkl.com", None, false);
         assert!(simkl.contains_key("authorization"));
         assert!(simkl.contains_key("simkl-api-key"));
     }
 
     #[test]
     fn adds_anizip_referer_only_for_anizip() {
-        let headers = build_headers(&HashMap::new(), "hayase.ani.zip", None);
+        let headers = build_headers(&HashMap::new(), "hayase.ani.zip", None, false);
         assert_eq!(headers.get(REFERER).unwrap(), "https://hayase.watch/");
-        let headers = build_headers(&HashMap::new(), "api.aniskip.com", None);
+        let headers = build_headers(&HashMap::new(), "api.aniskip.com", None, false);
         assert!(!headers.contains_key(REFERER));
     }
 
     #[test]
     fn uses_browser_profile_for_anilist_images() {
         for host in ["s3.anilist.co", "s4.anilist.co"] {
-            let headers = build_headers(&HashMap::new(), host, None);
+            let headers = build_headers(&HashMap::new(), host, None, false);
             assert_eq!(headers.get(REFERER).unwrap(), "https://anilist.co/");
             assert_eq!(headers.get(USER_AGENT).unwrap(), ANILIST_IMAGE_USER_AGENT);
             assert_eq!(headers.get(ACCEPT).unwrap(), ANILIST_IMAGE_ACCEPT);
@@ -463,7 +518,7 @@ mod tests {
             assert_eq!(headers.get("sec-fetch-mode").unwrap(), "no-cors");
             assert_eq!(headers.get("sec-fetch-site").unwrap(), "same-site");
         }
-        let headers = build_headers(&HashMap::new(), "graphql.anilist.co", None);
+        let headers = build_headers(&HashMap::new(), "graphql.anilist.co", None, false);
         assert!(!headers.contains_key(REFERER));
         assert!(!headers.contains_key(USER_AGENT));
     }
@@ -474,9 +529,15 @@ mod tests {
             cookie: "cf_clearance=abc; __cf_bm=def".to_string(),
             user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36".to_string(),
         };
-        let headers = build_headers(&HashMap::new(), "s4.anilist.co", Some(&session));
-        assert_eq!(headers.get(COOKIE).unwrap(), "cf_clearance=abc; __cf_bm=def");
-        assert_eq!(headers.get(USER_AGENT).unwrap(), "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        let headers = build_headers(&HashMap::new(), "s4.anilist.co", Some(&session), false);
+        assert_eq!(
+            headers.get(COOKIE).unwrap(),
+            "cf_clearance=abc; __cf_bm=def"
+        );
+        assert_eq!(
+            headers.get(USER_AGENT).unwrap(),
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        );
     }
 
     #[test]
@@ -488,12 +549,16 @@ mod tests {
     #[tokio::test]
     #[ignore = "live network"]
     async fn proxies_anizip_live() {
-        let response = proxy_fetch(ProxyRequest {
-            url: "https://hayase.ani.zip/v1/episodes?anilist_id=21".into(),
-            method: "GET".into(),
-            headers: HashMap::new(),
-            body_base64: None,
-        })
+        let response = proxy_fetch_with(
+            &test_client(),
+            &CorsAllowlist::default(),
+            ProxyRequest {
+                url: "https://hayase.ani.zip/v1/episodes?anilist_id=21".into(),
+                method: "GET".into(),
+                headers: HashMap::new(),
+                body_base64: None,
+            },
+        )
         .await
         .expect("AniZip request should succeed");
 
@@ -511,12 +576,16 @@ mod tests {
         })
         .to_string();
 
-        let response = proxy_fetch(ProxyRequest {
-            url: "https://graphql.anilist.co".into(),
-            method: "POST".into(),
-            headers: HashMap::from([("content-type".into(), "application/json".into())]),
-            body_base64: Some(STANDARD.encode(payload)),
-        })
+        let response = proxy_fetch_with(
+            &test_client(),
+            &CorsAllowlist::default(),
+            ProxyRequest {
+                url: "https://graphql.anilist.co".into(),
+                method: "POST".into(),
+                headers: HashMap::from([("content-type".into(), "application/json".into())]),
+                body_base64: Some(STANDARD.encode(payload)),
+            },
+        )
         .await
         .expect("AniList request should succeed");
 

@@ -1,5 +1,6 @@
 mod commands;
 mod events;
+mod net;
 mod player;
 mod protocol;
 mod proxy;
@@ -75,6 +76,17 @@ pub fn run() {
             }
             let settings_snapshot = state.get();
 
+            // Build the Rust HTTP clients with the persisted DoH setting. If the
+            // URL is no longer valid, fall back to the system resolver instead of
+            // preventing the app from starting.
+            let net_state = match net::NetState::new(settings_snapshot.doh.as_deref()) {
+                Ok(net_state) => net_state,
+                Err(error) => {
+                    log::warn!("Failed to configure DoH ({error}); using system DNS");
+                    net::NetState::new(None).expect("failed to build HTTP clients")
+                }
+            };
+
             // Start the in-process torrent engine before the webview can invoke commands.
             // Electron ran the torrent client in a utility process and defaulted to
             // `<tmp>/webtorrent` when no download path was configured; keep that default.
@@ -109,6 +121,7 @@ pub fn run() {
             };
 
             app.manage(state);
+            app.manage(net_state);
             app.manage(torrent_state);
             app.manage(PlayerState::default());
 
@@ -187,6 +200,7 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::set_doh,
+            commands::enable_cors,
             commands::set_angle,
             commands::get_logs,
             commands::get_device_info,
