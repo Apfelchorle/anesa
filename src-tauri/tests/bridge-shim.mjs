@@ -16,6 +16,7 @@ const nativeFetch = async () => {
 
 const invoke = async (cmd, args) => {
   calls.push({ cmd, args })
+  if (cmd === 'enable_cors') return ['cdn.example.com']
   if (cmd !== 'proxy_fetch') return null
   const body = Buffer.from(JSON.stringify({ ok: true, url: args.request.url })).toString('base64')
   return {
@@ -41,6 +42,18 @@ vm.runInThisContext(code, { filename: 'init-bridge.js' })
 
 assert.equal(typeof window.fetch, 'function')
 assert.equal(typeof window.native.addTorrent, 'function')
+
+// Every method in the shared `Native` contract must exist on the bridge. This
+// catches methods that are added to the interface but never wired up.
+const nativeSource = readFileSync(new URL('../../interface/node_modules/native/index.ts', import.meta.url), 'utf8')
+const nativeInterface = nativeSource.match(/export interface Native \{([\s\S]*?)\n\}/)?.[1]
+assert.ok(nativeInterface, 'Native interface not found')
+const nativeMethods = [...nativeInterface.matchAll(/^\s{2}([A-Za-z0-9_]+)\??\s*:/gm)]
+  .map(match => match[1])
+  .filter(name => name !== 'isApp')
+for (const method of nativeMethods) {
+  assert.equal(typeof window.native[method], 'function', `init-bridge.js is missing native.${method}`)
+}
 
 // GET requests to allowlisted hosts are proxied.
 let res = await window.fetch('https://hayase.ani.zip/v1/episodes?anilist_id=21')
@@ -108,5 +121,15 @@ const imageCall = calls.at(-1)
 assert.equal(imageCall.cmd, 'proxy_fetch')
 assert.equal(imageCall.args.request.url, 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx179950-g95odyBfYEbU.jpg')
 assert.equal(imageCall.args.request.headers.accept, 'image/avif,image/webp,image/*,*/*;q=0.8')
+
+// enableCORS extends the bridge's runtime proxy map for extension hosts.
+const added = await window.native.enableCORS(['https://cdn.example.com/file.mkv'])
+assert.equal(added, undefined)
+const enableCall = calls.find(call => call.cmd === 'enable_cors')
+assert.deepEqual(enableCall.args, { urls: ['https://cdn.example.com/file.mkv'] })
+res = await window.fetch('https://cdn.example.com/file.mkv')
+assert.equal(res.status, 200)
+assert.equal(calls.at(-1).cmd, 'proxy_fetch')
+assert.equal(calls.at(-1).args.request.url, 'https://cdn.example.com/file.mkv')
 
 console.log('bridge shim tests passed')

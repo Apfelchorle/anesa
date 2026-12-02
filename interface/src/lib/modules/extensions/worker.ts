@@ -5,7 +5,7 @@ import type { NZBQuery, WebSeedQuery, WebSeedResult, WebSeedFile, AnimeQuery, To
 
 // First-party extension hosts allowed through the Tauri CORS proxy.
 // Keep in sync with ALLOWED_PROXY_HOSTS in src-tauri/src/proxy.rs.
-const PROXY_HOSTS: Record<string, true> = {
+const STATIC_PROXY_HOSTS: Record<string, true> = {
   'nekobt.to': true,
   'feed.animetosho.net': true,
   'amenzb.moe': true,
@@ -17,6 +17,9 @@ const PROXY_HOSTS: Record<string, true> = {
   'subsplease.org': true,
   'raw.githubusercontent.com': true
 }
+
+// Hosts from extension configs are added at runtime through `setProxyHosts`.
+let PROXY_HOSTS: Record<string, true> = { ...STATIC_PROXY_HOSTS }
 
 const nativeFetch = typeof fetch === 'function' ? fetch.bind(globalThis) : undefined
 
@@ -195,6 +198,11 @@ export class ExtensionWorker {
 
   setFetchRelay (relay: FetchRelay) {
     fetchRelay = relay
+  }
+
+  setProxyHosts (hosts: string[]) {
+    PROXY_HOSTS = { ...STATIC_PROXY_HOSTS }
+    for (const host of hosts) PROXY_HOSTS[host] = true
   }
 
   construct (code: string, type: 'torrent' | 'nzb' | 'subtitle' | 'http') {

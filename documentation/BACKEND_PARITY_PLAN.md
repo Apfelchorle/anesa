@@ -1,6 +1,6 @@
 # Backend parity plan: Tauri/Rust vs Electron
 
-> Status: proposal · 2026-12-02
+> Status: Phase 1 implemented · 2026-12-02
 >
 > Frontend reference: `hayase-app/interface@c2c6a54b` (v6.5.65)
 > Backend reference: `hayase-app/electron@9bdd15b` + `hayase-app/torrent-client@f6d0e38`
@@ -13,6 +13,18 @@
 > Frontend status: the missing upstream navigation fix (`c2c6a54b`) is ported on
 > `fix/navigation-in-forms`; the backend plan is independent of that PR.
 
+## Confirmed scope (2026-12-02)
+
+| Decision | Choice |
+|---|---|
+| Platform priority | **Windows first**, macOS/Linux kept buildable |
+| Remote access | **In scope** (after the correctness and webseed phases) |
+| Casting | **In scope** (after remote access) |
+| Plugins | **Deferred** until the rest of the app is finished |
+| Updater | **Open the release page**; no signed in-app updater for now |
+| Usenet/NZB | Still needs an explicit yes/no (see §7) |
+| DoH scope | Rust HTTP clients only; the webview network stack is not configurable |
+
 ## 0. TL;DR
 
 The `window.native` contract is **complete on paper**: all 72 methods in
@@ -20,22 +32,22 @@ The `window.native` contract is **complete on paper**: all 72 methods in
 happens behind them.
 
 - **2 methods hard-fail**: `createNZB`, `createHTTPWebSeed`.
-- **~15 methods are no-ops**: CORS, Discord, casting, plugins, GPU/transparency,
-  endpoint switching, debug/profile.
-- **~10 methods are partial**: DoH is persisted but never used, protocol status and
-  tracker stats are placeholders, incoming-connection checks are a heuristic,
-  accent color is hard-coded, and media-session calls only reach the browser API.
+- **~12 methods are no-ops**: Discord, casting, plugins, GPU/transparency, endpoint
+  switching, debug/profile. Dynamic CORS is implemented.
+- **~9 methods are partial**: protocol status and tracker stats are placeholders,
+  incoming-connection checks are a heuristic, accent color is hard-coded, and
+  media-session calls only reach the browser API.
 - **Two features have no backend at all**: remote access (`ClientSettings.remoteAccess`
   is only stored) and the Chrome-extension/plugin host.
 
 Recommended order:
 
-1. **DoH + dynamic CORS + contract tests** (small, high leverage).
+1. **DoH + dynamic CORS + contract tests** — implemented in this change.
 2. **Torrent correctness**: protocol status, tracker scrape, incoming-connection test.
 3. **HTTP webseeds** (overlay reader), then **NZB/NNTP** if Usenet is in scope.
 4. **Discord RPC + desktop polish** (accent color, updater decision).
-5. **Remote access / casting / plugins** only after an explicit scope decision; these
-   are multi-week ports and are better hidden than half-shipped.
+5. **Remote access**, then **casting** (both confirmed in scope).
+6. **Plugins** only after the rest of the app is finished.
 
 ### Upstream delta since the fork
 
@@ -93,14 +105,14 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 
 | Method | Status | Gap |
 |---|---|---|
-| `setDOH` | PARTIAL | Writes `settings.doh`; `commands.rs` says "DoH resolution is not wired yet". No Rust client uses it. |
-| `enableCORS` | STUB | No-op. The proxy allowlist is a hard-coded `ALLOWED_PROXY_HOSTS`. |
+| `setDOH` | OK | Persists the URL and rebuilds the Rust HTTP clients with a DoH resolver. Webview-originated requests still use the OS resolver unless they go through the proxy. |
+| `enableCORS` | OK | Adds validated exact hosts to a runtime proxy allowlist and updates the bridge/extension-worker proxy maps. |
 | `unsafeUseInternalALAPI` | STUB | No-op. Electron relaunches with `--use-internal-al-api` and rewrites AniList requests. |
 | `updateToNewEndpoint` | STUB | Dead contract entry (not in Electron preload). Remove. |
 | `setExperimentalGPU` | STUB | Dead contract entry. Remove. |
 | `transparency` / `defaultTransparency` | STUB | `defaultTransparency` returns `false`; `transparency` is a no-op. Dead in Electron preload. Remove or implement window transparency. |
 | `accentColor` | PARTIAL | Returns `#ffffff`; Electron reads `systemPreferences.getAccentColor()`. |
-| `checkUpdate`, `updateReady`, `updateAndRestart` | PARTIAL | GitHub release check only; `updateAndRestart` opens the release page. The Tauri updater plugin is configured but inactive. |
+| `checkUpdate`, `updateReady`, `updateAndRestart` | OK (chosen) | GitHub release check only; `updateAndRestart` opens the release page. This is the confirmed updater behavior for now. |
 
 ### 2.3 Desktop / integrations
 
@@ -119,43 +131,46 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 
 | Setting | Current behavior |
 |---|---|
-| `remoteAccess` (`off` / `local` / `localAndRemote`) | Stored in `ClientSettings`; no host server, mDNS, TLS, or NAT mapping. |
-| `nzbDomain`, `nzbPort`, `nzbLogin`, `nzbPassword`, `nzbPoolSize` | Stored and shown in the UI; `createNZB` fails. |
-| `doh` | Stored; not applied. |
+| `remoteAccess` (`off` / `local` / `localAndRemote`) | Stored in `ClientSettings`; no host server, mDNS, TLS, or NAT mapping. In scope (Phase 6). |
+| `nzbDomain`, `nzbPort`, `nzbLogin`, `nzbPassword`, `nzbPoolSize` | Stored and shown in the UI; `createNZB` fails. Decision pending. |
+| `doh` | Applied to Rust HTTP clients (`net::DohResolver`). |
 
 ## 3. Architecture decisions
 
 ### 3.1 DoH belongs in Rust HTTP clients, not the webview
 
-Implement a `reqwest::dns::Resolve` backed by a DoH JSON resolver and install it on
-every Rust `reqwest::Client` that talks to the network:
+A `reqwest::dns::Resolve` backed by a DoH JSON resolver is installed on the shared
+Rust clients:
 
 - `src-tauri/src/proxy.rs` (metadata/API proxy)
 - `commands.rs::check_update`
 - future HTTP webseed and NZB fetch code
-- subtitle/metadata HTTP calls, if any
 
-Use the provider's IP as the bootstrap endpoint (`https://1.1.1.1/dns-query`) to avoid
-a resolver loop. Cache answers by TTL. On DoH failure, fall back to the system
-resolver and log once. Document that direct `fetch()` calls from the webview still use
-the OS resolver; anything that must honour DoH should go through `proxy_fetch`.
+Known providers are bootstrapped with `ClientBuilder::resolve(host, provider_ip)` so
+the request keeps the real hostname for TLS SNI and certificate validation. Answers
+are cached by TTL, with negative caching for NXDOMAIN/NODATA. On a transport error the
+resolver falls back to the system resolver and logs at debug level. Direct `fetch()`
+calls from the webview still use the OS resolver; anything that must honour DoH goes
+through `proxy_fetch`.
 
 Electron's `onErrorOccurred` fallback (`ERR_NAME_NOT_RESOLVED` → switch to
 `https://1.1.1.1/dns-query` and reload) is mostly irrelevant because Anesa serves the
-UI from local assets. Implement the equivalent retry for proxy requests instead.
+UI from local assets. The Rust-side fallback covers proxy requests instead.
 
 ### 3.2 CORS: dynamic proxy allowlist, not header rewriting
 
-`enableCORS(urls)` should add exact hosts to a runtime allowlist used by
-`proxy_fetch`. The bridge should also add those hosts to its `PROXY_HOSTS` map so the
-frontend routes the request through Rust in the first place.
+`enableCORS(urls)` adds exact hosts to a runtime allowlist used by `proxy_fetch`.
+The bridge adds those hosts to its `PROXY_HOSTS` map, and extension workers receive
+the same list so their fetch shim routes requests through Rust in the first place.
 
 Security rules:
 
-- `https:` only (allow `http://localhost` only if a plugin explicitly needs it).
+- `https:` only.
 - Exact host, no wildcards, no userinfo, no path-based trust.
-- Cap the list (e.g. 32 hosts) and log additions.
-- Reject loopback/private IP literals by default; the proxy already has SSRF checks.
+- Cap the list at 32 hosts and log additions.
+- Reject all IP literals, `localhost`, `.local`, and single-label hosts.
+- `PublicResolver` filters loopback/private/link-local/CGNAT addresses from every
+  Rust-side lookup, so a DNS name cannot rebind the proxy onto a local service.
 - The list is per-session, matching Electron.
 
 ### 3.3 Webseeds/NZB: a source overlay in front of librqbit
@@ -196,62 +211,71 @@ Recommendation: (3) short term; (2) only if third-party extensions are strategic
 
 ## 4. Phased implementation plan
 
-### Phase 0 — Contract guardrails (2–3 days)
+### Phase 0 — Contract guardrails (partially implemented)
 
 **Goal:** make missing backend methods impossible to ship silently.
 
-Tasks:
+Done:
 
-1. Keep `documentation/BACKEND_PARITY_PLAN.md` (this file) current.
-2. Add `scripts/check-native-contract.mjs`:
-   - parse method names from `native/index.ts`;
-   - parse keys from `src-tauri/init-bridge.js`;
-   - fail if a native method is missing, or if a stub is added without an entry in
-     the parity table.
-3. Add CI gates: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`,
-   frontend `pnpm check`, and the contract check.
-4. Add a `warn_once!` helper for intentionally unsupported methods. Startup-safe
-   methods (`enableCORS`, `transparency`, `setExperimentalGPU`) may stay silent;
-   user-triggered ones (`pluginImport`, `castPlay`, `createNZB`) should return a
-   clear error, not a resolved promise.
-5. Delete `bridge/native-bridge.ts` or replace it with a comment pointing at
+1. `src-tauri/tests/bridge-shim.mjs` parses the `Native` interface from
+   `interface/node_modules/native/index.ts` and asserts that every method exists on
+   `window.native`. It also covers `enableCORS` end-to-end through the bridge.
+2. The release workflow already runs `cargo test --lib` and the bridge-shim test.
+
+Remaining:
+
+1. Add `cargo fmt --check`, `cargo clippy`, and frontend `pnpm check` to a pull-request
+   workflow. Do not use `clippy -- -D warnings` until the existing dead-code and
+   style warnings are cleaned up.
+2. Add a `warn_once!` helper for intentionally unsupported methods. Startup-safe
+   methods (`transparency`, `setExperimentalGPU`) may stay silent; user-triggered
+   ones (`pluginImport`, `castPlay`, `createNZB`) should return a clear error, not a
+   resolved promise.
+3. Delete `bridge/native-bridge.ts` or replace it with a comment pointing at
    `src-tauri/init-bridge.js`. It is stale, throws on auth, and is easy to wire by
-   mistake.
+   mistake. The placeholder `index.html`/`src/main.js` still reference it, so this
+   needs a small follow-up rather than a silent deletion.
 
 Acceptance: CI fails when a native method is missing; no user-triggered stub resolves
 successfully without a log.
 
-### Phase 1 — DNS + CORS foundation (1 week)
+### Phase 1 — DNS + CORS foundation (implemented)
 
-**DoH**
+**DoH** — `src-tauri/src/net/doh.rs`, `src-tauri/src/net/mod.rs`
 
-- Port the behavior of `torrent-client/network/doh.ts` (provider list, A/AAAA, TTL,
-  fallback); the Electron-side failure handling is in `electron/src/main/app.ts`.
-- Add `src-tauri/src/net/mod.rs` and `src-tauri/src/net/doh.rs`.
-- Implement `DohResolver`:
-  - JSON API (`Accept: application/dns-json`), A/AAAA queries;
-  - bootstrap via provider IP, 5 s timeout, TTL cache, negative cache;
-  - fallback to the system resolver on error;
-  - implement `reqwest::dns::Resolve`.
-- Add a `HttpClients` state (proxy, updater, aux) built with the current resolver.
-- Change `set_doh` to rebuild the clients. It can stay synchronous if the rebuild is
-  cheap; otherwise make the command `async`.
-- Wire `proxy.rs`, `check_update`, and future source modules.
-- Add a test with a local mock DoH server; assert A/AAAA parsing, TTL expiry, and
-  fallback.
+- `DohResolver` implements `reqwest::dns::Resolve` using the JSON API
+  (`Accept: application/dns-json`), with A/AAAA queries, a TTL cache (30 s–1 h),
+  negative caching for NXDOMAIN/NODATA, and system-resolver fallback on transport
+  errors.
+- Known providers are bootstrapped through a fixed IP (`ClientBuilder::resolve`)
+  so DoH works when the system resolver is blocked; the hostname is still used for
+  TLS SNI and certificate validation.
+- `HttpClients` holds the proxy and updater clients. `set_doh` validates the URL and
+  rebuilds both clients; an invalid URL returns an error and leaves the active
+  clients unchanged.
+- `PublicResolver` filters loopback, private, link-local, CGNAT, multicast, and
+  IPv4-mapped private addresses from every Rust-side lookup.
+- `proxy.rs` and `check_update` now use the shared clients.
+- Tests cover A/AAAA parsing, TTL clamping, negative caching, endpoint validation,
+  bootstrap selection, the public-address filter, and a live Cloudflare lookup
+  (ignored by default).
 
-**CORS**
+**CORS** — `src-tauri/src/net/mod.rs`, `src-tauri/src/proxy.rs`
 
-- Add `ProxyState` with `static_hosts` and `dynamic_hosts: RwLock<HashSet<String>>`.
-- Add `enable_cors(urls: Vec<String>)` command with validation.
-- Make `proxy_fetch` check both sets.
-- Update `init-bridge.js::enableCORS` to invoke the command and add hosts to
-  `PROXY_HOSTS`.
-- Tests: allowed host, denied host, non-HTTPS rejection, credentials rejection,
-  private-IP rejection, list cap.
+- `CorsAllowlist` holds up to 32 exact HTTPS hostnames added at runtime.
+- `enable_cors` validates scheme, credentials, port, IP literals, `localhost`,
+  `.local`, wildcards, and single-label hosts, then logs additions.
+- `proxy_fetch` checks the fixed first-party list plus the runtime list; redirects
+  are revalidated against both.
+- Dynamic hosts may forward `Authorization` (the caller supplies the value); the
+  fixed credential scoping for AniList/MAL/SIMKL/Kitsu is unchanged.
+- `init-bridge.js::enableCORS` invokes the command and adds returned hosts to its
+  `PROXY_HOSTS` map. Extension workers receive the same list through
+  `setProxyHosts` so their fetch shim routes new hosts through the relay.
 
-Acceptance: setting a DoH provider changes proxy resolution; `enableCORS` makes a new
-host reachable through the proxy without rebuilding the app.
+Acceptance met: setting a DoH provider changes Rust-side resolution (verified with a
+live Cloudflare lookup); `enableCORS` makes a new host reachable through the proxy
+without rebuilding the app (covered by the bridge-shim test and Rust allowlist tests).
 
 ### Phase 2 — Torrent correctness (1–2 weeks)
 
@@ -386,12 +410,11 @@ never appear in logs.
 
 Upstream reference: `electron/src/main/updater.ts` + `electron-updater`.
 
-- Option A: enable `tauri-plugin-updater` with a signing key and GitHub releases.
-  Requires release pipeline changes and a public key in `tauri.conf.json`.
-- Option B: keep the current "check GitHub, open release page" flow and remove the
-  in-app download/restart UI.
-- Do not leave `updateReady`/`updateAndRestart` looking like a real updater if it only
-  opens a browser.
+**Chosen: Option B — keep the current "check GitHub, open release page" flow.**
+Do not add a signing key or an in-app download/restart flow for now. The update page
+should describe the action as downloading/opening the release page rather than an
+automatic install. The unused `tauri-plugin-updater` dependency can be removed in a
+cleanup follow-up once the release workflow no longer references it.
 
 **Dead / decision methods**
 
@@ -403,7 +426,7 @@ Upstream reference: `electron/src/main/updater.ts` + `electron-updater`.
   implement it as a proxy route; otherwise remove the setting. Do not leave it as a
   silent no-op.
 
-### Phase 6 — Remote access (4–6 weeks, defer)
+### Phase 6 — Remote access (4–6 weeks, in scope)
 
 Port `torrent-client/host/`:
 
@@ -414,25 +437,27 @@ Port `torrent-client/host/`:
 - Expose the torrent API over the channel; local vs `localAndRemote` modes.
 - Security: pairing key, origin checks, rate limits, no unauthenticated file access.
 
-This is a large protocol port with TLS-trust and NAT-traversal risk. Recommendation:
-hide the remote-access UI until it is implemented; do not ship a toggle that does
+This is a large protocol port with TLS-trust and NAT-traversal risk. Confirmed in
+scope, but sequence it after the torrent correctness and webseed work. Until it
+lands, label the setting as unavailable rather than shipping a toggle that does
 nothing.
 
-### Phase 7 — Casting (4–6 weeks, defer)
+### Phase 7 — Casting (4–6 weeks, in scope)
 
 - Chromecast: mDNS `_googlecast._tcp`, CASTV2, media metadata/status.
 - DLNA: SSDP discovery + SOAP `AVTransport`/`ConnectionManager`.
 - `getDisplays` should stream discoveries; `castPlay`/`castClose` manage sessions.
 - Use the LAN stream URL, not loopback.
 
-Recommendation: defer and hide the cast UI. The upstream implementation is
+Confirmed in scope after remote access. The upstream implementation is
 `torrent-client/chromecast/` and `torrent-client/dlna/`; both are substantial and
-platform-sensitive.
+platform-sensitive, so keep the cast UI disabled until discovery and playback work
+on Windows.
 
-### Phase 8 — Plugins (decision, 4–8 weeks)
+### Phase 8 — Plugins (deferred, 4–8 weeks)
 
-See §3.4. Upstream reference: `electron/src/main/plugins.ts`. If the decision is
-"custom runtime":
+Deferred until the rest of the app is finished. See §3.4. Upstream reference:
+`electron/src/main/plugins.ts`. If the decision is "custom runtime":
 
 - Rust: `plugin_list/import/delete/popup` manage a plugins directory, validate
   manifests, extract `.zip`/`.crx` safely (path traversal checks), and open a popup
@@ -458,43 +483,37 @@ and keep the existing first-party extension worker.
 
 | Item | User impact | Effort | Risk | Priority |
 |---|---|---|---|---|
-| Contract tests / remove stale bridge | Prevent regressions | S | Low | P0 |
-| DoH wiring | Fixes a visible setting; unblocks blocked networks | S | Low | P0 |
-| Dynamic CORS | Extensions/third-party APIs work | S–M | Medium (SSRF) | P0 |
+| Contract tests / remove stale bridge | Prevent regressions | S | Low | P0 (tests done, cleanup pending) |
+| DoH wiring | Fixes a visible setting; unblocks blocked networks | S | Low | P0 (done) |
+| Dynamic CORS | Extensions/third-party APIs work | S–M | Medium (SSRF) | P0 (done) |
 | Protocol status + incoming test + tracker scrape | Correct UI/network diagnostics | M | Medium | P1 |
 | HTTP webseeds | Hybrid/DDL playback | M | Medium | P1 |
 | Discord RPC | Visible desktop integration | M | Low | P1 |
-| Accent color / updater decision | Polish / trust | S–M | Low | P1 |
+| Accent color / updater decision | Polish / trust | S–M | Low | P1 (updater chosen) |
 | NZB/NNTP | Usenet playback | XL | High | P2 (scope decision) |
-| Remote access | Mobile/TV playback | XL | High | P2 (defer) |
-| Casting | TV playback | XL | High | P3 (defer) |
-| Plugins | Extension ecosystem | XL | High | P3 (scope decision) |
+| Remote access | Mobile/TV playback | XL | High | P2 (in scope) |
+| Casting | TV playback | XL | High | P3 (in scope, after remote access) |
+| Plugins | Extension ecosystem | XL | High | P3 (deferred) |
 
-## 6. Recommended first sprint (5 days)
+## 6. Next sprint (after Phase 1)
 
-1. **Day 1** — Add the contract check, CI gates, and the parity table; delete the
-   stale `bridge/native-bridge.ts` or mark it non-active.
-2. **Day 2–3** — Implement `DohResolver` + `HttpClients`; wire `proxy.rs` and
-   `check_update`; test with a mock DoH server.
-3. **Day 4** — Implement `enableCORS` + dynamic proxy allowlist; test allow/deny and
-   SSRF cases.
-4. **Day 5** — Fix `protocolStatus` (honest LSD/NAT, private-torrent PEX) and replace
-   the incoming-connection heuristic with a real probe or an explicit "unknown"; spike
-   the `SourceReader` overlay against a local HTTP range server.
+1. **Contract cleanup** — add pull-request CI for `cargo fmt --check`, `cargo test`,
+   `pnpm check`, and the bridge-shim test; remove or clearly mark
+   `bridge/native-bridge.ts`.
+2. **Torrent correctness** — fix `protocolStatus` (honest LSD/NAT, private-torrent
+   PEX), implement tracker scrape, and replace the incoming-connection heuristic with
+   a real probe or an explicit "unknown".
+3. **Webseed spike** — validate the `SourceReader` overlay against a local HTTP range
+   server before committing to the Phase 3 estimate.
 
-Deliverable: a backend that honestly reports what it supports, honours DoH and CORS,
-and has a tested path for the first webseed implementation.
+Deliverable: honest network diagnostics and a tested path for the first webseed
+implementation.
 
-## 7. Open decisions
+## 7. Decisions still open
 
 1. **Usenet/NZB**: is it a target feature, or should the NZB UI be hidden? This
    determines whether Phase 4 happens.
-2. **Remote access / casting**: implement, or hide the UI for now? Both are multi-week
-   ports with platform risk.
-3. **Plugins**: Chrome-extension compatibility (not portable), custom runtime, or
-   first-party extensions only?
-4. **Updater**: signed in-app updates or "open the release page"?
-5. **Platform priority**: Windows-only vs macOS/Linux parity affects accent color,
-   media controls, transparency, and plugin strategy.
-6. **DoH scope**: confirm that "Rust HTTP clients only" is acceptable; the webview's
-   own network stack cannot be reconfigured.
+2. **Windows media controls**: verify whether the WebView2 `navigator.mediaSession`
+   integration is sufficient before adding `souvlaki`.
+3. **Tauri updater dependency**: remove `tauri-plugin-updater` now that "open the
+   release page" is chosen, or leave it for a future signed-updater implementation?

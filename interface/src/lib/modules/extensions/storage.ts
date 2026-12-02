@@ -36,6 +36,10 @@ const relayFetch = invoke
       invoke('proxy_fetch', { request }) as Promise<ProxyFetchResult>
   : null
 
+// Hosts enabled by extension configs. Workers get their own copy because they
+// cannot call Tauri commands directly.
+const enabledCorsHosts = new Set<string>()
+
 type ExtensionID = string
 
 type SavedExtensions = Record<ExtensionID, ExtensionConfig>
@@ -147,11 +151,20 @@ class CodeManager {
 
   async enableCORS (urls: string[]) {
     try {
-      await native.enableCORS(urls)
+      const added = await native.enableCORS(urls) as unknown as string[] | undefined
+      if (Array.isArray(added)) {
+        for (const host of added) enabledCorsHosts.add(host)
+        await this._syncProxyHosts()
+      }
       debug('CORS enabled for', urls)
     } catch (error) {
       debug('Failed to enable CORS for', urls, 'error:', error)
     }
+  }
+
+  private async _syncProxyHosts () {
+    const hosts = [...enabledCorsHosts]
+    await Promise.allSettled([...this.extensions.values()].map(loader => loader.setProxyHosts(hosts)))
   }
 
   async downloadScripts (configs: ExtensionConfig[], update = false) {
@@ -198,6 +211,11 @@ class CodeManager {
         } catch (e) {
           debug('Failed to install fetch relay for', id, e)
         }
+      }
+      try {
+        await Loader.setProxyHosts([...enabledCorsHosts])
+      } catch (e) {
+        debug('Failed to set proxy hosts for', id, e)
       }
       await Loader.construct(code, type)
       await Loader.loaded()
