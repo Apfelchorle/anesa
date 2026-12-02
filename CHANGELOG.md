@@ -2,6 +2,15 @@
 
 All notable changes to this project (interface/).
 
+## 2026-12-02
+
+- Merge pull request #6 from Apfelchorle/feat/backend-parity-foundation [skip ci] (155dd16)
+## 2026-12-02
+
+- feat: wire DoH and dynamic CORS into the Rust backend (82d70c0)
+## 2026-12-02
+
+- fix: navigation in forms (b84dca7)
 ## 2026-12-01
 
 - fix: resolve pre-existing svelte-check errors (09efc85)
