@@ -109,6 +109,7 @@ pub fn run() {
                 download_dir,
                 library_path,
                 cache_dir,
+                net_state.handle(),
             )) {
                 Ok(backend) => {
                     log::info!("Torrent engine started");

@@ -6,10 +6,10 @@
 //! stats/peers/trackers, library persistence, cached list, rescan/delete,
 //! available-space checks and runtime speed limits.
 //!
-//! Not yet ported (tracked in README): NZB/HTTP webseeds, EBML subtitle/
-//! attachment extraction, Chromecast/DLNA, remote host, DoH, NAT reachability.
+//! Not yet ported (tracked in README): NZB/HTTP webseeds, Chromecast/DLNA, remote
+//! host. (DoH lives in `crate::net`; NAT/DHT probing lives in `crate::net`.)
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
@@ -23,15 +23,19 @@ use librqbit::api::TorrentIdOrHash;
 use librqbit::http_api_types::PeerStatsFilter;
 use librqbit::limits::LimitsConfig;
 use librqbit::{
-    AddTorrent, AddTorrentOptions, DhtSessionConfig, ListenerOptions, Session, SessionOptions,
-    TorrentStats,
+    AddTorrent, AddTorrentOptions, AddTorrentResponse, DhtSessionConfig, ListenerOptions, Session,
+    SessionOptions, TorrentStats,
 };
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeek, AsyncSeekExt, SeekFrom};
 use tokio::net::TcpListener;
 use tokio::sync::RwLock;
 
+use crate::net::nat::{self, NatState};
+use crate::net::NetHandle;
+
 use super::library::{LibraryStore, TorrentCache};
+use super::scrape;
 use super::stream_server;
 use super::{
     Attachment, Chapter, ClientSettings, FileInfo, LibraryEntry, PeerCountScrape, PeerCounts,
@@ -117,6 +121,13 @@ fn upload_limit(settings: &ClientSettings) -> Option<NonZeroU32> {
     }
 }
 
+/// `torrent_streamed_download` starts foreground torrents deselected;
+/// librqbit then selects pieces on demand when the streaming server opens a
+/// file. Background downloads always select all files.
+fn should_stream(background: bool, streamed_download: bool) -> bool {
+    !background && streamed_download
+}
+
 /// Whether a file should be handed to the Matroska parser.
 ///
 /// Checks the extension first, then falls back to the EBML magic bytes so
@@ -178,6 +189,15 @@ pub struct RqbitBackend {
     self_weak: std::sync::Weak<RqbitBackend>,
     /// Current foreground (UI playback) torrent hash for the implicit desktop session.
     foreground_hash: RwLock<Option<String>>,
+    /// Hashes added in streamed-download (deselected) mode. Cleared when the
+    /// torrent leaves the session so `protocolStatus.streaming` stays honest.
+    streaming_hashes: RwLock<HashSet<String>>,
+    /// Shared DoH-aware HTTP clients for tracker scrape.
+    net: NetHandle,
+    /// Latest NAT-PMP/UPnP mapping state.
+    nat_state: NatState,
+    /// Serialize reachability probes; each one binds a public test port.
+    probe_lock: tokio::sync::Mutex<()>,
 }
 
 impl RqbitBackend {
@@ -740,6 +760,7 @@ impl RqbitBackend {
             self.library.remove(old_hash);
             self.cache.remove(old_hash);
         }
+        self.streaming_hashes.write().await.remove(old_hash);
 
         // Drop in-memory parsed media caches for the evicted torrent.
         self.media_meta
@@ -768,6 +789,7 @@ impl TorrentBackend for RqbitBackend {
     ) -> Result<Vec<TorrentFile>, String> {
         let output_folder = self.download_dir.read().await.clone();
         let settings = self.settings.read().await.clone();
+        let streamed = should_stream(background, settings.torrent_streamed_download);
 
         let opts = AddTorrentOptions {
             overwrite: true,
@@ -777,6 +799,9 @@ impl TorrentBackend for RqbitBackend {
                 download_bps: download_limit(&settings),
                 upload_bps: upload_limit(&settings),
             },
+            // An empty list starts the torrent deselected. librqbit's streaming
+            // reader selects pieces on demand for the file being played.
+            only_files: if streamed { Some(Vec::new()) } else { None },
             ..Default::default()
         };
 
@@ -793,19 +818,53 @@ impl TorrentBackend for RqbitBackend {
         .map_err(|_| "Timed out resolving torrent metadata".to_string())?
         .map_err(|e| format!("Failed to add torrent: {e}"))?;
 
-        let handle = response
-            .into_handle()
-            .ok_or_else(|| "Torrent was not started".to_string())?;
+        let (handle, already_managed) = match response {
+            AddTorrentResponse::Added(_, handle) => (handle, false),
+            AddTorrentResponse::AlreadyManaged(_, handle) => (handle, true),
+            AddTorrentResponse::ListOnly(_) => {
+                return Err("Torrent was not started".to_string());
+            }
+        };
 
         // `add_torrent` resolves magnet metadata, but ensure storage is ready
         // before exposing file URLs.
-        let _ = tokio::time::timeout(Duration::from_secs(30), handle.wait_until_initialized()).await;
+        let _ = tokio::time::timeout(
+            Duration::from_secs(30),
+            handle.wait_until_initialized(),
+        )
+        .await;
 
         let hash = handle.info_hash().as_string();
 
         // Preserve background status if this torrent was already managed as a background download.
         let existing_background = self.library.get(&hash).map(|e| e.background).unwrap_or(false);
         let effective_background = background || existing_background;
+
+        // A torrent keeps the deselected mode it was created with. Re-adding an
+        // existing torrent does not apply `only_files`, so only report
+        // `streaming` for a new add or one that was already streaming.
+        let was_streaming = self.streaming_hashes.read().await.contains(&hash);
+        let streaming =
+            !effective_background && if already_managed { was_streaming } else { streamed };
+
+        // If this is a background torrent and it was created deselected, select
+        // all files now so it can download unattended.
+        if effective_background && (streamed || was_streaming) {
+            if let Ok(count) = handle.with_metadata(|m| m.file_infos.len()) {
+                let all: HashSet<usize> = (0..count).collect();
+                if let Err(error) = self.session.update_only_files(&handle, &all).await {
+                    log::warn!("Failed to select all files for background torrent {hash}: {error}");
+                }
+            }
+        }
+        {
+            let mut hashes = self.streaming_hashes.write().await;
+            if streaming {
+                hashes.insert(hash.clone());
+            } else {
+                hashes.remove(&hash);
+            }
+        }
 
         // Single-session foreground behavior (Electron preload uses a fixed session):
         // switching foreground playback evicts the previous foreground torrent if appropriate.
@@ -938,43 +997,76 @@ impl TorrentBackend for RqbitBackend {
 
     async fn trackers(&self, hash: &str) -> Result<BTreeMap<String, TrackerStats>, String> {
         let handle = self.handle(hash)?;
-        let mut out = BTreeMap::new();
+        let announce_urls: Vec<String> = handle
+            .shared()
+            .trackers
+            .iter()
+            .map(ToString::to_string)
+            .collect();
 
-        // Active/shared tracker URLs (best-effort).
-        for url in &handle.shared().trackers {
-            out.insert(url.to_string(), TrackerStats::default());
-        }
+        let Some(info_hash) = scrape::parse_info_hash(hash) else {
+            return Ok(announce_urls
+                .into_iter()
+                .map(|url| {
+                    (
+                        url,
+                        TrackerStats {
+                            failed: true,
+                            ..Default::default()
+                        },
+                    )
+                })
+                .collect());
+        };
 
-        // Fallback to metadata announce/announce-list URLs if available.
-        // TorrentMetadata in librqbit 9.1.0 does not directly expose announce lists on `m.info`;
-        // shared tracker URLs above are used as the best-effort source. Kept as a hook for
-        // future parsing from `m.torrent_bytes` if needed.
-
-        Ok(out)
+        let clients = self.net.clients();
+        Ok(scrape::scrape_trackers(
+            &clients.proxy,
+            &clients,
+            &announce_urls,
+            info_hash,
+        )
+        .await)
     }
 
     async fn protocol_status(&self, hash: &str) -> Result<ProtocolStatus, String> {
         let handle = self.handle(hash)?;
-        let settings = self.settings.read().await;
+        let persist = self.settings.read().await.torrent_persist;
         let is_private = handle
             .with_metadata(|m| m.info.info().private)
             .unwrap_or(false);
-        let listen = self.session.listen_addr().is_some();
         let has_incoming = handle
-            .stats()
-            .live
-            .as_ref()
-            .map(|l| l.snapshot.peer_stats.seen > 0)
+            .live()
+            .map(|live| {
+                live.per_peer_stats_snapshot(PeerStatsFilter::default())
+                    .peers
+                    .values()
+                    .any(|peer| peer.counters.incoming_connections > 0)
+            })
             .unwrap_or(false);
+        let nat = self.nat_state.snapshot().await.enabled();
+        let streaming = self
+            .streaming_hashes
+            .read()
+            .await
+            .iter()
+            .any(|candidate| candidate.eq_ignore_ascii_case(hash));
         Ok(ProtocolStatus {
             dht: self.session.get_dht().is_some(),
-            // librqbit does not expose LSD state directly; best-effort placeholder.
+            // librqbit starts an LSD server for every session and does not
+            // expose an enable/disable switch. Private torrents do not use it.
             lsd: !is_private,
-            pex: !is_private && !settings.torrent_pex,
-            nat: listen,
-            forwarding: listen || has_incoming,
-            persisting: settings.torrent_persist,
-            streaming: settings.torrent_streamed_download,
+            // librqbit enables PEX for non-private torrents unconditionally;
+            // there is no public option to disable it. Report the truth
+            // instead of mirroring the (currently ineffective) setting.
+            pex: !is_private,
+            nat,
+            // A live peer with at least one accepted inbound connection is the
+            // only trustworthy evidence that forwarding works; a bound port is
+            // not enough.
+            forwarding: has_incoming,
+            persisting: persist,
+            streaming,
         })
     }
 
@@ -1092,6 +1184,7 @@ impl TorrentBackend for RqbitBackend {
             }
             self.library.remove(hash);
             self.cache.remove(hash);
+            self.streaming_hashes.write().await.remove(hash);
             self.media_meta
                 .write()
                 .await
@@ -1144,6 +1237,7 @@ impl TorrentBackend for RqbitBackend {
             } else {
                 self.library.remove(hash);
                 self.cache.remove(hash);
+                self.streaming_hashes.write().await.remove(hash);
                 self.media_meta
                     .write()
                     .await
@@ -1204,27 +1298,22 @@ impl TorrentBackend for RqbitBackend {
     }
 
     async fn check_incoming_connections(&self, port: u16) -> Result<bool, String> {
-        // Full parity with the Electron implementation requires a DHT announce +
-        // NAT-PMP/UPnP round trip. Until that is ported, provide a best-effort
-        // heuristic: if the session is already listening on the requested port (or
-        // any port when 0 is passed), assume reachability may be possible.
-        if let Some(addr) = self.session.listen_addr() {
-            if port == 0 || addr.port() == port {
-                return Ok(true);
-            }
-        }
-
-        if port == 0 {
-            return Ok(false);
-        }
-
-        match tokio::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await {
-            Ok(listener) => {
-                drop(listener);
-                Ok(false)
-            }
-            Err(_) => Ok(false),
-        }
+        // Serialize: each probe binds its own DHT socket and asks the router
+        // for a mapping, so concurrent setup-page checks would fight.
+        let _guard = self.probe_lock.lock().await;
+        let clients = self.net.clients();
+        let outcome = crate::net::probe::check_incoming_connections(
+            &clients,
+            port,
+            crate::net::probe::PROBE_TIMEOUT,
+        )
+        .await;
+        log::debug!(
+            "Incoming probe requested port {port}, tested UDP port {}: {}",
+            outcome.port,
+            outcome.reachable
+        );
+        Ok(outcome.reachable)
     }
 
     async fn create_nzb(&self, _hash: &str, _url: &str) -> Result<(), String> {
@@ -1322,31 +1411,17 @@ impl TorrentBackend for RqbitBackend {
     }
 
     async fn update_peer_counts(&self, hashes: &[String]) -> Result<Vec<PeerCountScrape>, String> {
-        let mut out = Vec::with_capacity(hashes.len());
-        for hash in hashes {
-            validate_hash(hash)?;
-            // librqbit does not expose direct tracker scrape in the current integration;
-            // return best-effort zeros in the expected contract shape.
-            let (complete, incomplete) = if let Ok(handle) = self.handle(hash) {
-                if let Some(live) = handle.stats().live {
-                    let peers = &live.snapshot.peer_stats;
-                    let seeders = peers.live_seeders.max(0) as u64;
-                    let leechers = peers.live.saturating_sub(peers.live_seeders).max(0) as u64;
-                    (seeders.to_string(), leechers.to_string())
-                } else {
-                    ("0".into(), "0".into())
-                }
-            } else {
-                ("0".into(), "0".into())
-            };
-            out.push(PeerCountScrape {
-                hash: hash.clone(),
-                complete,
-                downloaded: "0".into(),
-                incomplete,
-            });
-        }
-        Ok(out)
+        let clients = self.net.clients();
+        let entries = scrape::scrape_public(&clients.proxy, hashes).await;
+        Ok(entries
+            .into_iter()
+            .map(|entry| PeerCountScrape {
+                hash: entry.hash,
+                complete: entry.complete.to_string(),
+                downloaded: entry.downloaded.to_string(),
+                incomplete: entry.incomplete.to_string(),
+            })
+            .collect())
     }
 }
 
@@ -1356,6 +1431,7 @@ pub async fn start_rqbit(
     download_dir: PathBuf,
     library_path: PathBuf,
     cache_dir: PathBuf,
+    net: NetHandle,
 ) -> Result<Arc<RqbitBackend>, String> {
     tokio::fs::create_dir_all(&download_dir)
         .await
@@ -1399,6 +1475,11 @@ pub async fn start_rqbit(
         .await
         .map_err(|e| format!("Failed to start torrent session: {e}"))?;
 
+    let nat_state = NatState::default();
+    if let Some(listen) = session.listen_addr() {
+        nat::spawn_keepalive(nat_state.clone(), listen.port());
+    }
+
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
         .map_err(|e| format!("Failed to bind streaming server: {e}"))?;
@@ -1422,6 +1503,10 @@ pub async fn start_rqbit(
         subtitle_taps: super::subtitles::SubtitleTapRegistry::default(),
         self_weak: weak.clone(),
         foreground_hash: RwLock::new(None),
+        streaming_hashes: RwLock::new(HashSet::new()),
+        net,
+        nat_state,
+        probe_lock: tokio::sync::Mutex::new(()),
     });
 
     let app = stream_server::router(Arc::clone(&backend), token);
@@ -1436,9 +1521,17 @@ pub async fn start_rqbit(
 
 #[cfg(test)]
 mod tests {
-    use super::looks_like_matroska;
+    use super::{looks_like_matroska, should_stream};
     use std::io::Write;
     use std::path::PathBuf;
+
+    #[test]
+    fn streaming_only_applies_to_foreground_downloads() {
+        assert!(should_stream(false, true));
+        assert!(!should_stream(true, true));
+        assert!(!should_stream(false, false));
+        assert!(!should_stream(true, false));
+    }
 
     fn temp_path(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!(

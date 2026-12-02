@@ -17,6 +17,7 @@ pub mod ebml;
 pub mod library;
 pub mod media;
 pub mod rqbit;
+pub mod scrape;
 pub mod stream_server;
 pub mod subtitles;
 
