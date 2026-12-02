@@ -1,6 +1,6 @@
 # Backend parity plan: Tauri/Rust vs Electron
 
-> Status: Phase 1 implemented · 2026-12-02
+> Status: Phases 1–2 implemented · 2026-12-02
 >
 > Frontend reference: `hayase-app/interface@c2c6a54b` (v6.5.65)
 > Backend reference: `hayase-app/electron@9bdd15b` + `hayase-app/torrent-client@f6d0e38`
@@ -34,16 +34,16 @@ happens behind them.
 - **2 methods hard-fail**: `createNZB`, `createHTTPWebSeed`.
 - **~12 methods are no-ops**: Discord, casting, plugins, GPU/transparency, endpoint
   switching, debug/profile. Dynamic CORS is implemented.
-- **~9 methods are partial**: protocol status and tracker stats are placeholders,
-  incoming-connection checks are a heuristic, accent color is hard-coded, and
-  media-session calls only reach the browser API.
+- **Several methods are partial**: accent color is hard-coded, and media-session
+  calls only reach the browser API.
 - **Two features have no backend at all**: remote access (`ClientSettings.remoteAccess`
   is only stored) and the Chrome-extension/plugin host.
 
 Recommended order:
 
-1. **DoH + dynamic CORS + contract tests** — implemented in this change.
-2. **Torrent correctness**: protocol status, tracker scrape, incoming-connection test.
+1. **DoH + dynamic CORS + contract tests** — implemented.
+2. **Torrent correctness**: protocol status, tracker scrape, incoming-connection test —
+   implemented.
 3. **HTTP webseeds** (overlay reader), then **NZB/NNTP** if Usenet is in scope.
 4. **Discord RPC + desktop polish** (accent color, updater decision).
 5. **Remote access**, then **casting** (both confirmed in scope).
@@ -92,10 +92,10 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 | `library`, `cachedTorrents`, `rescanTorrents`, `deleteTorrents`, `removeBackgroundTorrents` | OK | Persistence is custom but compatible. |
 | `attachments`, `tracks`, `chapters`, `subtitles` | OK | Matroska/EBML extraction is implemented. |
 | `checkAvailableSpace` | OK | |
-| `checkIncomingConnections` | PARTIAL | `rqbit.rs` only checks whether the session is listening or the port is free. Electron maps a port via UPnP/NAT-PMP and does a DHT announce round-trip. |
-| `protocolStatus` | PARTIAL | DHT/persisting/streaming are real; `lsd` is a guess, and `nat`/`forwarding` are derived from `listen_addr`. PEX is correct (`torrent_pex == true` means disabled). |
-| `trackers` | PARTIAL | Returns tracker URLs with zeroed stats; no announce-list parsing or scrape. |
-| `updatePeerCounts` | PARTIAL | Uses live peer counts; `downloaded` is always `"0"` and there is no tracker scrape. |
+| `checkIncomingConnections` | OK | DHT announce plus NAT-PMP/UPnP mapping; returns `true` only after an inbound DHT request is observed. |
+| `protocolStatus` | OK | DHT, LSD, PEX, NAT, forwarding, persisting, and per-torrent streaming are backed by real session state. |
+| `trackers` | OK | HTTP (BEP 48) and UDP (BEP 15) scrape with per-tracker failure flags. |
+| `updatePeerCounts` | OK | Scrapes public trackers; `downloaded` is real, not always `"0"`. |
 | `createNZB` | FAIL | Returns "NZB webseed support is not implemented". |
 | `createHTTPWebSeed` | FAIL | Returns "HTTP webseed support is not implemented". |
 | `downloadProgress` / `updateProgress` | OK | Emits Tauri events. |
@@ -277,42 +277,64 @@ Acceptance met: setting a DoH provider changes Rust-side resolution (verified wi
 live Cloudflare lookup); `enableCORS` makes a new host reachable through the proxy
 without rebuilding the app (covered by the bridge-shim test and Rust allowlist tests).
 
-### Phase 2 — Torrent correctness (1–2 weeks)
+### Phase 2 — Torrent correctness (implemented)
 
-**Incoming connections**
+**Incoming connections** — `src-tauri/src/net/probe.rs`, `src-tauri/src/net/nat.rs`
 
-Port the Electron logic:
+- Starts a temporary `mainline` DHT node in server mode on the requested UDP port,
+  falling back to an ephemeral port when the torrent session already owns it.
+- Resolves DHT bootstrap hosts through the active DoH-aware public resolver.
+- Maps TCP and UDP with NAT-PMP and UPnP. A missing automatic mapping does not abort
+  the check, because a manually forwarded port can still be reachable.
+- Announces a valid 20-byte test infohash (upstream's 39-hex-character value plus a
+  trailing zero) and waits 30 s for any public `get_peers` or `announce_peer` request.
+- Uses a 2-minute mapping lease instead of explicitly removing the mapping, so a
+  probe can never tear down the torrent session's own mapping.
+- `mainline` 8 does not re-export its request enum, so the request filter classifies
+  the stable `Debug` representation. Only requests from public source addresses are
+  treated as evidence.
 
-1. Bind a temporary TCP listener on the requested port (or `0`).
-2. Map it with NAT-PMP/UPnP (`igd-next` + `natpmp`).
-3. Announce a test infohash on the DHT and wait up to 30 s for `announce_peer` or
-   `get_peers`.
-4. Return `true` only when a round-trip is observed; clean up the mapping/listener.
-
-If a full DHT round-trip is too invasive, return `false` with a reason and label the
-setting "unknown" in the UI rather than returning a misleading `true`.
-
-**Protocol status**
+**Protocol status** — `src-tauri/src/torrent/rqbit.rs`
 
 - `dht`: `session.get_dht().is_some()`.
-- `pex`: keep the existing semantics (`torrent_pex == true` means disabled) and add a
-  private-torrent check.
-- `lsd`: librqbit does not expose it; return `false` until a real LSD implementation
-  exists, or add a feature flag.
-- `nat` / `forwarding`: track the UPnP/NAT-PMP mapping state from the incoming test
-  and session startup.
-- `persisting` / `streaming`: from settings.
+- `lsd`: true for non-private torrents; librqbit always starts its LSD server.
+- `pex`: true for non-private torrents. librqbit has no public PEX switch, so the
+  "Disable PeX" setting is currently a no-op. The status reports actual behavior
+  instead of mirroring an ineffective setting.
+- `nat`: at least one NAT-PMP/UPnP TCP/UDP mapping succeeded for the session port.
+  Upstream requires both clients; most routers implement only one protocol, so this
+  reports whether automatic forwarding is actually available.
+- `forwarding`: a live peer has at least one accepted inbound connection; a bound
+  local port alone is not enough.
+- `persisting`: `torrent_persist`.
+- `streaming`: per-torrent flag set only when a foreground torrent was added in
+  deselected mode; cleared on delete, eviction, or background promotion.
 
-**Tracker scrape**
+**Tracker scrape** — `src-tauri/src/torrent/scrape.rs`
 
-- Parse `announce`/`announce-list` from `torrent_bytes` with a bencode crate.
-- Query HTTP and UDP trackers for `complete`/`downloaded`/`incomplete`; honour
-  timeouts and failures.
-- Feed `trackers` and `updatePeerCounts`.
-- Tests with a local HTTP tracker and a UDP tracker mock.
+- Implements HTTP(S) scrape (BEP 48) and UDP scrape (BEP 15) with a 5 s budget.
+- Uses the tracker URLs librqbit already parsed from `announce`/`announce-list`;
+  scraping does not require a second metadata parser.
+- Preserves passkeys and other tracker query parameters, strips announce-only fields,
+  and reports missing results as `failed: true`.
+- Resolves UDP tracker and DHT bootstrap hosts through the shared DoH resolver and
+  rejects non-public addresses.
+- `updatePeerCounts` queries Nyaa (upstream's only tracker) plus AniRena and NekoBT.
+  Nyaa is unreachable on some networks; the fallbacks fill the gap. Hashes that no
+  tracker returned are omitted so the extension's own counts survive.
+- HTTP and UDP scrapes are covered by local axum/UDP mock tests.
 
-Acceptance: the UI shows real tracker stats; `checkIncomingConnections` does not
-return `true` for a merely bound port.
+**Streamed downloads**
+
+- Foreground torrents are added with `only_files: Some(vec![])` (deselected) when
+  "Streamed Download" is enabled. librqbit's streaming reader selects pieces on
+  demand. Background torrents select all files, including when an existing streamed
+  torrent is promoted to a background download.
+
+Acceptance met: `trackers` returns per-tracker scrape results with failure flags;
+`updatePeerCounts` returns real seeder/leecher/downloaded counts;
+`checkIncomingConnections` only returns `true` after an observed DHT request; a
+foreground torrent added in streamed mode starts deselected.
 
 ### Phase 3 — HTTP webseeds (1–2 weeks)
 
@@ -486,7 +508,7 @@ and keep the existing first-party extension worker.
 | Contract tests / remove stale bridge | Prevent regressions | S | Low | P0 (tests done, cleanup pending) |
 | DoH wiring | Fixes a visible setting; unblocks blocked networks | S | Low | P0 (done) |
 | Dynamic CORS | Extensions/third-party APIs work | S–M | Medium (SSRF) | P0 (done) |
-| Protocol status + incoming test + tracker scrape | Correct UI/network diagnostics | M | Medium | P1 |
+| Protocol status + incoming test + tracker scrape | Correct UI/network diagnostics | M | Medium | P1 (done) |
 | HTTP webseeds | Hybrid/DDL playback | M | Medium | P1 |
 | Discord RPC | Visible desktop integration | M | Low | P1 |
 | Accent color / updater decision | Polish / trust | S–M | Low | P1 (updater chosen) |
@@ -495,19 +517,15 @@ and keep the existing first-party extension worker.
 | Casting | TV playback | XL | High | P3 (in scope, after remote access) |
 | Plugins | Extension ecosystem | XL | High | P3 (deferred) |
 
-## 6. Next sprint (after Phase 1)
+## 6. Next sprint (after Phase 2)
 
 1. **Contract cleanup** — add pull-request CI for `cargo fmt --check`, `cargo test`,
    `pnpm check`, and the bridge-shim test; remove or clearly mark
    `bridge/native-bridge.ts`.
-2. **Torrent correctness** — fix `protocolStatus` (honest LSD/NAT, private-torrent
-   PEX), implement tracker scrape, and replace the incoming-connection heuristic with
-   a real probe or an explicit "unknown".
-3. **Webseed spike** — validate the `SourceReader` overlay against a local HTTP range
+2. **Webseed spike** — validate the `SourceReader` overlay against a local HTTP range
    server before committing to the Phase 3 estimate.
 
-Deliverable: honest network diagnostics and a tested path for the first webseed
-implementation.
+Deliverable: CI guardrails and a tested path for the first webseed implementation.
 
 ## 7. Decisions still open
 

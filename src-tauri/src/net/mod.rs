@@ -13,6 +13,8 @@
 //! general-purpose SSRF tool, even for hosts an extension asked to enable.
 
 pub mod doh;
+pub mod nat;
+pub mod probe;
 
 use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
@@ -30,27 +32,48 @@ const MAX_DYNAMIC_CORS_HOSTS: usize = 32;
 pub struct HttpClients {
     pub proxy: Client,
     pub updater: Client,
+    resolver: Arc<dyn Resolve>,
+}
+
+/// Cheap, cloneable handle to the current [`HttpClients`]. Background tasks
+/// (tracker scrape, incoming-connection probe) hold this instead of a snapshot
+/// so a runtime DoH change takes effect on the next request.
+#[derive(Clone)]
+pub struct NetHandle {
+    clients: Arc<RwLock<Arc<HttpClients>>>,
+}
+
+impl NetHandle {
+    pub fn clients(&self) -> Arc<HttpClients> {
+        self.clients
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone()
+    }
 }
 
 /// Managed Tauri state for Rust-side networking.
 pub struct NetState {
-    clients: RwLock<Arc<HttpClients>>,
+    clients: Arc<RwLock<Arc<HttpClients>>>,
     cors: Arc<CorsAllowlist>,
 }
 
 impl NetState {
     pub fn new(doh: Option<&str>) -> Result<Self, String> {
         Ok(Self {
-            clients: RwLock::new(Arc::new(HttpClients::build(doh)?)),
+            clients: Arc::new(RwLock::new(Arc::new(HttpClients::build(doh)?))),
             cors: Arc::new(CorsAllowlist::default()),
         })
     }
 
     pub fn clients(&self) -> Arc<HttpClients> {
-        self.clients
-            .read()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone()
+        self.handle().clients()
+    }
+
+    pub fn handle(&self) -> NetHandle {
+        NetHandle {
+            clients: self.clients.clone(),
+        }
     }
 
     /// Replace the clients with ones using the new resolver. Returns an error
@@ -87,11 +110,48 @@ impl HttpClients {
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))
             .user_agent("anesa-updater")
-            .dns_resolver(resolver)
+            .dns_resolver(resolver.clone())
             .build()
             .map_err(|error| format!("Failed to build updater HTTP client: {error}"))?;
 
-        Ok(Self { proxy, updater })
+        Ok(Self {
+            proxy,
+            updater,
+            resolver,
+        })
+    }
+
+    /// Resolve a host with the active resolver while enforcing the public-IP
+    /// filter. IP literals bypass DNS but are still checked. This is used by
+    /// protocols that do not go through reqwest, notably UDP trackers and the
+    /// DHT probe.
+    pub async fn resolve_public(
+        &self,
+        host: &str,
+        port: u16,
+    ) -> Result<Vec<SocketAddr>, String> {
+        if let Ok(ip) = host.parse::<IpAddr>() {
+            if !is_public_ip(ip) {
+                return Err(format!("refusing non-public address: {host}"));
+            }
+            return Ok(vec![SocketAddr::new(ip, port)]);
+        }
+
+        let name: Name = host
+            .parse()
+            .map_err(|_| format!("invalid DNS name: {host}"))?;
+        let addresses = self
+            .resolver
+            .resolve(name)
+            .await
+            .map_err(|error| format!("DNS resolution failed for {host}: {error}"))?;
+        let resolved: Vec<SocketAddr> = addresses
+            .map(|address| SocketAddr::new(address.ip(), port))
+            .collect();
+        if resolved.is_empty() {
+            return Err(format!("DNS resolution returned no public address for {host}"));
+        }
+        Ok(resolved)
     }
 }
 
@@ -150,7 +210,7 @@ impl Resolve for PublicResolver {
     }
 }
 
-fn is_public_ip(ip: IpAddr) -> bool {
+pub(crate) fn is_public_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ipv4) => {
             let octets = ipv4.octets();
