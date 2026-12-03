@@ -47,6 +47,7 @@ matroska = "0.30.1"
 flate2 = "1"
 bendy = "0.6"
 mainline = "8"
+discord-rich-presence = "1.1"
 natpmp = { version = "0.5", features = ["tokio"] }
 igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
 

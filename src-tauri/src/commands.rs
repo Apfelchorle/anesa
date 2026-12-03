@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
+use crate::discord::{DiscordState, MediaPositionState, SessionMetadata};
 use crate::events::{EVENT_ERROR, EVENT_TORRENT_SUBTITLE, EVENT_UPDATE_PROGRESS};
 use crate::net::NetState;
 use crate::player::PlayerState;
@@ -29,6 +30,42 @@ use crate::torrent::{
 };
 
 // --- App / window / shell ---
+
+#[tauri::command]
+pub fn toggle_discord_details(
+    discord: State<'_, DiscordState>,
+    enabled: bool,
+) -> Result<(), String> {
+    discord.set_allow_details(enabled);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_media_session(
+    discord: State<'_, DiscordState>,
+    metadata: SessionMetadata,
+    media_id: Option<i64>,
+    duration: Option<f64>,
+) -> Result<(), String> {
+    discord.set_session(metadata, media_id, duration);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_position_state(
+    discord: State<'_, DiscordState>,
+    state: MediaPositionState,
+    paused: Option<String>,
+) -> Result<(), String> {
+    discord.set_position(state, paused);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_play_back_state(discord: State<'_, DiscordState>, state: String) -> Result<(), String> {
+    discord.set_playback(state);
+    Ok(())
+}
 
 #[tauri::command]
 pub fn version(app: AppHandle) -> String {

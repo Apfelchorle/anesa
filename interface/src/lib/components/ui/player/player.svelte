@@ -105,14 +105,52 @@
   let readyState = 0
   $: safeduration = isFinite(duration) ? duration : currentTime
   const volume = persisted('volume', 1)
-  $: exponentialVolume = SUPPORTS.isMobile ? 1 : $volume ** 3
+  // Preserve the cubic curve up to 100%, then allow up to 2x linear boost.
+  function volumeGain (value: number) {
+    if (SUPPORTS.isMobile) return 1
+    return value <= 1 ? value ** 3 : 1 + (value - 1)
+  }
+  $: exponentialVolume = volumeGain($volume)
   let muted = false
+
+  function volumeBoost (node: HTMLVideoElement, gain: number) {
+    let context: AudioContext | undefined
+    let gainNode: GainNode | undefined
+
+    function apply (value: number) {
+      const boost = Math.max(1, value)
+      if (boost <= 1.0001) {
+        if (gainNode) gainNode.gain.setTargetAtTime(1, gainNode.context.currentTime, 0.01)
+        return
+      }
+      if (!context) {
+        try {
+          context = new AudioContext()
+          const source = context.createMediaElementSource(node)
+          gainNode = context.createGain()
+          source.connect(gainNode).connect(context.destination)
+        } catch (error) {
+          console.warn('Volume boost is unavailable for this media element', error)
+          return
+        }
+      }
+      if (context.state === 'suspended') context.resume().catch(() => {})
+      gainNode?.gain.setTargetAtTime(boost, context.currentTime, 0.01)
+    }
+
+    apply(gain)
+    return {
+      update: apply,
+      destroy: () => { context?.close().catch(() => {}) }
+    }
+  }
 
   const timeFormat = persisted('timeFormat', 'positive')
 
   // elements
   let fullscreenElement: HTMLElement | null = null
-  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'load' |'src'>
+  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'src'>
+  $: if (video) video.defaultPlaybackRate = $playbackRateStore
   let wrapper: HTMLDivElement
 
   let canvasSource: CanvasImageSource
@@ -250,7 +288,7 @@
   }
   function changeVolume (delta: number) {
     playAnimation(delta > 0 ? 'volumeup' : 'volumedown')
-    $volume = Math.min(1, Math.max(0, $volume + delta))
+    $volume = Math.min(2, Math.max(0, $volume + delta))
   }
   function selectAudio (id: string) {
     if (id) {
@@ -856,6 +894,7 @@
       bind:volume={exponentialVolume}
       bind:this={video}
       use:customDoubleClick={{ single: mobilePlayPause, double: fullscreen, condition: !isMiniplayer }}
+      use:volumeBoost={exponentialVolume}
       on:loadeddata={checkAudio}
       on:loadedmetadata={loadAnimeProgress}
       on:timeupdate={checkSkippableChapters}

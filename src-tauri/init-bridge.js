@@ -497,8 +497,8 @@
       warnOnce('transparency', 'native.transparency: window transparency is not implemented in the Tauri backend')
       return Promise.resolve()
     },
-    toggleDiscordDetails: function () {
-      return notImplemented('toggleDiscordDetails', 'Discord Rich Presence is not supported in the Tauri backend yet')
+    toggleDiscordDetails: function (enabled) {
+      return invoke('toggle_discord_details', { enabled: !!enabled })
     },
     unsafeUseInternalALAPI: function () {
       return notImplemented('unsafeUseInternalALAPI', 'The internal AniList API endpoint is not supported in the Tauri backend yet')
@@ -508,7 +508,7 @@
     },
     share: function (data) { return (navigator.share ? navigator.share(data) : Promise.resolve()) },
 
-    setMediaSession: function (metadata, _mediaId, _duration) {
+    setMediaSession: function (metadata, mediaId, duration) {
       try {
         if (navigator.mediaSession && metadata) {
           var artwork = []
@@ -520,15 +520,19 @@
           })
         }
       } catch (e) {}
-      return Promise.resolve()
+      return invoke('set_media_session', {
+        metadata: metadata || {}, mediaId: mediaId, duration: duration
+      }).catch(function () {})
     },
-    setPositionState: function (state, _paused) {
+    setPositionState: function (state, paused) {
       try { if (navigator.mediaSession && state) navigator.mediaSession.setPositionState(state) } catch (e) {}
-      return Promise.resolve()
+      return invoke('set_position_state', {
+        state: state || {}, paused: paused
+      }).catch(function () {})
     },
     setPlayBackState: function (state) {
       try { if (navigator.mediaSession) navigator.mediaSession.playbackState = state || 'none' } catch (e) {}
-      return Promise.resolve()
+      return invoke('set_play_back_state', { state: state || 'none' }).catch(function () {})
     },
     setActionHandler: function (action, handler) {
       try { if (navigator.mediaSession) navigator.mediaSession.setActionHandler(action, handler || null) } catch (e) {}
