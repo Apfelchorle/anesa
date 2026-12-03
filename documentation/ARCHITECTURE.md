@@ -18,20 +18,27 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 
 | Module | Responsibility |
 |--------|----------------|
-| `commands.rs` | Tauri command surface; validates args; emits events. |
+| `commands.rs` | Tauri command surface; validates args; emits events. Unsupported commands `warn_once!` and reject/log (see `macros.rs`). |
 | `lib.rs` | App setup, plugin registration, window, deep-link. |
 | `events.rs` | Event name constants (`torrent://subtitle`, etc.). |
-| `player/` | Player state. |
-| `security/` | Path/URL/hash validation. |
-| `settings/` | App settings persistence. |
-| `torrent/mod.rs` | `TorrentBackend` trait, shared types, stub backend. |
+| `macros.rs` | `warn_once!` logging macro for intentionally unsupported commands. |
+| `player.rs` | Player state. |
+| `protocol.rs` | Deep-link protocol (`hayase://` scheme; `productName` is `Hayase`, rebrand deferred). |
+| `security.rs` | Path/URL/hash validation + host allowlist. |
+| `settings.rs` | App settings persistence. |
+| `torrent/mod.rs` | `TorrentBackend` trait, shared types, `StubTorrentBackend` fallback. |
 | `torrent/rqbit.rs` | librqbit engine implementation. |
+| `torrent/scrape.rs` | HTTP (BEP 48) + UDP (BEP 15) tracker scrape. |
 | `torrent/media.rs` | MKV metadata parsing (disk + stream). |
 | `torrent/ebml.rs` | EBML primitives + TimestampScale probe. |
 | `torrent/subtitles.rs` | Live EBML subtitle extractor + tap registry. |
 | `torrent/stream_server.rs` | Loopback HTTP streaming with Range + subtitle tap. |
 | `torrent/library.rs` | Library persistence. |
-| `proxy.rs` | W2G / proxy helpers. |
+| `net/` | `doh.rs`, `mod.rs`, `nat.rs`, `probe.rs`: DoH resolver, shared HTTP clients + dynamic CORS, NAT-PMP/UPnP, incoming-connection probe. |
+| `proxy.rs` | W2G / CORS proxy helpers + AniList session. |
+| `tray.rs` | System tray. |
+| `verify.rs` | AniList captcha verification. |
+| `main.rs` | Binary entry point. |
 
 ## Frontend modules (`interface/src`)
 
@@ -69,7 +76,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 
 ### Global chat
 1. Frontend connects to `irc.hybridirc.com:7002` (TLS) via `@thaunknown/web-irc`.
-2. Channel `#hayase-4e63ad915`. AniList-linked identity.
+2. Channel `#hayase-4e63ad915`. AniList-linked identity. (`productName` is still `Hayase`; rebrand to Anesa deferred.)
 
 ## File index
 

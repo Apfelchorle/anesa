@@ -5,7 +5,7 @@
 1. Read [`ARCHITECTURE.md`](ARCHITECTURE.md) for the system overview.
 2. Read [`FILES.md`](FILES.md) for the file index.
 3. Set up the dev environment (see README Quick start).
-4. Run `pnpm tauri dev` (with `interface` running `pnpm dev` in another terminal).
+4. Run `pnpm tauri dev` from the repo root (with `interface` running `pnpm dev` in another terminal; `devUrl` is `http://localhost:7344`).
 5. Pick a small issue; ask in the repo's discussions.
 
 ### Key concepts
