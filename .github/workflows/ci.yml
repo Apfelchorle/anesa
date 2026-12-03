@@ -94,6 +94,10 @@ jobs:
         working-directory: src-tauri
         run: cargo fmt --check
 
+      - name: Ensure frontendDist exists for Tauri context
+        working-directory: src-tauri
+        run: mkdir -p ../interface/build
+
       - name: Run unit tests
         working-directory: src-tauri
         run: cargo test --lib
