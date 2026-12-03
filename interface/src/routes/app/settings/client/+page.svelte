@@ -2,6 +2,7 @@
   import { toast } from 'svelte-sonner'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
+  import UnsupportedNotice from '#lib/components/UnsupportedNotice.svelte'
   import { Button } from '#lib/components/ui/button'
   import { SingleCombo } from '#lib/components/ui/combobox'
   import { Input } from '#lib/components/ui/input'
@@ -50,8 +51,8 @@
 {/if}
 
 <div class='font-weight-bold text-xl font-bold'>Remote Access</div>
-<SettingCard title='Remote Access' description='Lets other devices control this torrent client. This network works only on your LAN. Any network also works over the internet and could be insecure.'>
-  <SingleCombo bind:value={$settings.remoteAccess} items={remoteAccessOptions} class='w-48 shrink-0 border-input border' />
+<SettingCard title='Remote Access' description='Lets other devices control this torrent client. This network works only on your LAN. Any network also works over the internet and could be insecure.' unsupported>
+  <SingleCombo bind:value={$settings.remoteAccess} items={remoteAccessOptions} disabled class='w-48 shrink-0 border-input border' />
 </SettingCard>
 
 <div class='font-weight-bold text-xl font-bold'>Torrent Client Settings</div>
@@ -98,18 +99,21 @@
 </SettingCard>
 
 <div class='font-weight-bold text-xl font-bold'>NZB Client Settings</div>
-<SettingCard let:id title='Provider Domain' description='The domain of your NZB provider, without the protocol. For example, if your provider is accessed at https://news.example.com, just enter news.example.com here.'>
-  <Input type='url' bind:value={$settings.nzbDomain} {id} placeholder='news.example.com' class='w-80 shrink-0' />
-</SettingCard>
-<SettingCard let:id title='Provider Login' description='The Login/Username for your NZB provider.'>
-  <Input type='text' bind:value={$settings.nzbLogin} {id} placeholder='admin' class='w-80 shrink-0' />
-</SettingCard>
-<SettingCard let:id title='Provider Password' description='The Password for your NZB provider. This is stored in plaintext in the settings file, so be aware of that.'>
-  <Input type='password' bind:value={$settings.nzbPassword} {id} placeholder='admin1' class='w-80 shrink-0' />
-</SettingCard>
-<SettingCard let:id title='Connection Port' description='The port used to connect to your NZB provider. 119 is the default for NNTP.'>
-  <Input type='number' inputmode='numeric' pattern='[0-9]*' step='1' bind:value={$settings.nzbPort} {id} placeholder='119' class='w-32 shrink-0' />
-</SettingCard>
-<SettingCard let:id title='Connection Pool Size' description={'The number of simultaneous connections to use for downloading from your NZB provider. Higher values might increase download speeds but can cause issues with some providers if set too high.\n\nThis is shared between extension, so if you have multiple NZB extensions configured they will share the same pool of connections.'}>
-  <Input type='number' inputmode='numeric' pattern='[0-9]*' step='1' bind:value={$settings.nzbPoolSize} {id} placeholder='5' class='w-32 shrink-0' />
-</SettingCard>
+<UnsupportedNotice title='NZB/Usenet support is not implemented yet' detail='These settings are stored but have no effect until the NZB backend lands.' />
+<fieldset class='space-y-3 border-0 p-0 m-0 min-w-0' disabled>
+  <SettingCard let:id title='Provider Domain' description='The domain of your NZB provider, without the protocol. For example, if your provider is accessed at https://news.example.com, just enter news.example.com here.'>
+    <Input type='url' bind:value={$settings.nzbDomain} {id} placeholder='news.example.com' class='w-80 shrink-0' />
+  </SettingCard>
+  <SettingCard let:id title='Provider Login' description='The Login/Username for your NZB provider.'>
+    <Input type='text' bind:value={$settings.nzbLogin} {id} placeholder='admin' class='w-80 shrink-0' />
+  </SettingCard>
+  <SettingCard let:id title='Provider Password' description='The Password for your NZB provider. This is stored in plaintext in the settings file, so be aware of that.'>
+    <Input type='password' bind:value={$settings.nzbPassword} {id} placeholder='admin1' class='w-80 shrink-0' />
+  </SettingCard>
+  <SettingCard let:id title='Connection Port' description='The port used to connect to your NZB provider. 119 is the default for NNTP.'>
+    <Input type='number' inputmode='numeric' pattern='[0-9]*' step='1' bind:value={$settings.nzbPort} {id} placeholder='119' class='w-32 shrink-0' />
+  </SettingCard>
+  <SettingCard let:id title='Connection Pool Size' description={'The number of simultaneous connections to use for downloading from your NZB provider. Higher values might increase download speeds but can cause issues with some providers if set too high.\n\nThis is shared between extension, so if you have multiple NZB extensions configured they will share the same pool of connections.'}>
+    <Input type='number' inputmode='numeric' pattern='[0-9]*' step='1' bind:value={$settings.nzbPoolSize} {id} placeholder='5' class='w-32 shrink-0' />
+  </SettingCard>
+</fieldset>

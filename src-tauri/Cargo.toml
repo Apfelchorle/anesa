@@ -1,7 +1,7 @@
 [package]
 name = "hayase-tauri"
-version = "0.1.0"
-description = "Hayase desktop shell (Tauri + Rust scaffold)"
+version = "6.5.65"
+description = "Hayase desktop shell (Tauri + Rust)"
 authors = ["ThaUnknown_"]
 edition = "2021"
 license = "BUSL-1.1"
@@ -50,13 +50,6 @@ mainline = "8"
 natpmp = { version = "0.5", features = ["tokio"] }
 igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
 
-# Future torrent backend candidates (not wired yet):
-# librqbit = { version = "...", optional = true }
-# tokio = { version = "1", features = ["full"] }
-
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
-
-# [features]
-# torrent-rqbit = ["dep:librqbit", "dep:tokio"]

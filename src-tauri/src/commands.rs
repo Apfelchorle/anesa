@@ -1,6 +1,6 @@
 //! Tauri command surface.
 //!
-//! Names and argument shapes are consumed by `bridge/native-bridge.ts`, which
+//! Names and argument shapes are consumed by `src-tauri/init-bridge.js`, which
 //! mirrors the `native` TypeScript contract used by `hayase-interface`.
 //! Security-sensitive arguments are validated here before touching the engine.
 
@@ -63,7 +63,10 @@ pub fn window_fullscreen(window: WebviewWindow, enabled: bool) -> Result<(), Str
 }
 
 #[tauri::command]
-pub fn window_close(window: WebviewWindow, settings: State<'_, SettingsState>) -> Result<(), String> {
+pub fn window_close(
+    window: WebviewWindow,
+    settings: State<'_, SettingsState>,
+) -> Result<(), String> {
     if settings.get().hide_to_tray {
         window.hide().map_err(|e| e.to_string())
     } else {
@@ -217,6 +220,15 @@ pub async fn update_settings(
     torrent: State<'_, TorrentState>,
     settings: ClientSettings,
 ) -> Result<AppSettings, String> {
+    if settings.remote_access != "off" {
+        warn_once!(
+            "remote access is not implemented; storing remoteAccess={} without starting a server",
+            settings.remote_access
+        );
+    }
+    if !settings.nzb_domain.is_empty() || !settings.nzb_login.is_empty() {
+        warn_once!("NZB settings are stored but NZB support is not implemented");
+    }
     let updated = state.update(|s| s.torrent_settings = settings.clone());
     torrent.backend().update_settings(&settings).await?;
     Ok(updated)
@@ -244,14 +256,16 @@ pub fn enable_cors(net: State<'_, NetState>, urls: Vec<String>) -> Result<Vec<St
 }
 
 #[tauri::command]
-pub fn set_angle(app: AppHandle, settings: State<'_, SettingsState>, angle: String) -> AppSettings {
-    let current = settings.get().angle;
-    let updated = settings.update(|s| s.angle = Some(angle));
-    if current != updated.angle {
-        // Matches Electron: graphics backend changes require a restart.
-        app.restart();
+pub fn set_angle(settings: State<'_, SettingsState>, angle: String) -> AppSettings {
+    // The ANGLE backend is selected by WebView2/WebKitGTK at process startup and
+    // cannot be changed through Tauri. Persist the value for contract parity, but
+    // do not restart the app for a setting that has no effect.
+    if angle != "default" {
+        warn_once!(
+            "ANGLE backend selection is not implemented; storing {angle} without applying it"
+        );
     }
-    updated
+    settings.update(|s| s.angle = Some(angle))
 }
 
 // --- Device / logs / misc ---
@@ -274,7 +288,8 @@ fn tail_file(path: &std::path::Path, max_bytes: u64) -> Result<String, String> {
     let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let len = file.metadata().map_err(|e| e.to_string())?.len();
     let start = len.saturating_sub(max_bytes);
-    file.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(start))
+        .map_err(|e| e.to_string())?;
     let mut buf = String::new();
     file.read_to_string(&mut buf).map_err(|e| e.to_string())?;
     Ok(buf)
@@ -321,6 +336,7 @@ pub fn default_transparency() -> bool {
 #[tauri::command]
 pub fn accent_color() -> String {
     // TODO: query the OS accent color (Windows registry / macOS NSColor / portal).
+    warn_once!("OS accent color detection is not implemented; returning #ffffff");
     "#ffffff".into()
 }
 
@@ -332,7 +348,13 @@ fn version_newer(remote: &str, current: &str) -> bool {
     let parse = |s: &str| -> Vec<u64> {
         s.trim_start_matches('v')
             .split('.')
-            .filter_map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok())
+            .filter_map(|p| {
+                p.chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect::<String>()
+                    .parse()
+                    .ok()
+            })
             .collect()
     };
     let r = parse(remote);
@@ -373,14 +395,20 @@ pub async fn check_update(app: AppHandle, net: State<'_, NetState>) -> Result<bo
         }
     };
     let tag = json.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
-    let url = json.get("html_url").and_then(|v| v.as_str()).map(|s| s.to_string());
+    let url = json
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
     let newer = version_newer(tag, &current);
     if newer {
         if let Some(u) = url {
             *LATEST_RELEASE_URL.lock().unwrap() = Some(u);
         }
     }
-    let _ = app.emit(EVENT_UPDATE_PROGRESS, if newer { 0.0_f64 } else { 100.0_f64 });
+    let _ = app.emit(
+        EVENT_UPDATE_PROGRESS,
+        if newer { 0.0_f64 } else { 100.0_f64 },
+    );
     Ok(newer)
 }
 
@@ -537,7 +565,10 @@ pub async fn torrent_check_available_space(
     if let Some(ref p) = path {
         validate_download_dir(p)?;
     }
-    torrent.backend().check_available_space(path.as_deref()).await
+    torrent
+        .backend()
+        .check_available_space(path.as_deref())
+        .await
 }
 
 #[tauri::command]
@@ -740,7 +771,13 @@ pub fn torrent_download_progress(window: WebviewWindow, percent: f64) {
 }
 
 #[tauri::command]
-pub fn debug(_levels: String) {}
+pub fn debug(levels: String) {
+    if !levels.is_empty() {
+        warn_once!("debug command is not implemented; ignoring levels={levels}");
+    }
+}
 
 #[tauri::command]
-pub fn profile(_seconds: u64) {}
+pub fn profile(seconds: u64) {
+    warn_once!("profile command is not implemented; ignoring seconds={seconds}");
+}

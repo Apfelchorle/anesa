@@ -67,7 +67,10 @@ pub fn handle_deep_link<R: Runtime>(app: &AppHandle<R>, raw: &str) {
         // Fallback: hayase:///target/value
         let mut parts = remainder.splitn(2, '/');
         let target = parts.next().unwrap_or_default().to_string();
-        let value = parts.next().map(|s| s.to_string()).filter(|s| !s.is_empty());
+        let value = parts
+            .next()
+            .map(|s| s.to_string())
+            .filter(|s| !s.is_empty());
         (target, value)
     };
 

@@ -29,8 +29,8 @@ Anesa is a desktop anime media client built on **Tauri 2 + Rust** (backend) and 
 - **Embedded subtitles**: live EBML extraction from the torrent stream (tracks, zlib-compressed, TimestampScale-correct). Works while downloading.
 - **Watch Together (W2G)**: P2P lobby over WebRTC, playback sync, shared chat, invite links.
 - **Global chat**: IRC (`#hayase-4e63ad915` on hybridirc.com), AniList-linked avatars.
-- **Extensions & plugins**: user-installable extensions, plugin system.
-- **Settings**: appearance, player, client, accounts, plugins, changelog.
+- **Extensions**: user-installable extensions. The Chrome-style plugin host is deferred.
+- **Settings**: appearance, player, client, accounts, changelog.
 
 ## Screenshots
 
@@ -53,31 +53,40 @@ Anesa is a desktop anime media client built on **Tauri 2 + Rust** (backend) and 
 ### Install & run (dev)
 
 ```bash
-# frontend deps
+# root CLI + frontend deps
+pnpm install
 cd interface && pnpm install && cd ..
 
-# run tauri dev
-cd src-tauri && cargo tauri dev
+# terminal 1: frontend dev server
+cd interface && pnpm dev
+
+# terminal 2: Tauri shell
+pnpm tauri dev
 ```
 
 ### Build
 
 ```bash
-cd src-tauri && cargo tauri build
+cd interface && pnpm build && cd ..
+pnpm tauri build
 ```
 
 ### Tests
 
 ```bash
-cd src-tauri && cargo test
-cd interface && pnpm check
+cd src-tauri && cargo fmt --check && cargo test --lib
+cd interface && pnpm test
+node src-tauri/tests/bridge-shim.mjs
 ```
+
+The same checks run in `.github/workflows/ci.yml` on every pull request.
 
 ## Architecture
 
 ```
 anesa/
 ├── src-tauri/          # Rust backend (Tauri 2)
+│   ├── init-bridge.js  # injected window.native bridge
 │   └── src/
 │       ├── commands.rs # Tauri command surface
 │       ├── torrent/    # librqbit engine, streaming, EBML subtitles
@@ -88,8 +97,6 @@ anesa/
 │   └── src/
 │       ├── routes/     # pages (app/*, setup/*, ...)
 │       └── lib/        # components, modules, utils
-├── bridge/             # native-bridge shim
-├── src/                # (root frontend assets)
 └── documentation/      # this folder
 ```
 
@@ -120,7 +127,7 @@ See [`interface/CONTRIBUTING.md`](interface/CONTRIBUTING.md). General flow:
 
 1. Fork & clone.
 2. Create a feature branch.
-3. Run `cargo test` and `pnpm check` before opening a PR.
+3. Run `cargo fmt --check`, `cargo test --lib`, `pnpm check`, and the bridge-shim test before opening a PR (CI runs the same checks).
 4. Use `[skip ci]` in commit messages for doc-only changes.
 
 ## License

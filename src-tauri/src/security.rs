@@ -131,7 +131,8 @@ pub fn validate_player_executable(raw: &str) -> Result<PathBuf, String> {
     if path.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("Path traversal is not allowed".into());
     }
-    let meta = std::fs::metadata(&path).map_err(|_| "Player executable does not exist".to_string())?;
+    let meta =
+        std::fs::metadata(&path).map_err(|_| "Player executable does not exist".to_string())?;
 
     #[cfg(target_os = "macos")]
     {
@@ -151,7 +152,10 @@ pub fn resolve_macos_app(path: &Path) -> PathBuf {
     #[cfg(target_os = "macos")]
     {
         if path.extension().and_then(|e| e.to_str()) == Some("app") {
-            let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+            let name = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default();
             return path.join("Contents").join("MacOS").join(name);
         }
     }
@@ -203,7 +207,8 @@ pub fn validate_remote_fetch_url(raw: &str) -> Result<Url, String> {
     if let Some(host) = url.host() {
         match host {
             Host::Ipv4(ip) => {
-                if ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified() {
+                if ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified()
+                {
                     return Err("Private/loopback addresses are not allowed".into());
                 }
             }

@@ -2,7 +2,7 @@
 //!
 //! These types mirror the `native` TypeScript contract exactly
 //! (`hayase-app/native/index.ts`), so the existing `hayase-interface` can run
-//! unchanged through `bridge/native-bridge.ts`.
+//! unchanged through `src-tauri/init-bridge.js`.
 //!
 //! The real engine lives in [`rqbit`] and is backed by `librqbit`. A stub
 //! implementation remains available for tests and as a degraded fallback if
@@ -308,8 +308,8 @@ impl TorrentSource {
                     return Err("Empty torrent identifier".into());
                 }
                 // Accept bare infohashes for parity with original parse-torrent/remote behavior.
-                let is_hash = (s.len() == 40 || s.len() == 64)
-                    && s.bytes().all(|b| b.is_ascii_hexdigit());
+                let is_hash =
+                    (s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b.is_ascii_hexdigit());
                 if is_hash {
                     Ok(Self::Url(format!("magnet:?xt=urn:btih:{s}")))
                 } else {
@@ -383,7 +383,11 @@ pub trait TorrentBackend: Send + Sync {
     async fn set_download_dir(&self, path: &str) -> Result<(), String>;
 
     /// Best-effort on-disk path for a torrent file, if known/available.
-    async fn file_disk_path(&self, hash: &str, id: usize) -> Result<Option<std::path::PathBuf>, String>;
+    async fn file_disk_path(
+        &self,
+        hash: &str,
+        id: usize,
+    ) -> Result<Option<std::path::PathBuf>, String>;
 
     async fn attachments(&self, hash: &str, id: usize) -> Result<Vec<Attachment>, String>;
     async fn tracks(&self, hash: &str, id: usize) -> Result<Vec<SubtitleTrack>, String>;
@@ -509,7 +513,11 @@ impl TorrentBackend for StubTorrentBackend {
         Ok(())
     }
 
-    async fn file_disk_path(&self, _hash: &str, _id: usize) -> Result<Option<std::path::PathBuf>, String> {
+    async fn file_disk_path(
+        &self,
+        _hash: &str,
+        _id: usize,
+    ) -> Result<Option<std::path::PathBuf>, String> {
         Ok(None)
     }
 
@@ -525,7 +533,11 @@ impl TorrentBackend for StubTorrentBackend {
         Ok(vec![])
     }
 
-    async fn subtitle_stream(&self, _hash: &str, _id: usize) -> Result<SubtitleSubscription, String> {
+    async fn subtitle_stream(
+        &self,
+        _hash: &str,
+        _id: usize,
+    ) -> Result<SubtitleSubscription, String> {
         let (_tx, rx) = tokio::sync::broadcast::channel(1);
         Ok(SubtitleSubscription {
             cues: Vec::new(),

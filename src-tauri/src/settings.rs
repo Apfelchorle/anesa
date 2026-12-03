@@ -69,7 +69,10 @@ impl SettingsState {
             log::warn!("Failed to load settings from {}: {e}", path.display());
             AppSettings::default()
         });
-        Self { path, inner: Mutex::new(data) }
+        Self {
+            path,
+            inner: Mutex::new(data),
+        }
     }
 
     pub fn get(&self) -> AppSettings {
@@ -130,8 +133,12 @@ fn persist_settings(path: &Path, settings: &AppSettings) -> Result<(), String> {
 /// Best-effort migration from the Electron app's `settings.json` layout.
 /// The UI may also send settings via `update_settings`; this only seeds defaults.
 pub fn migrate_from_electron(electron_settings_path: &Path, target: &mut AppSettings) {
-    let Ok(raw) = fs::read_to_string(electron_settings_path) else { return };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else { return };
+    let Ok(raw) = fs::read_to_string(electron_settings_path) else {
+        return;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return;
+    };
 
     if let Some(v) = value.get("player").and_then(|v| v.as_str()) {
         target.player_path = Some(v.to_string());
@@ -150,7 +157,10 @@ pub fn migrate_from_electron(electron_settings_path: &Path, target: &mut AppSett
             target.torrent_settings = parsed;
         }
     }
-    log::info!("Imported legacy Electron settings from {}", electron_settings_path.display());
+    log::info!(
+        "Imported legacy Electron settings from {}",
+        electron_settings_path.display()
+    );
 }
 
 #[cfg(test)]

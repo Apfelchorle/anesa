@@ -57,17 +57,17 @@ function extBase64ToBytes (base64: string): Uint8Array {
 
 async function proxiedWorkerFetch (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (!nativeFetch) throw new Error('fetch unavailable')
-  if (!shouldProxyExtension(input)) return nativeFetch(input, init)
-  if (!fetchRelay) return nativeFetch(input, init)
+  if (!shouldProxyExtension(input)) return await nativeFetch(input, init)
+  if (!fetchRelay) return await nativeFetch(input, init)
 
   const request = new Request(input instanceof Request ? input.clone() : input, init)
   const method = request.method.toUpperCase()
   const headers = new Headers(request.headers)
 
-  let body_base64: string | null = null
+  let bodyBase64: string | null = null
   if (!['GET', 'HEAD'].includes(method)) {
     const body = new Uint8Array(await request.arrayBuffer())
-    if (body.byteLength > 0) body_base64 = extBytesToBase64(body)
+    if (body.byteLength > 0) bodyBase64 = extBytesToBase64(body)
   }
 
   const headerObj: Record<string, string> = {}
@@ -77,10 +77,12 @@ async function proxiedWorkerFetch (input: RequestInfo | URL, init?: RequestInit)
     url: request.url,
     method,
     headers: headerObj,
-    body_base64
+    // eslint-disable-next-line camelcase, @typescript-eslint/naming-convention
+    body_base64: bodyBase64
   })
 
-  const response = new Response(result.body_base64 ? (extBase64ToBytes(result.body_base64) as any) : null, {
+  // eslint-disable-next-line camelcase, @typescript-eslint/naming-convention
+  const response = new Response(result.body_base64 ? extBase64ToBytes(result.body_base64) as BodyInit : null, {
     status: result.status,
     statusText: result.status_text,
     headers: result.headers || {}
@@ -97,7 +99,7 @@ const _fetch = proxiedWorkerFetch
 // Also patch the worker-global fetch so extension code that calls bare `fetch()`
 // (e.g. in test()) can reach allowlisted hosts without CORS issues.
 if (typeof globalThis.fetch === 'function') {
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => _fetch(input, init)) as typeof fetch
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => _fetch(input, init)
 }
 
 interface AccuracyRule {

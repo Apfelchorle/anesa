@@ -7,7 +7,7 @@
   native.getDisplays(dis => displays.set(dis))
 
   const stopCast = (host: string) => {
-    native.castClose(host)
+    native.castClose(host).catch(() => undefined)
     activeDisplay.set(null)
   }
 

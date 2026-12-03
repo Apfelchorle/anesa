@@ -26,7 +26,11 @@ pub async fn open_anilist_verification(app: AppHandle) -> Result<String, String>
     let window = WebviewWindowBuilder::new(
         &app,
         "anilist-verify",
-        WebviewUrl::External(verify_url.parse().map_err(|e: url::ParseError| e.to_string())?),
+        WebviewUrl::External(
+            verify_url
+                .parse()
+                .map_err(|e: url::ParseError| e.to_string())?,
+        ),
     )
     .title("Verify AniList images")
     .inner_size(900.0, 700.0)
@@ -54,7 +58,9 @@ pub async fn open_anilist_verification(app: AppHandle) -> Result<String, String>
 
     // Read cookies on a separate thread to avoid the Windows deadlock noted in
     // the Tauri docs for `cookies_for_url`.
-    let main = app.get_webview_window("main").ok_or("main window not found")?;
+    let main = app
+        .get_webview_window("main")
+        .ok_or("main window not found")?;
     let (cookie_tx, cookie_rx) = mpsc::channel();
     std::thread::spawn(move || {
         let mut parts: Vec<String> = Vec::new();

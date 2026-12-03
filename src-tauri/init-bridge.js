@@ -305,6 +305,18 @@
 
   function isFn(v) { return typeof v === 'function' }
 
+  var warned = Object.create(null)
+  function warnOnce(key, message) {
+    if (warned[key]) return
+    warned[key] = true
+    console.warn(message)
+  }
+
+  function notImplemented(name, message) {
+    warnOnce(name, 'native.' + name + ': ' + message)
+    return Promise.reject(new Error(message))
+  }
+
   var native = {
     isApp: true,
     version: function () { return invoke('version') },
@@ -445,15 +457,29 @@
     },
 
     // --- Casting / displays (not yet implemented) ---
-    getDisplays: function (cb) { if (isFn(cb)) try { cb([]) } catch (e) {} ; return Promise.resolve([]) },
-    castPlay: function () { return Promise.resolve() },
-    castClose: function () { return Promise.resolve() },
+    getDisplays: function (cb) {
+      warnOnce('getDisplays', 'native.getDisplays: casting device discovery is not implemented in the Tauri backend yet')
+      if (isFn(cb)) try { cb([]) } catch (e) {}
+      return Promise.resolve([])
+    },
+    castPlay: function () {
+      return notImplemented('castPlay', 'Casting is not supported in the Tauri backend yet')
+    },
+    castClose: function () {
+      return notImplemented('castClose', 'Casting is not supported in the Tauri backend yet')
+    },
 
     // --- Plugins / extensions (not yet implemented) ---
     pluginList: function () { return Promise.resolve([]) },
-    pluginImport: function () { return Promise.reject(new Error('Plugins not implemented in Tauri backend yet')) },
-    pluginDelete: function () { return Promise.resolve() },
-    pluginPopup: function () { return Promise.resolve() },
+    pluginImport: function () {
+      return notImplemented('pluginImport', 'Plugins are not supported in the Tauri backend yet')
+    },
+    pluginDelete: function () {
+      return notImplemented('pluginDelete', 'Plugins are not supported in the Tauri backend yet')
+    },
+    pluginPopup: function () {
+      return notImplemented('pluginPopup', 'Plugins are not supported in the Tauri backend yet')
+    },
 
     // --- OS/media integration (browser fallbacks / stubs) ---
     enableCORS: function (urls) {
@@ -463,11 +489,23 @@
         }
       })
     },
-    setExperimentalGPU: function () { return Promise.resolve() },
-    transparency: function () { return Promise.resolve() },
-    toggleDiscordDetails: function () { return Promise.resolve() },
-    unsafeUseInternalALAPI: function () { return Promise.resolve() },
-    updateToNewEndpoint: function () { return Promise.resolve() },
+    setExperimentalGPU: function () {
+      warnOnce('setExperimentalGPU', 'native.setExperimentalGPU: not implemented in the Tauri backend')
+      return Promise.resolve()
+    },
+    transparency: function () {
+      warnOnce('transparency', 'native.transparency: window transparency is not implemented in the Tauri backend')
+      return Promise.resolve()
+    },
+    toggleDiscordDetails: function () {
+      return notImplemented('toggleDiscordDetails', 'Discord Rich Presence is not supported in the Tauri backend yet')
+    },
+    unsafeUseInternalALAPI: function () {
+      return notImplemented('unsafeUseInternalALAPI', 'The internal AniList API endpoint is not supported in the Tauri backend yet')
+    },
+    updateToNewEndpoint: function () {
+      return notImplemented('updateToNewEndpoint', 'Endpoint switching is not supported in the Tauri backend')
+    },
     share: function (data) { return (navigator.share ? navigator.share(data) : Promise.resolve()) },
 
     setMediaSession: function (metadata, _mediaId, _duration) {

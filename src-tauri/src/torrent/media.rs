@@ -42,7 +42,8 @@ pub struct MediaMetadata {
 
 /// Parse MKV metadata from a reader.
 pub fn parse_mkv<R: Read + Seek>(reader: &mut R) -> Result<MediaMetadata, String> {
-    let mut mkv = Matroska::open(&mut *reader).map_err(|e| format!("Failed to parse Matroska: {e}"))?;
+    let mut mkv =
+        Matroska::open(&mut *reader).map_err(|e| format!("Failed to parse Matroska: {e}"))?;
 
     let attachments = std::mem::take(&mut mkv.attachments)
         .into_iter()
@@ -256,7 +257,10 @@ fn extract_chapters(mkv: &Matroska) -> Vec<Chapter> {
     out
 }
 
-fn collect_chapter_atoms<'a>(chapters: &'a [matroska::Chapter], out: &mut Vec<&'a matroska::Chapter>) {
+fn collect_chapter_atoms<'a>(
+    chapters: &'a [matroska::Chapter],
+    out: &mut Vec<&'a matroska::Chapter>,
+) {
     for ch in chapters {
         if !ch.hidden {
             out.push(ch);
@@ -420,7 +424,8 @@ pub fn attachment_url(
     att_id: usize,
     filename: &str,
 ) -> String {
-    let encoded = percent_encoding::utf8_percent_encode(filename, percent_encoding::NON_ALPHANUMERIC)
-        .to_string();
+    let encoded =
+        percent_encoding::utf8_percent_encode(filename, percent_encoding::NON_ALPHANUMERIC)
+            .to_string();
     format!("http://127.0.0.1:{port}/attachment/{token}/{hash}/{file_id}/{att_id}/{encoded}")
 }

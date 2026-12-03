@@ -1,148 +1,147 @@
 # Anesa Improvement Roadmap (inspired by RockinChaos/Shiru)
 
-> Companion to the existing AniList-image work. Focus: parity with Shiru's UX/perf/security
-> while keeping Anesa's Tauri 2 + Rust backend strengths.
+> Last verified: 2026-12-03 against interface `6.5.65` (`dbc34fa`).
+>
+> Companion to [`BACKEND_PARITY_PLAN.md`](BACKEND_PARITY_PLAN.md). Focus: finish the
+> remaining backend gaps, then adopt Shiru's UX differentiators. Shiru is GPL-3.0 and
+> Anesa is BUSL-1.1: use Shiru as a behavior reference, not a code source.
 
 ## 0. Vision
 
-Anesa is already a capable desktop anime client (torrent streaming, multi-tracker, embedded
-subtitles, W2G, IRC). Shiru's differentiator is **speed, control, and a seamless viewing
-experience** with first-class **dub/sub tracking, notifications, keybindings, profiles, and
-mobile**. The roadmap below closes those gaps without sacrificing Anesa's Rust-native
-performance.
+Anesa is a capable desktop anime client: torrent streaming, multi-tracker support,
+embedded and external subtitles, Watch Together, IRC, and a native Rust backend.
+Shiru's differentiator is **speed, control, and a seamless viewing experience** with
+first-class **dub/sub tracking, release notifications, profiles, and mobile**. This
+roadmap closes the gaps that remain after the 6.5.65 frontend sync without sacrificing
+Anesa's provider-neutral tracking model or its Rust-native backend.
 
 ## 1. Feature parity snapshot (Shiru → Anesa)
 
-| Shiru feature | Anesa status | Action |
+Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
+
+| Shiru feature | Anesa status | Next action |
 |---|---|---|
-| AniList/MAL integration | ✅ AniList/Kitsu/MAL/SIMKL | deepen: filters, list editor, relations, trailers |
-| Dub/sub independent tracking | ❌ not present | **new** |
-| Prefer Dubs setting | ❌ | **new** |
-| Real-time release notifications (sub/dub/hentai) | ❌ none | **new** (in-app tray + OS) |
-| Softcoded/external subtitles (VTT/SSA/ASS/SUB/TXT) | ⚠️ ASS/SSA via JASSUB; embedded only | extend external + per-series memory + CJK fallback |
-| Extension system | ⚠️ exists, storage marked TODO | harden + docs |
-| Mobile (Android) | ❌ desktop only | evaluate (Capacitor or Tauri mobile) |
-| Customizable keybindings (drag-drop) | ❌ fixed keys | **new** |
-| Offline support | ⚠️ partial (library persisted) | formalize offline mode |
-| Multiple profiles + cross-profile sync | ❌ single profile | **new** |
-| Discord Rich Presence | ⚠️ media session only | implement DRP |
-| Image search (identify anime by picture) | ❌ | **new** (trace.moe already proxied) |
-| Customizable home page (user sections) | ⚠️ basic home | builder UI |
-| "Sequels/stories you missed" | ❌ | **new** |
-| Filler/recap detection + skip prompt | ❌ | **new** |
-| Autoplay next episode | ⚠️ not evident | **new** |
-| Multi-audio track labels | ⚠️ basic | improve |
-| PiP + miniplayer (drag/resize/auto-hide) | ⚠️ PiP yes; miniplayer no | **new** |
-| Volume boost >100% | ❌ | **new** |
-| External player | ⚠️ spawn player only | integrate mpv/vlc |
-| Built-in file manager + manual correction | ⚠️ torrent library only | generalize |
-| Thumbnail generation for scrubbing | ❌ | **new** (media-bunny) |
-| Chapter-aware seekbar | ⚠️ chapters listed | seekbar UI |
-| Notification filtering by list status | n/a | with notifications |
+| AniList/MAL/Kitsu/SIMKL integration | ⚠️ AniList/MAL/SIMKL solid; Kitsu auth TODO | Keep provider-neutral APIs |
+| Dub/sub independent tracking | ❌ | **Highest differentiator.** Design a provider-neutral progress model first |
+| Prefer Dubs setting | ❌ | Pair with dub/sub tracking |
+| Dub schedule / release feeds | ❌ | Pair with notifications |
+| Real-time release notifications (sub/dub/hentai) | ❌ | In-app tray + OS notifications + filtering |
+| External subtitles (VTT/SSA/ASS/SUB/TXT) | ✅ | — |
+| CJK/Noto font fallback + subtitle delay | ✅ | — |
+| Per-series subtitle memory | ❌ session-level only | Persist track choice per series |
+| Extension system | ✅ | Plugin host is a separate, deferred feature |
+| Chrome-style plugins | 🚫 deferred | Phase 8 in the backend plan |
+| Mobile (Android/TV) | ❌ desktop only | Evaluate after desktop parity |
+| Drag-and-drop keybind editor | ✅ in-player | Optional: expose from Settings |
+| Offline support | ⚠️ metadata cache only | No offline media/library mode yet |
+| Multiple profiles | ❌ | Large; touches settings, auth, caches, library |
+| Discord Rich Presence | ⚠️ frontend ready, backend stub | Small Rust module; Phase 5 |
+| Image search (trace.moe) | ✅ search page | — |
+| Customizable home page | ❌ hardcoded sections | Home builder + RSS feeds |
+| "Sequels You Missed" | ✅ | — |
+| Filler/recap detection + skip | ✅ | — |
+| Autoplay next episode | ✅ | — |
+| Multi-audio track labels | ⚠️ basic | Improve labels with dub/sub tracking |
+| PiP + miniplayer (drag/hide) | ✅ | — |
+| Volume boost >100% | ❌ | Small win; Web Audio gain up to 3× |
+| External player | ✅ mpv/VLC spawn | — |
+| Built-in file manager + manual re-identify | ⚠️ torrent library only | Generalize the library view |
+| Thumbnail scrubbing | ✅ | — |
+| Chapter-aware seekbar | ✅ | — |
+| Notification filtering by list status | n/a | With notifications |
 
-## 2. Roadmap by area
+## 2. Remaining work by area
 
-### A. UI/UX
-- **A1. Keybindings editor** (drag-drop, persisted per profile). Default table from Shiru. Files: `interface/src/lib/modules/keybinds` (new), `settings`.
-- **A2. Notifications center** (in-app tray, OS notifications, filter by list status, auto-mark read, delayed/batch). Files: `src-tauri/src/notifications.rs` (new), `interface/src/lib/components/ui/notifications`.
-- **A3. Multiple profiles** (separate library/settings/lists, cross-profile sync while watching). Files: `settings.rs`, `torrent/library`, `urql-client`.
-- **A4. Customizable home page** (user-built sections by genre/tag/query; "sequels/stories you missed"). Files: `routes/app/home`, new section builder.
-- **A5. Miniplayer** (drag/resize/auto-hide on pause) + **volume boost** + **volume limit toggle**.
-- **A6. Filler/recap skip prompt** + **autoplay next** + **next/prev episode** shortcuts.
-- **A7. Image search** (trace.moe) entry point in search modal.
-- **A8. File manager** (view all files, correct misidentified series/episode). Reuse torrent library cells.
-- **A9. Discord Rich Presence** (title/episode/progress/paused/browsing). New Rust module using `discord-rich-presence`.
-- **A10. Accessibility & theming** (accent color already; add reduced-motion, high-contrast, font scale).
+### A. Shiru parity (UX)
 
-### B. Performance
-- **B1. Image loading** (in progress): direct-first + proxy fallback + blob cache. Add LRU eviction, decode off-main-thread, prefetch next page.
-- **B2. Torrent streaming**: HTTP Range already; add read-ahead buffer tuning, avoid full-file pass for subtitles when not needed, lazy EBML parse.
-- **B3. Subtitle rendering**: JASSUB worker pool, font caching, CJK fallback (Noto Sans), track memory per series.
-- **B4. Frontend**: virtualize long lists (schedule, library, search), debounce search, avoid re-render of cards, use `content-visibility`.
-- **B5. Startup**: lazy-load heavy modules (player, torrent), splash screen between profile switch/reload (Shiru pattern).
-- **B6. Caching**: HTTP cache headers for proxy responses, disk cache for images/metadata, stale-while-revalidate.
-- **B7. Memory**: revoke blob URLs (done), bound caches, avoid leaks in Svelte stores.
+- **A1. Dub/sub tracking + Prefer Dubs + audio labels.** Must work for AniList,
+  Kitsu, MAL, and SIMKL. Decide whether to mirror the MAL-Dubs/AniSchedule data or
+  build a first-party source before implementing.
+- **A2. Notifications + release feeds.** In-app tray, OS notifications, batching,
+  dedupe, read state, and filters for sub/dub/hentai.
+- **A3. Multiple profiles.** Separate settings, caches, library, and list state;
+  migrate the single-profile data.
+- **A4. Custom home sections + RSS.** User-built sections and release detection.
+- **A5. Small wins.** Volume boost above 100%, per-series subtitle memory.
+- **A6. File manager / manual re-identify.** Reuse torrent library cells.
+- **A7. Discord Rich Presence.** Backend module using `discord-rich-presence`; the
+  frontend toggle is already wired.
 
-### C. Security
-- **C1. Proxy allowlist hardening** (done partially). Audit `ALLOWED_PROXY_HOSTS`, enforce HTTPS, size limits, no SSRF (already). Add rate limiting per host.
-- **C2. CSP tightening** in `tauri.conf.json` (remove `'unsafe-inline'` where possible, hash scripts). Already hash-based in vite; align tauri CSP.
-- **C3. Command surface audit**: many `torrent_*` commands; validate inputs, prevent path traversal in download dir, sanitize file names.
-- **C4. Extension security**: validate manifests, sandbox JS, permission model, no arbitrary `eval`. Storage TODO at `extensions/storage.ts:352` (change to false).
-- **C5. Auth token storage**: move from localStorage to OS keychain (Tauri `keyring`/`tauri-plugin-stronghold`). Avoid XSS token theft.
-- **C6. Dependency audit**: `cargo audit`, `pnpm audit`, update vulnerable crates (10 vulns reported by GitHub).
-- **C7. Update channel**: updater disabled; verify signatures when enabled (pubkey empty).
-- **C8. Navigation guard**: already strict; ensure deep links validated (`protocol.rs`).
+### B. Backend parity (see the backend plan for detail)
 
-### D. Bug fixes (from TODOs / code)
-- **D1. Accent color** OS detection (`commands.rs:307` TODO).
-- **D2. AniDB episode mapping** (resolver.ts:244) — offset handling for episode 0.
-- **D3. Kitsu auth** (`kitsu.ts:475` "doesnt work").
-- **D4. urql customlists** (`urql-client.ts:306`).
-- **D5. Extension storage flag** (`storage.ts:352`).
-- **D6. Debug stub removal** (`patches/debug.ts` XXX).
-- **D7. Mediahandler inefficiency** (mediahandler.svelte:103 "inefficient but safe").
-- **D8. Table media missing data** (table.svelte:136).
-- **D9. Profile shadow TODO** (Shadow.svelte:65).
-- **D10. Auth isIOS checks** (authorize/+page.svelte:14).
-- **D11. svelte-check** 5 pre-existing errors (urql-client, idle, update) — fix.
-- **D12. ESLint** clean (already clean on changed files).
+- **Phase 3:** HTTP webseeds (`FileSource`/`SourceReader` overlay, Range requests).
+- **Phase 4:** NZB/NNTP — **product decision required** after Phase 3.
+- **Phase 5:** Discord RPC, accent color, desktop polish.
+- **Phase 6:** Remote access.
+- **Phase 7:** Casting.
+- **Phase 8:** Plugins (deferred).
 
-### E. New features (high value)
-- **E1. Notifications** (as above).
-- **E2. Dub/sub tracking + prefer dubs**.
-- **E3. Profiles**.
-- **E4. Keybindings editor**.
-- **E5. Image search** (trace.moe).
-- **E6. Home page builder**.
-- **E7. Thumbnail generation + chapter seekbar**.
-- **E8. Filler/recap skip**.
-- **E9. Autoplay next**.
-- **E10. Volume boost + miniplayer**.
-- **E11. Discord Rich Presence**.
-- **E12. Offline mode** (library/history/media resolving offline).
-- **E13. Mobile (Android)** — evaluate Tauri mobile vs Capacitor; Shiru uses Capacitor. Anesa is Tauri; Tauri mobile is experimental. Decide later.
+### C. Performance
 
-### F. Poorly implemented features / tech debt
-- **F1. Extension worker proxy list** sync with Rust (manual; automate check).
-- **F2. `native.ts` dummy vs Tauri** (browser fallbacks). Clean up `isApp` truthiness.
-- **F3. Settings persistence** (localStorage + backend). Unify.
-- **F4. Error handling**: many `unwrap()` in Rust streaming; convert to `Result` + logging.
-- **F5. Tests**: add frontend unit tests (none currently), Rust integration tests for commands.
-- **F6. CI**: cargo test + pnpm check + lint + build; add fmt/clippy gate.
-- **F7. Docs**: update ARCHITECTURE/FILES after changes.
-- **F8. License**: BUSL-1.1 vs Shiru GPL-3.0; decide if open-sourcing.
+- **C1. Images:** LRU eviction, decode off the main thread, prefetch next page.
+- **C2. Torrent streaming:** read-ahead tuning, lazy EBML parse, avoid full-file
+  passes for subtitles when not needed.
+- **C3. Subtitles:** JASSUB worker pool, font caching.
+- **C4. Frontend:** virtualize long lists, debounce search, reduce card re-renders.
+- **C5. Startup:** lazy-load player/torrent modules, splash between profile switches.
+- **C6. Caching:** HTTP cache headers, disk cache for images/metadata.
+- **C7. Memory:** revoke blob URLs, bound caches, audit Svelte store leaks.
+
+### D. Security
+
+- **D1. Proxy allowlist:** audit hosts, enforce HTTPS, size limits, per-host rate limits.
+- **D2. CSP:** tighten `tauri.conf.json` where the webview allows it.
+- **D3. Command surface:** keep validating every user-controlled path/hash/URL.
+- **D4. Extension security:** manifest validation, sandboxing, permission model.
+- **D5. Auth tokens:** move from localStorage to the OS keychain.
+- **D6. Dependency audit:** `cargo audit` + `pnpm audit` in CI.
+- **D7. Updates:** keep "open release page" until a signed updater is implemented.
+- **D8. Navigation guard:** already strict; keep deep links validated.
+
+### E. Known bugs / tech debt
+
+- Accent color is hardcoded `#ffffff` (Phase 5).
+- Kitsu auth TODO (`auth/kitsu.ts:475`).
+- AniDB episode mapping offset (`player/resolver.ts:244`).
+- urql custom lists TODO (`anilist/urql-client.ts:306`).
+- Extension storage flag (`extensions/storage.ts:352`).
+- `mediahandler.svelte` full-file read is inefficient but safe.
+- Frontend unit tests are still missing.
+- Clippy and dependency audits are not CI gates yet.
 
 ## 3. Suggested milestones
 
-**M0 (now–2 weeks): Security & stability**
-- Fix svelte-check errors, dependency audit, path traversal, token storage (keychain), extension storage flag.
-- Add CI gates (fmt, clippy, lint).
+**M0 (now): Phase 0 close-out + Phase 3**
+- Phase 0: root CI, stale scaffold removal, stub labeling, `Cargo.lock`, docs refresh — done.
+- Phase 3: HTTP webseed spike, then implementation with Range-server tests.
 
-**M1 (2–6 weeks): Core UX parity**
-- Keybindings editor, notifications center, Discord RP, miniplayer + volume boost, autoplay next, filler skip.
+**M1: visible wins**
+- Discord Rich Presence, volume boost, per-series subtitle memory.
+- Dub/sub data-source design spike.
 
-**M2 (6–12 weeks): Tracking & library**
-- Dub/sub tracking + prefer dubs, profiles + cross-sync, home page builder, image search, file manager.
+**M2: tracking + notifications**
+- Dub/sub tracking, Prefer Dubs, release feeds, notification center.
 
-**M3 (12–20 weeks): Media experience**
-- Thumbnail generation, chapter seekbar, external subtitle memory + CJK fallback, offline mode.
+**M3: library + personalization**
+- Profiles, custom home sections/RSS, file manager, offline mode.
 
-**M4 (20+ weeks): Platform expansion**
-- Mobile evaluation (Tauri mobile or Capacitor), accessibility, theming.
+**M4: platform expansion**
+- Mobile/TV evaluation, accessibility, theming polish.
 
 ## 4. Risks & open questions
 
-- Mobile: Tauri mobile is immature; Shiru uses Capacitor. Evaluate before committing.
-- License: BUSL-1.1 vs GPL. If we want community extensions like Shiru, consider GPL.
-- Cloudflare image challenge: in progress; captcha-verify branch is the current approach.
-- Performance: JASSUB + EBML extraction may need profiling on low-end machines.
-- Data migration: profiles require migrating single-profile data.
+- **License:** Shiru is GPL-3.0; Anesa is BUSL-1.1. Do not copy code/assets without a
+  deliberate relicense decision.
+- **Dub data:** MAL-Dubs and AniSchedule are external datasets. Mirroring them has
+  maintenance and licensing implications; a first-party source is more work.
+- **Provider neutrality:** any progress/notification model must not assume AniList.
+- **Rebrand:** `hayase://` is tied to OAuth redirect URIs and protocol registration;
+  handle it in a dedicated PR with a compatibility alias.
+- **Mobile:** Tauri mobile is still immature compared with Shiru's Capacitor app.
+- **Data migration:** profiles and per-series state need a migration path.
 
-## 5. Immediate next actions (pick 3)
+## 5. Immediate next actions
 
-1. Fix the 5 pre-existing `svelte-check` errors (urql-client, idle, update).
-2. Run `cargo audit` + `pnpm audit` and triage.
-3. Implement keybindings editor (highest UX impact, self-contained).
-
----
-*Generated as a planning document. No code changes made.*
+1. Phase 3 webseed spike against a local HTTP Range server.
+2. Discord Rich Presence backend module (parallel visible win).
+3. Provider-neutral dub/sub + notification design spike.

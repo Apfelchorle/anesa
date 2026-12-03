@@ -46,9 +46,9 @@ const ALLOWED_PROXY_HOSTS: &[&str] = &[
     "aninzb.moe",
     "api.tsukihime.org",
     "storage.tsukihime.org",
-    "nyaa.si", // https://nyaa.si/
-    "releases.moe", // https://releases.moe/
-    "subsplease.org", // https://subsplease.org/
+    "nyaa.si",                   // https://nyaa.si/
+    "releases.moe",              // https://releases.moe/
+    "subsplease.org",            // https://subsplease.org/
     "raw.githubusercontent.com", // https://raw.githubusercontent.com/
 ];
 
@@ -227,10 +227,16 @@ fn build_headers(
                 if let Ok(value) = HeaderValue::from_str(&session.user_agent) {
                     headers.insert(USER_AGENT, value);
                 } else {
-                    headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+                    headers.insert(
+                        USER_AGENT,
+                        HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT),
+                    );
                 }
             } else {
-                headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+                headers.insert(
+                    USER_AGENT,
+                    HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT),
+                );
             }
             if !session.cookie.is_empty() {
                 if let Ok(value) = HeaderValue::from_str(&session.cookie) {
@@ -238,7 +244,10 @@ fn build_headers(
                 }
             }
         } else {
-            headers.insert(USER_AGENT, HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT));
+            headers.insert(
+                USER_AGENT,
+                HeaderValue::from_static(ANILIST_IMAGE_USER_AGENT),
+            );
         }
         headers.insert(ACCEPT, HeaderValue::from_static(ANILIST_IMAGE_ACCEPT));
         headers.insert(ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9"));

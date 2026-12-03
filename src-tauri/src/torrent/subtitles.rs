@@ -96,7 +96,11 @@ impl SubtitleTapRegistry {
         let _ = state.tap_tx.send(chunk);
     }
 
-    pub fn subscribe(&self, hash: &str, file_id: usize) -> (Vec<TapChunk>, broadcast::Receiver<TapChunk>) {
+    pub fn subscribe(
+        &self,
+        hash: &str,
+        file_id: usize,
+    ) -> (Vec<TapChunk>, broadcast::Receiver<TapChunk>) {
         let mut map = self.lock();
         let state = map
             .entry((hash.to_string(), file_id))
@@ -303,10 +307,7 @@ impl SubtitleExtractor {
             return;
         }
         let scale = self.timestamp_scale as f64 / 1_000_000.0;
-        let total = self
-            .block_duration
-            .map(|d| d as f64 * scale)
-            .unwrap_or(0.0);
+        let total = self.block_duration.map(|d| d as f64 * scale).unwrap_or(0.0);
         let per_frame = total / (self.group_frames.max(1) as f64);
         for mut cue in self.group_cues.drain(..) {
             cue.duration = per_frame;
@@ -530,10 +531,7 @@ impl SubtitleExtractor {
 
                 let scale = self.timestamp_scale as f64 / 1_000_000.0;
                 let time = (((self.cluster_time + relative) as f64) * scale).max(0.0);
-                let duration = self
-                    .block_duration
-                    .map(|d| d as f64 * scale)
-                    .unwrap_or(0.0);
+                let duration = self.block_duration.map(|d| d as f64 * scale).unwrap_or(0.0);
                 let frame_count = frames.len().max(1) as f64;
                 let compressed = *self.tracks.get(&track).unwrap_or(&false);
 

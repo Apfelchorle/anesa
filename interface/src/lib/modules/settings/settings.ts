@@ -91,7 +91,11 @@ skipFirst(torrentSettings).subscribe(native.updateSettings)
 hideToTray.subscribe(native.setHideToTray)
 // idleAnimation.subscribe(native.transparency)
 uiScale.subscribe(native.setZoom)
-showDetailsInRPC.subscribe(native.toggleDiscordDetails)
+showDetailsInRPC.subscribe(enabled => {
+  native.toggleDiscordDetails(enabled).catch(e => {
+    _debug('failed to toggle Discord details ' + e.message)
+  })
+})
 angle.subscribe(native.setAngle)
 dohSettings.subscribe(({ enableDoH, doHURL }) => {
   if (SUPPORTS.isAndroid) {

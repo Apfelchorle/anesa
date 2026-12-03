@@ -2,7 +2,8 @@
 
 | File | Purpose |
 |------|---------|
-| `release.yml` | CI release workflow (Tauri build + publish) |
+| `ci.yml` | Pull-request CI: frontend lint/check/build, bridge shim, Rust fmt/test |
+| `release.yml` | Tag-triggered Tauri build + publish |
 
 ### `./`
 
@@ -17,18 +18,6 @@
 |------|---------|
 | `icon.png` | App icon |
 
-### `bridge/`
-
-| File | Purpose |
-|------|---------|
-| `native-bridge.ts` | Tauri native bridge shim (mirrors native contract) |
-
-### `./`
-
-| File | Purpose |
-|------|---------|
-| `index.html` | Vite entry HTML |
-
 ### `interface/.github/`
 
 | File | Purpose |
@@ -42,12 +31,6 @@
 | `bug_report.yml` | Frontend file |
 | `config.yml` | Frontend file |
 | `feature_request.yml` | Frontend file |
-
-### `interface/.github/workflows/`
-
-| File | Purpose |
-|------|---------|
-| `check.yml` | Frontend file |
 
 ### `interface/`
 
@@ -122,8 +105,9 @@
 | `Online.svelte` | Svelte component |
 | `Pagination.svelte` | Svelte component |
 | `SearchModal.svelte` | Svelte component |
-| `SettingCard.svelte` | Svelte component |
+| `SettingCard.svelte` | Svelte component (optional "Not supported" badge) |
 | `SettingsNav.svelte` | Svelte component |
+| `UnsupportedNotice.svelte` | Inline notice for unimplemented features |
 | `Shadow.svelte` | Svelte component |
 | `StatusDot.svelte` | Svelte component |
 
@@ -1309,7 +1293,7 @@
 
 | File | Purpose |
 |------|---------|
-| `init-bridge.js` | Tauri asset/config |
+| `init-bridge.js` | Injected `window.native` bridge + fetch/CORS shim |
 
 ### `src-tauri/src/`
 
@@ -1318,12 +1302,22 @@
 | `commands.rs` | Tauri command surface |
 | `events.rs` | Event name constants |
 | `lib.rs` | Tauri app entry, plugin registration |
+| `macros.rs` | `warn_once!` logging macro |
 | `main.rs` | Binary entry point |
 | `player.rs` | Rust source |
 | `protocol.rs` | Rust source |
 | `proxy.rs` | W2G/proxy helpers |
 | `security.rs` | Rust source |
 | `settings.rs` | Rust source |
+
+### `src-tauri/src/net/`
+
+| File | Purpose |
+|------|---------|
+| `doh.rs` | DNS-over-HTTPS resolver with TTL cache |
+| `mod.rs` | Shared HTTP clients + dynamic CORS allowlist |
+| `nat.rs` | NAT-PMP/UPnP port mapping |
+| `probe.rs` | Incoming-connection probe |
 
 ### `src-tauri/src/torrent/`
 
@@ -1353,11 +1347,5 @@
 
 | File | Purpose |
 |------|---------|
-| `bridge-shim.mjs` | Tauri asset/config |
-
-### `src/`
-
-| File | Purpose |
-|------|---------|
-| `main.js` | File |
+| `bridge-shim.mjs` | Contract test for `init-bridge.js` and the `native` interface |
 

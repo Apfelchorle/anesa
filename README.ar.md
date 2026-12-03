@@ -29,8 +29,8 @@ Anesa هو عميل سطح مكتب لوسائط الأنمي مبني على **
 - **الترجمات المضمنة**: استخراج EBML مباشر من تدفق التورنت (tracks، zlib، TimestampScale). يعمل أثناء التنزيل.
 - **المشاهدة معاً (W2G)**: لوبي P2P عبر WebRTC، مزامنة التشغيل، دردشة مشتركة، روابط دعوة.
 - **دردشة عامة**: IRC (`#hayase-4e63ad915` على hybridirc.com)، صور رمزية مرتبطة بـ AniList.
-- **الإضافات والملحقات**: إضافات قابلة للتثبيت، نظام plugins.
-- **الإعدادات**: المظهر، المشغل، العميل، الحسابات، plugins، سجل التغييرات.
+- **الإضافات**: إضافات قابلة للتثبيت. مضيف plugins المتوافق مع Chromium مؤجل.
+- **الإعدادات**: المظهر، المشغل، العميل، الحسابات، سجل التغييرات.
 
 ## لقطات الشاشة
 
@@ -53,21 +53,30 @@ Anesa هو عميل سطح مكتب لوسائط الأنمي مبني على **
 ### التثبيت والتشغيل (تطوير)
 
 ```bash
+# اعتماديات CLI الجذر والواجهة الأمامية
+pnpm install
 cd interface && pnpm install && cd ..
-cd src-tauri && cargo tauri dev
+
+# الطرفية 1: خادم تطوير الواجهة الأمامية
+cd interface && pnpm dev
+
+# الطرفية 2: غلاف Tauri
+pnpm tauri dev
 ```
 
 ### البناء
 
 ```bash
-cd src-tauri && cargo tauri build
+cd interface && pnpm build && cd ..
+pnpm tauri build
 ```
 
 ### الاختبارات
 
 ```bash
-cd src-tauri && cargo test
-cd interface && pnpm check
+cd src-tauri && cargo fmt --check && cargo test --lib
+cd interface && pnpm test
+node src-tauri/tests/bridge-shim.mjs
 ```
 
 ## الهيكل
@@ -76,8 +85,6 @@ cd interface && pnpm check
 anesa/
 ├── src-tauri/          # خلفية Rust (Tauri 2)
 ├── interface/          # أمامية SvelteKit
-├── bridge/             # shim native-bridge
-├── src/                # أصول أمامية (جذر)
 └── documentation/      # هذا المجلد
 ```
 

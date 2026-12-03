@@ -17,16 +17,16 @@ use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
-use tokio::io::{AsyncRead, ReadBuf};
 use serde::Deserialize;
 use std::pin::Pin;
 use std::task::{Context, Poll};
+use tokio::io::{AsyncRead, ReadBuf};
 use tokio_util::io::ReaderStream;
 use tower_http::cors::{Any, CorsLayer};
 
-use percent_encoding::percent_decode_str;
 use super::rqbit::RqbitBackend;
 use super::subtitles::TapChunk;
+use percent_encoding::percent_decode_str;
 
 #[derive(Clone)]
 struct StreamState {
@@ -136,7 +136,13 @@ async fn stream_handler(
     // Filenames are sanitized for the header (no CR/LF/quote injection).
     let safe_name: String = display_name
         .chars()
-        .map(|c| if c == '"' || c == '\\' || c == '\r' || c == '\n' { '_' } else { c })
+        .map(|c| {
+            if c == '"' || c == '\\' || c == '\r' || c == '\n' {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     if let Ok(v) = HeaderValue::from_str(&format!("inline; filename=\"{safe_name}\"")) {
         response_headers.insert(header::CONTENT_DISPOSITION, v);
@@ -160,7 +166,9 @@ async fn stream_handler(
                 params.file_id,
                 start,
             );
-            state.backend.ensure_subtitle_extractor(&params.hash, params.file_id);
+            state
+                .backend
+                .ensure_subtitle_extractor(&params.hash, params.file_id);
             response_headers.insert(
                 header::CONTENT_LENGTH,
                 HeaderValue::from_str(&to_take.to_string()).unwrap(),
@@ -188,7 +196,9 @@ async fn stream_handler(
                 params.file_id,
                 0,
             );
-            state.backend.ensure_subtitle_extractor(&params.hash, params.file_id);
+            state
+                .backend
+                .ensure_subtitle_extractor(&params.hash, params.file_id);
             response_headers.insert(
                 header::CONTENT_LENGTH,
                 HeaderValue::from_str(&len.to_string()).unwrap(),

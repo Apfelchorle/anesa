@@ -17,7 +17,7 @@ import gql from './gql'
 import { CommentFrag, UpdateUser, type Entry, FullMedia, ThreadFrag, type ToggleFavourite, UserLists, Viewer } from './queries'
 import schema from './schema.json' with { type: 'json' }
 
-import type { CombinedError } from '@urql/core'
+import type { CombinedError, Operation } from '@urql/core'
 import type { ResultOf } from 'gql.tada'
 
 import native from '#lib/modules/native'
@@ -28,21 +28,26 @@ const debug = Debug('ui:urql')
 // gql.tada uses `@_unmask` for fragment-masking types. It is not part of the
 // AniList schema and must never be sent over the wire. The typed operations in
 // queries.ts keep the directive for the type system; this strips it at runtime.
-const stripDirectives = (node: any, names: Set<string>): any => {
+type AstNode = Record<string, unknown>
+
+function isDirective (node: unknown): node is { kind: string, name?: { value?: string } } {
+  return !!node && typeof node === 'object' && (node as { kind?: unknown }).kind === 'Directive'
+}
+
+const stripDirectives = (node: unknown, names: Set<string>): unknown => {
   if (!node || typeof node !== 'object') return node
   if (Array.isArray(node)) {
-    const out = []
+    const out: unknown[] = []
     for (const item of node) {
-      if (item && typeof item === 'object' && item.kind === 'Directive' && names.has(item.name?.value)) continue
+      if (isDirective(item) && names.has(item.name?.value ?? '')) continue
       out.push(stripDirectives(item, names))
     }
     return out
   }
-  const out: any = {}
-  for (const key of Object.keys(node)) {
-    const value = node[key]
+  const out: AstNode = {}
+  for (const [key, value] of Object.entries(node as AstNode)) {
     if (key === 'directives' && Array.isArray(value)) {
-      out[key] = value.filter((d: any) => !names.has(d?.name?.value))
+      out[key] = value.filter((d: unknown) => !isDirective(d) || !names.has(d.name?.value ?? ''))
       continue
     }
     out[key] = stripDirectives(value, names)
@@ -50,8 +55,11 @@ const stripDirectives = (node: any, names: Set<string>): any => {
   return out
 }
 
+type QueryDocument = Operation['query']
+
 const UNMASK = new Set(['_unmask'])
-const stripUnmaskDirectives = (query: any) => stripDirectives(query, UNMASK)
+const stripUnmaskDirectives = (query: QueryDocument): QueryDocument =>
+  stripDirectives(query, UNMASK) as QueryDocument
 
 const anilistExchange = mapExchange({
   onOperation (operation) {
