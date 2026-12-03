@@ -13,6 +13,9 @@
   (no longer on every `master` push). Still runs tests before the Tauri build.
 - `.github/workflows/changelog.yml`: regenerates `CHANGELOG.md` on push to `master`.
 - No clippy gate, dependency audit, dependency review, or frontend unit tests yet.
+- `.github/dependabot.yml` is not present; GitHub reports 11 pre-existing Dependabot
+  alerts on `master` (1 critical, 2 high, 8 moderate). Tracked under Supply chain below;
+  triage separately from Phase 0.
 
 ## Remaining improvements
 

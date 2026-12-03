@@ -1,6 +1,6 @@
 # Anesa Improvement Roadmap (inspired by RockinChaos/Shiru)
 
-> Last verified: 2026-12-03 against interface `6.5.65` (`dbc34fa`).
+> Last verified: 2026-12-03 against interface `6.5.65` (`master` `6218b30`, Phase 0 close-out merged).
 >
 > Companion to [`BACKEND_PARITY_PLAN.md`](BACKEND_PARITY_PLAN.md). Focus: finish the
 > remaining backend gaps, then adopt Shiru's UX differentiators. Shiru is GPL-3.0 and
@@ -35,7 +35,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Drag-and-drop keybind editor | ✅ in-player | Optional: expose from Settings |
 | Offline support | ⚠️ metadata cache only | No offline media/library mode yet |
 | Multiple profiles | ❌ | Large; touches settings, auth, caches, library |
-| Discord Rich Presence | ⚠️ frontend ready, backend stub | Small Rust module; Phase 5 |
+| Discord Rich Presence | ❌ not supported (stubbed) | `toggleDiscordDetails` rejects; UI labeled unsupported; backend module Phase 5 |
 | Image search (trace.moe) | ✅ search page | — |
 | Customizable home page | ❌ hardcoded sections | Home builder + RSS feeds |
 | "Sequels You Missed" | ✅ | — |
@@ -64,8 +64,9 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 - **A4. Custom home sections + RSS.** User-built sections and release detection.
 - **A5. Small wins.** Volume boost above 100%, per-series subtitle memory.
 - **A6. File manager / manual re-identify.** Reuse torrent library cells.
-- **A7. Discord Rich Presence.** Backend module using `discord-rich-presence`; the
-  frontend toggle is already wired.
+- **A7. Discord Rich Presence.** Backend module using `discord-rich-presence`. Currently
+  the UI is labeled unsupported + disabled and `toggleDiscordDetails` rejects with a
+  clear error; wire the toggle in Phase 5.
 
 ### B. Backend parity (see the backend plan for detail)
 

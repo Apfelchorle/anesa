@@ -2,8 +2,9 @@
 
 | File | Purpose |
 |------|---------|
+| `changelog.yml` | Regenerate `CHANGELOG.md` on push to `master` |
 | `ci.yml` | Pull-request CI: frontend lint/check/build, bridge shim, Rust fmt/test |
-| `release.yml` | Tag-triggered Tauri build + publish |
+| `release.yml` | Tag-triggered Tauri build + publish (`v*` + `workflow_dispatch`) |
 
 ### `./`
 
@@ -11,6 +12,19 @@
 |------|---------|
 | `.gitignore` | Git ignore rules |
 | `README.md` | Project README (English) |
+
+### `documentation/`
+
+| File | Purpose |
+|------|---------|
+| `ARCHITECTURE.md` | System overview + module map |
+| `BACKEND_PARITY_PLAN.md` | Tauri/Rust vs Electron phased parity plan |
+| `CI_IMPROVEMENTS.md` | CI/CD improvement plan |
+| `DEV_GUIDE.md` | Developer onboarding, invariants, release |
+| `FEATURE_MAP.md` | Feature → file → status map |
+| `FILES.md` | Complete per-file listing |
+| `ROADMAP.md` | Shiru parity + phased roadmap |
+| `screenshots/` | Documentation screenshots |
 
 ### `assets/`
 
@@ -194,6 +208,7 @@
 | `extra.ts` | UI component (shadcn-svelte primitive or feature) |
 | `favorite.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `hold-to-confirm.svelte` | UI component (shadcn-svelte primitive or feature) |
+| `download.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `index.ts` | UI component (shadcn-svelte primitive or feature) |
 | `play.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `progress-button.svelte` | UI component (shadcn-svelte primitive or feature) |
@@ -385,12 +400,6 @@
 | `menubar.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `wrapper.svelte` | UI component (shadcn-svelte primitive or feature) |
 
-### `interface/src/lib/components/ui/player/`
-
-| File | Purpose |
-|------|---------|
-| `animations.svelte` | UI component (shadcn-svelte primitive or feature) |
-
 ### `interface/src/lib/components/ui/player/bunny/`
 
 | File | Purpose |
@@ -424,6 +433,7 @@
 
 | File | Purpose |
 |------|---------|
+| `animations.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `castplayer.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `chapters.ts` | UI component (shadcn-svelte primitive or feature) |
 | `downloadstats.svelte` | UI component (shadcn-svelte primitive or feature) |
@@ -1177,6 +1187,7 @@
 
 | File | Purpose |
 |------|---------|
+| `Cargo.lock` | Committed dependency lockfile |
 | `Cargo.toml` | Rust crate manifest |
 | `build.rs` | Tauri build script |
 
@@ -1328,6 +1339,7 @@
 | `media.rs` | MKV metadata parsing (disk + stream) |
 | `mod.rs` | TorrentBackend trait + shared types + stub |
 | `rqbit.rs` | librqbit engine implementation |
+| `scrape.rs` | HTTP (BEP 48) + UDP (BEP 15) tracker scrape |
 | `stream_server.rs` | Loopback HTTP streaming (Range) + subtitle tap |
 | `subtitles.rs` | Live EBML subtitle extractor + tap registry |
 

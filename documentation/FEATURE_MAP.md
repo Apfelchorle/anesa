@@ -1,7 +1,7 @@
 # Anesa Feature Map
 
 Reference map of the codebase: features, key files, and current status.
-Last verified: 2026-12-03 against interface `6.5.65` (`dbc34fa`).
+Last verified: 2026-12-03 against interface `6.5.65` (`master` `6218b30`, Phase 0 close-out merged).
 
 Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
@@ -87,7 +87,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 | Feature | Key files | Notes |
 |---|---|---|
-| IRC client | `interface/src/lib/modules/irc/*` | `#hayase` channel on hybridirc |
+| IRC client | `interface/src/lib/modules/irc/*` | `#hayase-4e63ad915` channel on hybridirc |
 | Route | `routes/app/chat/+page.svelte` | AniList-linked avatars |
 
 ## 7. Extensions & plugins
