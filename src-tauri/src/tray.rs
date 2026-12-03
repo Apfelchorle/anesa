@@ -8,7 +8,13 @@ use tauri::{
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show Hayase", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "Hide to tray", true, None::<&str>)?;
-    let check_updates = MenuItem::with_id(app, "check_updates", "Check for updates", true, None::<&str>)?;
+    let check_updates = MenuItem::with_id(
+        app,
+        "check_updates",
+        "Check for updates",
+        true,
+        None::<&str>,
+    )?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &hide, &sep, &check_updates, &sep, &quit])?;

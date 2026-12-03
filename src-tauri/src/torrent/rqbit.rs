@@ -6,8 +6,9 @@
 //! stats/peers/trackers, library persistence, cached list, rescan/delete,
 //! available-space checks and runtime speed limits.
 //!
-//! Not yet ported (tracked in README): NZB/HTTP webseeds, Chromecast/DLNA, remote
-//! host. (DoH lives in `crate::net`; NAT/DHT probing lives in `crate::net`.)
+//! Not yet ported (tracked in `documentation/BACKEND_PARITY_PLAN.md`): NZB/HTTP
+//! webseeds, Chromecast/DLNA, remote host. (DoH lives in `crate::net`; NAT/DHT
+//! probing lives in `crate::net`.)
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
@@ -234,7 +235,11 @@ impl RqbitBackend {
         }
     }
 
-    fn file_disk_path(&self, handle: &Arc<librqbit::ManagedTorrent>, file_id: usize) -> Option<PathBuf> {
+    fn file_disk_path(
+        &self,
+        handle: &Arc<librqbit::ManagedTorrent>,
+        file_id: usize,
+    ) -> Option<PathBuf> {
         handle
             .with_metadata(|m| {
                 m.file_infos.get(file_id).map(|fi| {
@@ -251,7 +256,11 @@ impl RqbitBackend {
             })
     }
 
-    async fn ensure_media_meta(&self, hash: &str, file_id: usize) -> Result<CachedMediaMeta, String> {
+    async fn ensure_media_meta(
+        &self,
+        hash: &str,
+        file_id: usize,
+    ) -> Result<CachedMediaMeta, String> {
         let key = (hash.to_string(), file_id);
         if let Some(meta) = self.media_meta.read().await.get(&key).cloned() {
             // Only reuse successfully parsed metadata. Entries that were
@@ -304,7 +313,8 @@ impl RqbitBackend {
             let download_dir = self.download_dir.read().await.clone();
             let disk_path = download_dir.join(&rel);
             if complete && disk_path.exists() {
-                match tokio::task::spawn_blocking(move || super::media::parse_mkv_file(&disk_path)).await
+                match tokio::task::spawn_blocking(move || super::media::parse_mkv_file(&disk_path))
+                    .await
                 {
                     Ok(Ok(meta)) => parsed = Some(meta),
                     Ok(Err(e)) => {
@@ -428,11 +438,7 @@ impl RqbitBackend {
             .unwrap_or(false)
     }
 
-    async fn run_subtitle_extractor(
-        &self,
-        hash: &str,
-        file_id: usize,
-    ) -> Result<(), String> {
+    async fn run_subtitle_extractor(&self, hash: &str, file_id: usize) -> Result<(), String> {
         let mut meta = None;
         for attempt in 0..4 {
             match self.ensure_media_meta(hash, file_id).await {
@@ -535,7 +541,11 @@ impl RqbitBackend {
         let (piece_size, piece_total) = handle
             .with_metadata(|m| {
                 let size = m.info.info().piece_length as u64;
-                let total = if size > 0 { m.info.lengths().total_pieces() as u64 } else { 0 };
+                let total = if size > 0 {
+                    m.info.lengths().total_pieces() as u64
+                } else {
+                    0
+                };
                 (size, total)
             })
             .unwrap_or((0, 0));
@@ -553,7 +563,10 @@ impl RqbitBackend {
                 uploaded,
             },
             speed: SpeedStats { down, up },
-            time: TimeStats { remaining, elapsed: 0 },
+            time: TimeStats {
+                remaining,
+                elapsed: 0,
+            },
             peers: PeerCounts {
                 seeders,
                 leechers,
@@ -627,7 +640,11 @@ impl RqbitBackend {
     }
 
     /// Best-effort resolved on-disk path for a torrent file.
-    pub async fn resolve_file_disk_path(&self, hash: &str, file_id: usize) -> Result<Option<PathBuf>, String> {
+    pub async fn resolve_file_disk_path(
+        &self,
+        hash: &str,
+        file_id: usize,
+    ) -> Result<Option<PathBuf>, String> {
         validate_hash(hash)?;
         let handle = self.handle(hash)?;
         let rel = handle
@@ -751,7 +768,11 @@ impl RqbitBackend {
             // Match original intent: when persisting, keep files/store metadata but remove active torrent;
             // when not persisting, destroy stored data for the evicted foreground torrent.
             let delete_files = !persist;
-            if let Err(e) = self.session.delete(handle.info_hash().into(), delete_files).await {
+            if let Err(e) = self
+                .session
+                .delete(handle.info_hash().into(), delete_files)
+                .await
+            {
                 log::warn!("Failed to evict foreground torrent {old_hash}: {e}");
             }
         }
@@ -810,13 +831,11 @@ impl TorrentBackend for RqbitBackend {
             TorrentSource::Bytes(bytes) => AddTorrent::from_bytes(bytes),
         };
 
-        let response = tokio::time::timeout(
-            METADATA_TIMEOUT,
-            self.session.add_torrent(add, Some(opts)),
-        )
-        .await
-        .map_err(|_| "Timed out resolving torrent metadata".to_string())?
-        .map_err(|e| format!("Failed to add torrent: {e}"))?;
+        let response =
+            tokio::time::timeout(METADATA_TIMEOUT, self.session.add_torrent(add, Some(opts)))
+                .await
+                .map_err(|_| "Timed out resolving torrent metadata".to_string())?
+                .map_err(|e| format!("Failed to add torrent: {e}"))?;
 
         let (handle, already_managed) = match response {
             AddTorrentResponse::Added(_, handle) => (handle, false),
@@ -828,24 +847,29 @@ impl TorrentBackend for RqbitBackend {
 
         // `add_torrent` resolves magnet metadata, but ensure storage is ready
         // before exposing file URLs.
-        let _ = tokio::time::timeout(
-            Duration::from_secs(30),
-            handle.wait_until_initialized(),
-        )
-        .await;
+        let _ =
+            tokio::time::timeout(Duration::from_secs(30), handle.wait_until_initialized()).await;
 
         let hash = handle.info_hash().as_string();
 
         // Preserve background status if this torrent was already managed as a background download.
-        let existing_background = self.library.get(&hash).map(|e| e.background).unwrap_or(false);
+        let existing_background = self
+            .library
+            .get(&hash)
+            .map(|e| e.background)
+            .unwrap_or(false);
         let effective_background = background || existing_background;
 
         // A torrent keeps the deselected mode it was created with. Re-adding an
         // existing torrent does not apply `only_files`, so only report
         // `streaming` for a new add or one that was already streaming.
         let was_streaming = self.streaming_hashes.read().await.contains(&hash);
-        let streaming =
-            !effective_background && if already_managed { was_streaming } else { streamed };
+        let streaming = !effective_background
+            && if already_managed {
+                was_streaming
+            } else {
+                streamed
+            };
 
         // If this is a background torrent and it was created deselected, select
         // all files now so it can download unattended.
@@ -1020,13 +1044,7 @@ impl TorrentBackend for RqbitBackend {
         };
 
         let clients = self.net.clients();
-        Ok(scrape::scrape_trackers(
-            &clients.proxy,
-            &clients,
-            &announce_urls,
-            info_hash,
-        )
-        .await)
+        Ok(scrape::scrape_trackers(&clients.proxy, &clients, &announce_urls, info_hash).await)
     }
 
     async fn protocol_status(&self, hash: &str) -> Result<ProtocolStatus, String> {
@@ -1155,10 +1173,7 @@ impl TorrentBackend for RqbitBackend {
                     stats.total_bytes,
                     now_ms(),
                 );
-                let _ = self
-                    .session
-                    .delete(handle.info_hash().into(), false)
-                    .await;
+                let _ = self.session.delete(handle.info_hash().into(), false).await;
             }
         }
         Ok(())
@@ -1189,10 +1204,10 @@ impl TorrentBackend for RqbitBackend {
                 .write()
                 .await
                 .retain(|(h, _), _| !h.eq_ignore_ascii_case(hash));
-        if let Ok(mut locks) = self.media_meta_locks.lock() {
-            locks.retain(|(h, _), _| !h.eq_ignore_ascii_case(hash));
-        }
-        self.subtitle_taps.clear(hash);
+            if let Ok(mut locks) = self.media_meta_locks.lock() {
+                locks.retain(|(h, _), _| !h.eq_ignore_ascii_case(hash));
+            }
+            self.subtitle_taps.clear(hash);
             self.attachments
                 .write()
                 .await
@@ -1242,10 +1257,10 @@ impl TorrentBackend for RqbitBackend {
                     .write()
                     .await
                     .retain(|(h, _), _| !h.eq_ignore_ascii_case(hash));
-        if let Ok(mut locks) = self.media_meta_locks.lock() {
-            locks.retain(|(h, _), _| !h.eq_ignore_ascii_case(hash));
-        }
-        self.subtitle_taps.clear(hash);
+                if let Ok(mut locks) = self.media_meta_locks.lock() {
+                    locks.retain(|(h, _), _| !h.eq_ignore_ascii_case(hash));
+                }
+                self.subtitle_taps.clear(hash);
                 self.attachments
                     .write()
                     .await
@@ -1270,7 +1285,10 @@ impl TorrentBackend for RqbitBackend {
             std::path::PathBuf::from(stripped)
         }
 
-        let candidates = [normalize_for_match(&canonical), normalize_for_match(&target)];
+        let candidates = [
+            normalize_for_match(&canonical),
+            normalize_for_match(&target),
+        ];
         let mut best: Option<(usize, u64)> = None;
         for disk in disks.iter() {
             let mount = normalize_for_match(disk.mount_point());
@@ -1317,6 +1335,7 @@ impl TorrentBackend for RqbitBackend {
     }
 
     async fn create_nzb(&self, _hash: &str, _url: &str) -> Result<(), String> {
+        warn_once!("createNZB called but NZB support is not implemented");
         Err("NZB webseed support is not implemented in the Tauri backend yet".into())
     }
 
@@ -1328,6 +1347,7 @@ impl TorrentBackend for RqbitBackend {
         _file_index: Option<usize>,
         _rate_limit: Option<u64>,
     ) -> Result<(), String> {
+        warn_once!("createHTTPWebSeed called but HTTP webseed support is not implemented");
         Err("HTTP webseed support is not implemented in the Tauri backend yet".into())
     }
 
@@ -1464,10 +1484,7 @@ pub async fn start_rqbit(
             ipv4_only: true,
             ..Default::default()
         }),
-        client_name_and_version: Some(format!(
-            "Hayase/{} (Tauri)",
-            env!("CARGO_PKG_VERSION")
-        )),
+        client_name_and_version: Some(format!("Hayase/{} (Tauri)", env!("CARGO_PKG_VERSION"))),
         ..Default::default()
     };
 
@@ -1534,10 +1551,7 @@ mod tests {
     }
 
     fn temp_path(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "hayase-tauri-{name}-{}.tmp",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("hayase-tauri-{name}-{}.tmp", std::process::id()))
     }
 
     #[test]

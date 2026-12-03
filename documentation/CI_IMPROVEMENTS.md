@@ -1,46 +1,58 @@
 # CI/CD Improvement Plan
 
+> Last updated: 2026-12-03. Phase 0 implemented the first slice; the rest is still open.
+
 ## Current state
-- `release.yml`: builds/publishes on push to master/main or v* tags (macOS ×2, Ubuntu, Windows). Runs `cargo test --lib`, bridge shim, then builds.
-- `changelog.yml`: regenerates CHANGELOG.md on push to master.
-- No PR gating, no lint/typecheck in CI, no fmt/clippy, no security audit, no pnpm cache.
 
-## Target improvements
+- `.github/workflows/ci.yml`: runs on pull requests and pushes to `master`/`main`.
+  - Frontend: `pnpm install --frozen-lockfile`, `sync`, `lint`, `gql:check`, `check`,
+    `build`.
+  - Bridge shim: `node src-tauri/tests/bridge-shim.mjs`.
+  - Rust: `cargo fmt --check`, `cargo test --lib`.
+- `.github/workflows/release.yml`: builds/publishes on `v*` tags or manual dispatch
+  (no longer on every `master` push). Still runs tests before the Tauri build.
+- `.github/workflows/changelog.yml`: regenerates `CHANGELOG.md` on push to `master`.
+- No clippy gate, dependency audit, dependency review, or frontend unit tests yet.
 
-### 1. Add `ci.yml` (PR + push gating)
-- Trigger on `pull_request` and `push` to master/main/feature branches.
-- Jobs: frontend (lint, check, build), rust (fmt --check, clippy, test --lib, test --doc), bridge shim, audit (cargo audit, pnpm audit).
-- Cache pnpm store + cargo (swatinem/rust-cache).
+## Remaining improvements
+
+### 1. Quality gates
+
+- Add `cargo clippy` once the existing warnings are cleaned up; do not start with
+  `-D warnings`.
+- Add `cargo audit` and `pnpm audit` jobs.
+- Add `cargo test --doc` if doctests become meaningful.
 
 ### 2. Harden release workflow
+
 - Gate publish on CI success (`needs: [ci]`).
-- Pin node version (not `lts/*`).
-- Add fmt/clippy before build.
+- Pin the Node version instead of `lts/*`.
 - Upload build artifacts.
+- Consider pinning third-party actions to SHAs.
 
 ### 3. Supply chain
-- Dependabot for cargo + npm (weekly).
-- Dependency review action on PRs.
-- Pin third-party actions to SHA.
 
-### 4. Quality gates
-- Enforce `cargo fmt`, `clippy`, `eslint`, `svelte-check`.
-- Conventional commits / semantic PR titles.
+- Dependabot for Cargo + npm (weekly).
+- Dependency review action on pull requests.
 
-### 5. Testing
-- Frontend unit tests (Vitest) for images.ts, native shim.
-- Rust integration tests for proxy_fetch/commands.
-- E2E smoke tests (later).
+### 4. Testing
 
-### 6. Changelog & release notes
+- Frontend unit tests (Vitest) for `images.ts`, the native shim, and settings stores.
+- Rust integration tests for `proxy_fetch` and command validation.
+- E2E smoke tests later.
+
+### 5. Changelog & release notes
+
 - Run changelog only on release tags.
 - Use release-drafter or auto-generated notes.
 
-### 7. Observability
-- Upload test results/coverage.
-- Status badge in README.
+### 6. Observability
 
-## Suggested first PR
-1. Create `.github/workflows/ci.yml`.
-2. Fix pre-existing fmt + svelte-check errors.
-3. Add `.github/dependabot.yml`.
+- Upload test results/coverage.
+- Add a CI status badge to the README.
+
+## Next CI PRs
+
+1. Clean up clippy warnings, then add a non-blocking clippy job.
+2. Add `.github/dependabot.yml` and dependency review.
+3. Add the first frontend unit tests and wire them into `ci.yml`.

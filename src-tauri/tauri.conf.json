@@ -31,7 +31,7 @@
     ],
     "category": "Video",
     "shortDescription": "Torrent streaming made simple",
-    "longDescription": "Hayase - Torrent streaming made simple (Tauri/Rust scaffold)."
+    "longDescription": "Hayase - Torrent streaming made simple (Tauri/Rust)."
   },
   "plugins": {
     "deep-link": {

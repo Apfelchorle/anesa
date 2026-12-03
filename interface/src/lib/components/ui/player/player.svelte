@@ -406,6 +406,10 @@
   }
 
   function cast () {
+    if (!$displays.length) {
+      toast.info('Casting is not supported in this build yet')
+      return
+    }
     if ($displays[0]?.host === 'PresentationRequest') {
       $activeDisplay = $displays[0]
     } else {

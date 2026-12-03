@@ -1,6 +1,6 @@
 # Backend parity plan: Tauri/Rust vs Electron
 
-> Status: Phases 1–2 implemented · 2026-12-02
+> Status: Phases 0–2 implemented · 2026-12-03
 >
 > Frontend reference: `hayase-app/interface@c2c6a54b` (v6.5.65)
 > Backend reference: `hayase-app/electron@9bdd15b` + `hayase-app/torrent-client@f6d0e38`
@@ -13,7 +13,7 @@
 > Frontend status: the missing upstream navigation fix (`c2c6a54b`) is ported on
 > `fix/navigation-in-forms`; the backend plan is independent of that PR.
 
-## Confirmed scope (2026-12-02)
+## Confirmed scope (updated 2026-12-03)
 
 | Decision | Choice |
 |---|---|
@@ -22,7 +22,7 @@
 | Casting | **In scope** (after remote access) |
 | Plugins | **Deferred** until the rest of the app is finished |
 | Updater | **Open the release page**; no signed in-app updater for now |
-| Usenet/NZB | Still needs an explicit yes/no (see §7) |
+| Usenet/NZB | **Deferred** until after Phase 3; settings stay visible but labeled (see §7) |
 | DoH scope | Rust HTTP clients only; the webview network stack is not configurable |
 
 ## 0. TL;DR
@@ -32,8 +32,9 @@ The `window.native` contract is **complete on paper**: all 72 methods in
 happens behind them.
 
 - **2 methods hard-fail**: `createNZB`, `createHTTPWebSeed`.
-- **~12 methods are no-ops**: Discord, casting, plugins, GPU/transparency, endpoint
-  switching, debug/profile. Dynamic CORS is implemented.
+- **~12 methods are stubs**: Discord, casting, plugins, GPU/transparency, endpoint
+  switching, debug/profile. User-triggered stubs reject with a clear error;
+  startup-safe ones log once. Dynamic CORS is implemented.
 - **Several methods are partial**: accent color is hard-coded, and media-session
   calls only reach the browser API.
 - **Two features have no backend at all**: remote access (`ClientSettings.remoteAccess`
@@ -77,7 +78,8 @@ Electron has capabilities Tauri does not expose directly:
 
 `transparency`, `setExperimentalGPU`, and `updateToNewEndpoint` are present in the
 `native` type but are **not implemented in Electron's preload either**. They are dead
-contract entries; remove them from the bridge rather than porting them.
+contract entries. Keep them as logged stubs until the shared `Native` contract drops
+them, so the bridge contract test stays honest.
 
 ## 2. Method-level inventory
 
@@ -99,7 +101,7 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 | `createNZB` | FAIL | Returns "NZB webseed support is not implemented". |
 | `createHTTPWebSeed` | FAIL | Returns "HTTP webseed support is not implemented". |
 | `downloadProgress` / `updateProgress` | OK | Emits Tauri events. |
-| `debug`, `profile` | STUB | Intentionally empty; low priority. |
+| `debug`, `profile` | STUB | Intentionally unsupported; `warn_once!` logs the first call. |
 
 ### 2.2 Networking / settings
 
@@ -107,10 +109,10 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 |---|---|---|
 | `setDOH` | OK | Persists the URL and rebuilds the Rust HTTP clients with a DoH resolver. Webview-originated requests still use the OS resolver unless they go through the proxy. |
 | `enableCORS` | OK | Adds validated exact hosts to a runtime proxy allowlist and updates the bridge/extension-worker proxy maps. |
-| `unsafeUseInternalALAPI` | STUB | No-op. Electron relaunches with `--use-internal-al-api` and rewrites AniList requests. |
-| `updateToNewEndpoint` | STUB | Dead contract entry (not in Electron preload). Remove. |
-| `setExperimentalGPU` | STUB | Dead contract entry. Remove. |
-| `transparency` / `defaultTransparency` | STUB | `defaultTransparency` returns `false`; `transparency` is a no-op. Dead in Electron preload. Remove or implement window transparency. |
+| `unsafeUseInternalALAPI` | STUB | Rejects with a clear error; the settings action shows a toast. Electron relaunches with `--use-internal-al-api` and rewrites AniList requests. |
+| `updateToNewEndpoint` | STUB | Dead contract entry (not in Electron preload); rejects if called. |
+| `setExperimentalGPU` | STUB | Dead contract entry; logs once and resolves. |
+| `transparency` / `defaultTransparency` | STUB | `defaultTransparency` returns `false`; `transparency` logs once and resolves. Dead in Electron preload. |
 | `accentColor` | PARTIAL | Returns `#ffffff`; Electron reads `systemPreferences.getAccentColor()`. |
 | `checkUpdate`, `updateReady`, `updateAndRestart` | OK (chosen) | GitHub release check only; `updateAndRestart` opens the release page. This is the confirmed updater behavior for now. |
 
@@ -118,21 +120,22 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 
 | Method | Status | Gap |
 |---|---|---|
-| `toggleDiscordDetails` | STUB | No Discord RPC module. |
+| `toggleDiscordDetails` | STUB | No Discord RPC module; rejects with a clear error and the UI is labeled unsupported. |
 | `setMediaSession`, `setPositionState`, `setPlayBackState`, `setActionHandler` | PARTIAL | Browser `navigator.mediaSession` only. Electron forwards the same state to Discord. OS media controls may work through the webview; verify per platform. |
-| `getDisplays`, `castPlay`, `castClose` | STUB | No Chromecast/DLNA backend; `getDisplays` returns `[]`. |
-| `pluginList`, `pluginImport`, `pluginDelete`, `pluginPopup` | STUB | No extension host. `pluginList` returns `[]`, import rejects, delete/popup no-op. |
-| `authAL`, `authMAL` | OK (active bridge) | Implemented via `hayase://authorize` deep links in `init-bridge.js`. The old `bridge/native-bridge.ts` still throws; it is not the active bridge. |
+| `getDisplays`, `castPlay`, `castClose` | STUB | No Chromecast/DLNA backend; `getDisplays` returns `[]`, cast rejects, and the player shows a notice. |
+| `pluginList`, `pluginImport`, `pluginDelete`, `pluginPopup` | STUB | No extension host. `pluginList` returns `[]`; import/delete/popup reject; the settings page is labeled. |
+| `authAL`, `authMAL` | OK | Implemented via `hayase://authorize` deep links in `init-bridge.js`. |
 | `share` | OK | `navigator.share` fallback. |
 | `navigate`, `errors`, `getLogs`, `getDeviceInfo`, `openUIDevtools`, `openTorrentDevtools` | OK | |
-| `version`, window controls, `selectPlayer`, `selectDownload`, `spawnPlayer`, `setZoom`, `setHideToTray`, `setAngle`, `restart` | OK | |
+| `version`, window controls, `selectPlayer`, `selectDownload`, `spawnPlayer`, `setZoom`, `setHideToTray`, `restart` | OK | |
+| `setAngle` | PARTIAL | Persists the value but does not apply it (WebView2/WebKitGTK select ANGLE at startup); UI is labeled unsupported. |
 
 ### 2.4 Settings with no implementation
 
 | Setting | Current behavior |
 |---|---|
-| `remoteAccess` (`off` / `local` / `localAndRemote`) | Stored in `ClientSettings`; no host server, mDNS, TLS, or NAT mapping. In scope (Phase 6). |
-| `nzbDomain`, `nzbPort`, `nzbLogin`, `nzbPassword`, `nzbPoolSize` | Stored and shown in the UI; `createNZB` fails. Decision pending. |
+| `remoteAccess` (`off` / `local` / `localAndRemote`) | Stored in `ClientSettings`; no host server, mDNS, TLS, or NAT mapping. UI is labeled unsupported. In scope (Phase 6). |
+| `nzbDomain`, `nzbPort`, `nzbLogin`, `nzbPassword`, `nzbPoolSize` | Stored; UI is labeled unsupported and `createNZB` fails. Decision deferred until Phase 4. |
 | `doh` | Applied to Rust HTTP clients (`net::DohResolver`). |
 
 ## 3. Architecture decisions
@@ -211,30 +214,28 @@ Recommendation: (3) short term; (2) only if third-party extensions are strategic
 
 ## 4. Phased implementation plan
 
-### Phase 0 — Contract guardrails (partially implemented)
+### Phase 0 — Contract guardrails (implemented)
 
 **Goal:** make missing backend methods impossible to ship silently.
 
-Done:
+Implemented:
 
-1. `src-tauri/tests/bridge-shim.mjs` parses the `Native` interface from
-   `interface/node_modules/native/index.ts` and asserts that every method exists on
-   `window.native`. It also covers `enableCORS` end-to-end through the bridge.
-2. The release workflow already runs `cargo test --lib` and the bridge-shim test.
-
-Remaining:
-
-1. Add `cargo fmt --check`, `cargo clippy`, and frontend `pnpm check` to a pull-request
-   workflow. Do not use `clippy -- -D warnings` until the existing dead-code and
-   style warnings are cleaned up.
-2. Add a `warn_once!` helper for intentionally unsupported methods. Startup-safe
-   methods (`transparency`, `setExperimentalGPU`) may stay silent; user-triggered
-   ones (`pluginImport`, `castPlay`, `createNZB`) should return a clear error, not a
-   resolved promise.
-3. Delete `bridge/native-bridge.ts` or replace it with a comment pointing at
-   `src-tauri/init-bridge.js`. It is stale, throws on auth, and is easy to wire by
-   mistake. The placeholder `index.html`/`src/main.js` still reference it, so this
-   needs a small follow-up rather than a silent deletion.
+1. `.github/workflows/ci.yml` runs frontend `lint`, `gql:check`, `check`, and `build`,
+   the bridge-shim test, `cargo fmt --check`, and `cargo test --lib` on every pull
+   request. Clippy and dependency audits remain follow-ups; do not use
+   `clippy -- -D warnings` until the existing warnings are cleaned up.
+2. `warn_once!` (`src-tauri/src/macros.rs`) logs intentionally unsupported commands
+   once per call site. User-triggered stubs (`pluginImport`, `castPlay`,
+   `toggleDiscordDetails`, `unsafeUseInternalALAPI`, `updateToNewEndpoint`) now reject
+   with a clear message; startup-safe stubs log once and resolve.
+3. `bridge/native-bridge.ts`, the root Vite scaffold (`index.html`, `src/main.js`),
+   and the inert vendored `interface/.github/workflows/check.yml` were removed.
+   `src-tauri/init-bridge.js` is the only bridge.
+4. `Cargo.lock` is committed. Releases now run on `v*` tags (or manual dispatch)
+   instead of every `master` push.
+5. Unsupported UI is labeled rather than hidden: remote access, NZB, plugins,
+   Discord RPC, ANGLE, and casting.
+6. `ROADMAP.md`, `FEATURE_MAP.md`, and `FILES.md` were refreshed against `6.5.65`.
 
 Acceptance: CI fails when a native method is missing; no user-triggered stub resolves
 successfully without a log.
@@ -505,7 +506,7 @@ and keep the existing first-party extension worker.
 
 | Item | User impact | Effort | Risk | Priority |
 |---|---|---|---|---|
-| Contract tests / remove stale bridge | Prevent regressions | S | Low | P0 (tests done, cleanup pending) |
+| Contract tests / remove stale bridge | Prevent regressions | S | Low | P0 (done) |
 | DoH wiring | Fixes a visible setting; unblocks blocked networks | S | Low | P0 (done) |
 | Dynamic CORS | Extensions/third-party APIs work | S–M | Medium (SSRF) | P0 (done) |
 | Protocol status + incoming test + tracker scrape | Correct UI/network diagnostics | M | Medium | P1 (done) |
@@ -517,21 +518,28 @@ and keep the existing first-party extension worker.
 | Casting | TV playback | XL | High | P3 (in scope, after remote access) |
 | Plugins | Extension ecosystem | XL | High | P3 (deferred) |
 
-## 6. Next sprint (after Phase 2)
+## 6. Next sprint (after Phase 0)
 
-1. **Contract cleanup** — add pull-request CI for `cargo fmt --check`, `cargo test`,
-   `pnpm check`, and the bridge-shim test; remove or clearly mark
-   `bridge/native-bridge.ts`.
-2. **Webseed spike** — validate the `SourceReader` overlay against a local HTTP range
+1. **Webseed spike** — validate the `SourceReader` overlay against a local HTTP range
    server before committing to the Phase 3 estimate.
+2. **Phase 3 implementation** — HTTP source, Range validation, retries/rate limits,
+   `rqbit.rs` integration, and play/seek acceptance tests.
+3. **Parallel visible win** — Discord Rich Presence (Phase 5) or volume boost.
 
-Deliverable: CI guardrails and a tested path for the first webseed implementation.
+Deliverable: a peerless torrent with a valid webseed plays and seeks; bad URLs/auth
+fail clearly.
 
-## 7. Decisions still open
+## 7. Decisions
 
-1. **Usenet/NZB**: is it a target feature, or should the NZB UI be hidden? This
-   determines whether Phase 4 happens.
-2. **Windows media controls**: verify whether the WebView2 `navigator.mediaSession`
+1. **Usenet/NZB**: deferred until Phase 3 is complete. Until then the NZB settings are
+   labeled unsupported and the native call fails clearly.
+2. **Rebrand**: dedicated PR immediately after Phase 0, before Phase 3. `hayase://` is
+   tied to OAuth redirect URIs and protocol registration, so it needs a compatibility
+   alias and provider-side coordination.
+3. **Shiru parity**: start with the small wins (Discord RPC, volume boost, per-series
+   subtitle memory) and run a provider-neutral dub/sub + notification design spike in
+   parallel.
+4. **Windows media controls**: verify whether the WebView2 `navigator.mediaSession`
    integration is sufficient before adding `souvlaki`.
-3. **Tauri updater dependency**: remove `tauri-plugin-updater` now that "open the
+5. **Tauri updater dependency**: remove `tauri-plugin-updater` now that "open the
    release page" is chosen, or leave it for a future signed-updater implementation?

@@ -5,14 +5,14 @@
 1. Read [`ARCHITECTURE.md`](ARCHITECTURE.md) for the system overview.
 2. Read [`FILES.md`](FILES.md) for the file index.
 3. Set up the dev environment (see README Quick start).
-4. Run `cargo tauri dev` and open the app.
+4. Run `pnpm tauri dev` (with `interface` running `pnpm dev` in another terminal).
 5. Pick a small issue; ask in the repo's discussions.
 
 ### Key concepts
 
 - **Backend = Rust (Tauri 2)**. All torrent/media logic lives in `src-tauri/src`. Commands are declared in `commands.rs` and registered in `lib.rs`.
 - **Frontend = SvelteKit**. Pages in `interface/src/routes`, shared logic in `interface/src/lib`.
-- **Bridge**: `bridge/native-bridge.ts` (Electron compat) and `src-tauri/init-bridge.js` (injected). The latter is the active one.
+- **Bridge**: `src-tauri/init-bridge.js` is injected into the webview and is the only active bridge. The old `bridge/native-bridge.ts` scaffold has been removed.
 - **Torrent backend trait**: `TorrentBackend` in `torrent/mod.rs`. `RqbitBackend` implements it; `StubTorrentBackend` is the degraded fallback.
 - **Streaming**: media is served over `127.0.0.1:{port}/stream/{token}/{hash}/{file_id}/{filename}` with Range support.
 
@@ -29,8 +29,21 @@
 ### Code style
 
 - Rust: `cargo fmt`, `cargo clippy`. Errors via `Result<T, String>`.
+- Unsupported commands: call `warn_once!(...)` and either return a clear `Err` or
+  document why a silent result is correct. Do not add new silent no-ops.
 - TS/Svelte: `pnpm lint`, `pnpm check`. Prefer existing patterns (stores, `native.*`).
 - Commits: conventional-ish; use `[skip ci]` for doc-only changes.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `master`/`main`:
+
+- Frontend: `pnpm install --frozen-lockfile`, `sync`, `lint`, `gql:check`, `check`,
+  `build`, then the bridge-shim test.
+- Rust: `cargo fmt --check` and `cargo test --lib`.
+
+Clippy and dependency audits are follow-ups; do not gate on `clippy -D warnings`
+until the existing warnings are cleaned up.
 
 ## Senior developers — reference
 
@@ -73,11 +86,12 @@ player reads bytes ──► stream_server TapReader ──► SubtitleTapRegist
 
 ### Release
 
-- `.github/workflows/release.yml` builds Tauri bundles.
+- `.github/workflows/release.yml` builds Tauri bundles on `v*` tags (or manual
+  dispatch), not on every `master` push.
 - Use `[skip ci]` for doc-only commits to avoid redundant builds.
 
 ### Debugging
 
-- `RUST_LOG=debug cargo tauri dev` for backend logs.
+- `RUST_LOG=debug pnpm tauri dev` for backend logs.
 - Frontend: browser devtools in the webview (`open_ui_devtools`).
 - Subtitle issues: check `torrent_subtitles` logs and cue `time`/`duration` values.

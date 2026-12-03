@@ -29,8 +29,8 @@ Anesa は **Tauri 2 + Rust** (バックエンド) と **SvelteKit** (フロン�
 - **埋め込み字幕**: トレントストリームからのライブ EBML 抽出 (tracks、zlib 圧縮、TimestampScale 正規化)。ダウンロード中でも動作。
 - **Watch Together (W2G)**: WebRTC P2P ロビー、再生同期、共有チャット、招待リンク。
 - **グローバルチャット**: IRC (`hybridirc.com` の `#hayase-4e63ad915`)、AniList 連動アバター。
-- **拡張・プラグイン**: ユーザーインストール可能な拡張、プラグインシステム。
-- **設定**: 外観、プレーヤー、クライアント、アカウント、プラグイン、変更履歴。
+- **拡張機能**: ユーザーインストール可能な拡張。Chromium 互換のプラグインホストは保留中です。
+- **設定**: 外観、プレーヤー、クライアント、アカウント、変更履歴。
 
 ## スクリーンショット
 
@@ -52,21 +52,30 @@ Anesa は **Tauri 2 + Rust** (バックエンド) と **SvelteKit** (フロン�
 ### インストールと実行 (開発)
 
 ```bash
+# ルート CLI + フロントエンドの依存関係
+pnpm install
 cd interface && pnpm install && cd ..
-cd src-tauri && cargo tauri dev
+
+# ターミナル 1: フロントエンド開発サーバー
+cd interface && pnpm dev
+
+# ターミナル 2: Tauri シェル
+pnpm tauri dev
 ```
 
 ### ビルド
 
 ```bash
-cd src-tauri && cargo tauri build
+cd interface && pnpm build && cd ..
+pnpm tauri build
 ```
 
 ### テスト
 
 ```bash
-cd src-tauri && cargo test
-cd interface && pnpm check
+cd src-tauri && cargo fmt --check && cargo test --lib
+cd interface && pnpm test
+node src-tauri/tests/bridge-shim.mjs
 ```
 
 ## アーキテクチャ
@@ -75,8 +84,6 @@ cd interface && pnpm check
 anesa/
 ├── src-tauri/          # Rust バックエンド (Tauri 2)
 ├── interface/          # SvelteKit フロントエンド
-├── bridge/             # native-bridge shim
-├── src/                # ルートフロントエンド資産
 └── documentation/      # このフォルダ
 ```
 

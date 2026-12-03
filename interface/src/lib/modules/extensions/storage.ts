@@ -10,19 +10,24 @@ import native from '../native.ts'
 
 import Worker from './worker?worker'
 
-import type extensionLoader from './worker'
 import type { ExtensionConfig, ProxyFetchRequest, ProxyFetchResult } from './types'
+import type extensionLoader from './worker'
 
 const debug = Debug('ui:extensions')
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+interface TauriGlobals {
+  __TAURI__?: { core?: { invoke?: Invoke } }
+  __TAURI_INTERNALS__?: { invoke?: Invoke }
+}
 
 function resolveInvoke (): Invoke | null {
-  const tauri = (globalThis as any).__TAURI__
-  if (tauri?.core?.invoke) return tauri.core.invoke.bind(tauri.core) as Invoke
+  const globals = globalThis as TauriGlobals
+  const tauri = globals.__TAURI__
+  if (tauri?.core?.invoke) return tauri.core.invoke.bind(tauri.core)
 
-  const internals = (globalThis as any).__TAURI_INTERNALS__
-  if (internals?.invoke) return internals.invoke.bind(internals) as Invoke
+  const internals = globals.__TAURI_INTERNALS__
+  if (internals?.invoke) return internals.invoke.bind(internals)
 
   return null
 }

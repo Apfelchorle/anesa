@@ -1,3 +1,6 @@
+#[macro_use]
+mod macros;
+
 mod commands;
 mod events;
 mod net;
@@ -130,27 +133,28 @@ pub fn run() {
 
             // Create the main window in Rust so we can install a strict navigation guard.
             let app_handle = app.handle().clone();
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Hayase")
-                .inner_size(1600.0, 900.0)
-                .min_inner_size(480.0, 360.0)
-                .decorations(false)
-                .shadow(true)
-                .initialization_script(include_str!("../init-bridge.js"))
-                .on_navigation(move |url| {
-                    if is_internal_url(url) {
-                        return true;
-                    }
-                    // Never navigate the privileged webview to arbitrary external origins.
-                    // Open allowlisted links externally instead.
-                    if security::validate_external_url(url.as_str()).is_ok() {
-                        let _ = app_handle.opener().open_url(url.as_str(), None::<String>);
-                    } else {
-                        log::warn!("Blocked webview navigation to {url}");
-                    }
-                    false
-                })
-                .build()?;
+            let window =
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .title("Hayase")
+                    .inner_size(1600.0, 900.0)
+                    .min_inner_size(480.0, 360.0)
+                    .decorations(false)
+                    .shadow(true)
+                    .initialization_script(include_str!("../init-bridge.js"))
+                    .on_navigation(move |url| {
+                        if is_internal_url(url) {
+                            return true;
+                        }
+                        // Never navigate the privileged webview to arbitrary external origins.
+                        // Open allowlisted links externally instead.
+                        if security::validate_external_url(url.as_str()).is_ok() {
+                            let _ = app_handle.opener().open_url(url.as_str(), None::<String>);
+                        } else {
+                            log::warn!("Blocked webview navigation to {url}");
+                        }
+                        false
+                    })
+                    .build()?;
 
             // Hide-to-tray behavior on close request.
             let app_handle = app.handle().clone();

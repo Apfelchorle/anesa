@@ -125,11 +125,7 @@ impl HttpClients {
     /// filter. IP literals bypass DNS but are still checked. This is used by
     /// protocols that do not go through reqwest, notably UDP trackers and the
     /// DHT probe.
-    pub async fn resolve_public(
-        &self,
-        host: &str,
-        port: u16,
-    ) -> Result<Vec<SocketAddr>, String> {
+    pub async fn resolve_public(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
         if let Ok(ip) = host.parse::<IpAddr>() {
             if !is_public_ip(ip) {
                 return Err(format!("refusing non-public address: {host}"));
@@ -149,7 +145,9 @@ impl HttpClients {
             .map(|address| SocketAddr::new(address.ip(), port))
             .collect();
         if resolved.is_empty() {
-            return Err(format!("DNS resolution returned no public address for {host}"));
+            return Err(format!(
+                "DNS resolution returned no public address for {host}"
+            ));
         }
         Ok(resolved)
     }

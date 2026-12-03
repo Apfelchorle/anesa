@@ -46,12 +46,12 @@ pub struct LibraryStore {
 impl LibraryStore {
     pub fn load(path: PathBuf) -> Self {
         let entries = match fs::read_to_string(&path) {
-            Ok(raw) => serde_json::from_str::<BTreeMap<String, LibraryEntry>>(&raw).unwrap_or_else(
-                |e| {
+            Ok(raw) => {
+                serde_json::from_str::<BTreeMap<String, LibraryEntry>>(&raw).unwrap_or_else(|e| {
                     log::warn!("Failed to parse library at {}: {e}", path.display());
                     BTreeMap::new()
-                },
-            ),
+                })
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(e) => {
                 log::warn!("Failed to read library at {}: {e}", path.display());
@@ -170,7 +170,9 @@ mod tests {
         let cache = TorrentCache::new(std::env::temp_dir().join("hayase-cache-test"));
         assert!(cache.write("../../etc/passwd", b"x").is_err());
         assert!(cache.write("nothex", b"x").is_err());
-        assert!(cache.write("0123456789abcdef0123456789abcdef01234567", b"x").is_ok());
+        assert!(cache
+            .write("0123456789abcdef0123456789abcdef01234567", b"x")
+            .is_ok());
     }
 
     #[test]
