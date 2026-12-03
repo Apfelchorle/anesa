@@ -2,6 +2,9 @@
 
 All notable changes to this project (interface/).
 
+## 2026-12-03
+
+- chore: phase 0 close-out — CI, lockfiles, scaffold removal, stub labeling, docs (05f39bd)
 ## 2026-12-02
 
 - Merge pull request #6 from Apfelchorle/feat/backend-parity-foundation [skip ci] (155dd16)
