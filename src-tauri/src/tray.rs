@@ -1,10 +1,11 @@
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, Runtime,
+    AppHandle, Manager, Runtime,
 };
+use tauri_plugin_opener::OpenerExt;
 
-/// System tray with show/hide, update-check placeholder, and quit.
+/// System tray with show/hide, release page link, and quit.
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show Hayase", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "Hide to tray", true, None::<&str>)?;
@@ -37,8 +38,10 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
                 }
             }
             "check_updates" => {
-                // Placeholder: wire to tauri-plugin-updater and emit `native://update-progress`.
-                let _ = app.emit("native://update-progress", 0.0_f64);
+                let _ = app.opener().open_url(
+                    "https://github.com/Apfelchorle/anesa/releases/latest",
+                    None::<String>,
+                );
             }
             "quit" => {
                 if let Some(player) = app.try_state::<crate::player::PlayerState>() {

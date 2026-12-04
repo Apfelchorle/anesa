@@ -113,8 +113,8 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 | `updateToNewEndpoint` | STUB | Dead contract entry (not in Electron preload); rejects if called. |
 | `setExperimentalGPU` | STUB | Dead contract entry; logs once and resolves. |
 | `transparency` / `defaultTransparency` | STUB | `defaultTransparency` returns `false`; `transparency` logs once and resolves. Dead in Electron preload. |
-| `accentColor` | PARTIAL | Returns `#ffffff`; Electron reads `systemPreferences.getAccentColor()`. |
-| `checkUpdate`, `updateReady`, `updateAndRestart` | OK (chosen) | GitHub release check only; `updateAndRestart` opens the release page. This is the confirmed updater behavior for now. |
+| `accentColor` | OK | Queries Windows DWM `ColorizationColor`, macOS `AppleAccentColor`, or Linux `org.freedesktop.portal.Settings` `accent-color`; falls back to `#ffffff`. |
+| `checkUpdate`, `updateReady`, `updateAndRestart` | OK (chosen) | GitHub release check only; `updateAndRestart` opens the release page. Unused `tauri-plugin-updater` has been removed. |
 
 ### 2.3 Desktop / integrations
 
@@ -408,7 +408,7 @@ is a new subsystem, not a translation of one file.
 Acceptance: an NZB-only torrent plays and seeks; failures are actionable; credentials
 never appear in logs.
 
-### Phase 5 — Discord + desktop polish (Discord RPC implemented; polish remaining)
+### Phase 5 — Discord + desktop polish (Discord RPC, accent color, and updater cleanup done)
 
 **Discord RPC**
 
@@ -422,22 +422,18 @@ never appear in logs.
 - Keep `setActionHandler` on `navigator.mediaSession`; add native OS media controls
   (`souvlaki`) only if testing shows the webview lacks them on Linux.
 
-**Accent color**
+**Accent color (implemented)**
 
 - Windows: `HKCU\Software\Microsoft\Windows\DWM\ColorizationColor`.
-- macOS: `NSColor.controlAccentColor` via `objc2-app-kit`.
-- Linux: `org.freedesktop.portal.Settings` `accent-color` (ashpd), fallback `#ffffff`.
-- Cache and refresh on theme change if feasible.
+- macOS: `defaults read -g AppleAccentColor` mapped to system accent hex.
+- Linux: `org.freedesktop.portal.Settings` `accent-color` via `zbus`, fallback `#ffffff`.
 
-**Updater decision**
+**Updater decision (implemented)**
 
 Upstream reference: `electron/src/main/updater.ts` + `electron-updater`.
 
 **Chosen: Option B — keep the current "check GitHub, open release page" flow.**
-Do not add a signing key or an in-app download/restart flow for now. The update page
-should describe the action as downloading/opening the release page rather than an
-automatic install. The unused `tauri-plugin-updater` dependency can be removed in a
-cleanup follow-up once the release workflow no longer references it.
+Unused `tauri-plugin-updater` has been removed and the update page button opens the release page.
 
 **Dead / decision methods**
 
@@ -512,7 +508,7 @@ and keep the existing first-party extension worker.
 | Protocol status + incoming test + tracker scrape | Correct UI/network diagnostics | M | Medium | P1 (done) |
 | HTTP webseeds | Hybrid/DDL playback | M | Medium | P1 (done) |
 | Discord RPC | Visible desktop integration | M | Low | P1 (done) |
-| Accent color / updater decision | Polish / trust | S–M | Low | P1 (updater chosen) |
+| Accent color / updater decision | Polish / trust | S–M | Low | P1 (done) |
 | NZB/NNTP | Usenet playback | XL | High | P2 (scope decision) |
 | Remote access | Mobile/TV playback | XL | High | P2 (in scope) |
 | Casting | TV playback | XL | High | P3 (in scope, after remote access) |

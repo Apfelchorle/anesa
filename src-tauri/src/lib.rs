@@ -43,7 +43,6 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -51,7 +50,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
             for arg in argv {
-                if arg.starts_with("hayase://") {
+                if arg.starts_with("hayase://") || arg.starts_with("anesa://") {
                     protocol::handle_deep_link(app, &arg);
                 }
             }

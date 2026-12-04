@@ -22,7 +22,7 @@
           {#await native.updateReady()}
             <InstallWaitButton />
           {:then _}
-            <Button class='text-md font-bold' size='lg' on:click={native.updateAndRestart}>Update</Button>
+            <Button class='text-md font-bold' size='lg' on:click={native.updateAndRestart}>Open Release Page</Button>
           {:catch error}
             <div class='text-sm text-muted-foreground text-center mb-3'>Automatic update failed: {error instanceof Error ? error.message : 'Unknown error'}</div>
             <Button class='text-md font-bold' size='lg' on:click={() => native.openURL('https://github.com/Apfelchorle/anesa/releases/latest')}>Download Manually</Button>

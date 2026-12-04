@@ -370,11 +370,104 @@ pub fn default_transparency() -> bool {
     false
 }
 
+#[cfg(any(target_os = "windows", test))]
+fn argb_u32_to_hex(color: u32) -> String {
+    let r = (color >> 16) & 0xff;
+    let g = (color >> 8) & 0xff;
+    let b = color & 0xff;
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn macos_accent_code_to_hex(raw: &str) -> Option<String> {
+    let code: i32 = raw.trim().parse().ok()?;
+    let hex = match code {
+        -1 => "#8c8c8c",
+        0 => "#ff5257",
+        1 => "#f7821b",
+        2 => "#ffc600",
+        3 => "#62ba46",
+        4 => "#007aff",
+        5 => "#a550a7",
+        6 => "#f74f9e",
+        _ => "#007aff",
+    };
+    Some(hex.to_string())
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn rgb_floats_to_hex(r: f64, g: f64, b: f64) -> Option<String> {
+    if ![r, g, b]
+        .into_iter()
+        .all(|v| v.is_finite() && (0.0..=1.0).contains(&v))
+    {
+        return None;
+    }
+    let to_u8 = |v: f64| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+    Some(format!("#{:02x}{:02x}{:02x}", to_u8(r), to_u8(g), to_u8(b)))
+}
+
+#[cfg(target_os = "linux")]
+fn parse_portal_accent_value(val: zvariant::OwnedValue) -> Option<String> {
+    let (r, g, b): (f64, f64, f64) = val.try_into().ok()?;
+    rgb_floats_to_hex(r, g, b)
+}
+
+#[cfg(target_os = "windows")]
+async fn platform_accent_color() -> Option<String> {
+    let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let dwm = hkcu.open_subkey("Software\\Microsoft\\Windows\\DWM").ok()?;
+    let color: u32 = dwm.get_value("ColorizationColor").ok()?;
+    Some(argb_u32_to_hex(color))
+}
+
+#[cfg(target_os = "macos")]
+async fn platform_accent_color() -> Option<String> {
+    let output = tokio::process::Command::new("defaults")
+        .args(["read", "-g", "AppleAccentColor"])
+        .output()
+        .await
+        .ok()?;
+    if !output.status.success() {
+        return Some("#007aff".to_string());
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    macos_accent_code_to_hex(&stdout)
+}
+
+#[cfg(target_os = "linux")]
+async fn platform_accent_color() -> Option<String> {
+    let query = async {
+        let conn = zbus::Connection::session().await.ok()?;
+        let reply = conn
+            .call_method(
+                Some("org.freedesktop.portal.Desktop"),
+                "/org/freedesktop/portal/desktop",
+                Some("org.freedesktop.portal.Settings"),
+                "ReadOne",
+                &("org.freedesktop.appearance", "accent-color"),
+            )
+            .await
+            .ok()?;
+        let val: zvariant::OwnedValue = reply.body().deserialize().ok()?;
+        parse_portal_accent_value(val)
+    };
+    tokio::time::timeout(std::time::Duration::from_millis(500), query)
+        .await
+        .ok()
+        .flatten()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+async fn platform_accent_color() -> Option<String> {
+    None
+}
+
 #[tauri::command]
-pub fn accent_color() -> String {
-    // TODO: query the OS accent color (Windows registry / macOS NSColor / portal).
-    warn_once!("OS accent color detection is not implemented; returning #ffffff");
-    "#ffffff".into()
+pub async fn accent_color() -> String {
+    platform_accent_color()
+        .await
+        .unwrap_or_else(|| "#ffffff".to_string())
 }
 
 // --- Update checks (tied to Apfelchorle/anesa GitHub releases) ---
@@ -817,4 +910,41 @@ pub fn debug(levels: String) {
 #[tauri::command]
 pub fn profile(seconds: u64) {
     warn_once!("profile command is not implemented; ignoring seconds={seconds}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{argb_u32_to_hex, macos_accent_code_to_hex, rgb_floats_to_hex};
+
+    #[test]
+    fn formats_windows_argb_colorization() {
+        assert_eq!(argb_u32_to_hex(0xc400_78d7), "#0078d7");
+        assert_eq!(argb_u32_to_hex(0xff1a_2b3c), "#1a2b3c");
+    }
+
+    #[test]
+    fn maps_macos_accent_codes() {
+        assert_eq!(macos_accent_code_to_hex("-1\n").as_deref(), Some("#8c8c8c"));
+        assert_eq!(macos_accent_code_to_hex("5").as_deref(), Some("#a550a7"));
+        assert!(macos_accent_code_to_hex("not-a-number").is_none());
+    }
+
+    #[test]
+    fn formats_and_validates_portal_rgb_floats() {
+        assert_eq!(rgb_floats_to_hex(0.0, 0.5, 1.0).as_deref(), Some("#0080ff"));
+        assert!(rgb_floats_to_hex(-0.1, 0.5, 0.5).is_none());
+        assert!(rgb_floats_to_hex(f64::NAN, 0.5, 0.5).is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn parses_portal_variant_tuple() {
+        let val =
+            zvariant::OwnedValue::try_from(zvariant::Value::from((0.2_f64, 0.4_f64, 0.8_f64)))
+                .unwrap();
+        assert_eq!(
+            super::parse_portal_accent_value(val).as_deref(),
+            Some("#3366cc")
+        );
+    }
 }

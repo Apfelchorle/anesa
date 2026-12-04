@@ -24,7 +24,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | `events.rs` | Event name constants (`torrent://subtitle`, etc.). |
 | `macros.rs` | `warn_once!` logging macro for intentionally unsupported commands. |
 | `player.rs` | Player state. |
-| `protocol.rs` | Deep-link protocol (`hayase://` scheme; `productName` is `Hayase`, rebrand deferred). |
+| `protocol.rs` | Deep-link protocol (`hayase://` + `anesa://` alias; `hayase://` kept for OAuth redirects). |
 | `security.rs` | Path/URL/hash validation + host allowlist. |
 | `settings.rs` | App settings persistence. |
 | `torrent/mod.rs` | `TorrentBackend` trait, shared types, `StubTorrentBackend` fallback. |

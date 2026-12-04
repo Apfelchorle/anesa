@@ -12,7 +12,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Tauri 2 + SvelteKit frontend | `src-tauri/src/lib.rs`, `interface/` | Hash router, static adapter |
 | Native bridge | `src-tauri/init-bridge.js`, `interface/src/lib/modules/native.ts` | Active `window.native` contract; browser fallbacks in `native.ts`. The stale `bridge/native-bridge.ts` was removed. |
 | Setup wizard | `interface/src/routes/setup/*` | network, storage, extensions |
-| Deep links | `src-tauri/src/protocol.rs`, `lib.rs` | `hayase://` scheme (rebrand to `anesa://` pending) |
+| Deep links | `src-tauri/src/protocol.rs`, `lib.rs` | `hayase://` + `anesa://` alias (`hayase://` retained for OAuth redirects) |
 | Tray | `src-tauri/src/tray.rs` | hide-to-tray on close |
 | Updater | `commands.rs` (`check_update`) | disabled; opens the GitHub release page |
 | Devtools | `commands.rs` (`open_ui_devtools`) | debug builds |
@@ -186,7 +186,6 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 ## 14. Tech debt / TODOs
 
-- `commands.rs` accent color OS detection (returns `#ffffff`)
 - `player/resolver.ts` AniDB episode mapping
 - `auth/kitsu.ts` auth TODO
 - `anilist/urql-client.ts` custom lists

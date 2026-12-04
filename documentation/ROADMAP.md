@@ -70,7 +70,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 - **Phase 3:** HTTP webseeds (`FileSource`/`SourceReader` overlay, Range requests) — implemented.
 - **Phase 4:** NZB/NNTP — **product decision required** now that Phase 3 is in place.
-- **Phase 5:** Discord RPC (implemented), accent color, desktop polish.
+- **Phase 5:** Discord RPC, native OS accent color, updater cleanup (done); dead/decision native method cleanup remaining.
 - **Phase 6:** Remote access.
 - **Phase 7:** Casting.
 - **Phase 8:** Plugins (deferred).
@@ -99,7 +99,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 ### E. Known bugs / tech debt
 
-- Accent color is hardcoded `#ffffff` (Phase 5).
+- Accent color OS detection (`accentColor`) — implemented in Phase 5.
 - Kitsu auth TODO (`auth/kitsu.ts:475`).
 - AniDB episode mapping offset (`player/resolver.ts:244`).
 - urql custom lists TODO (`anilist/urql-client.ts:306`).
@@ -141,6 +141,6 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 ## 5. Immediate next actions
 
-1. Manually verify peerless HTTP webseed play/seek and Discord IPC against a live Discord client on desktop.
-2. Finish Phase 5 polish (native OS accent color, `hayase://` → `anesa://` alias PR, dead method cleanup).
+1. Manually verify peerless HTTP webseed play/seek, Discord IPC, and OS accent color on desktop.
+2. Clean up dead/decision native methods (`transparency`, `setExperimentalGPU`, `updateToNewEndpoint`, `unsafeUseInternalALAPI`) and CI/security hardening (`clippy`, audits, Dependabot).
 3. Provider-neutral dub/sub + notification design spike (and Phase 4 NZB decision gate).
