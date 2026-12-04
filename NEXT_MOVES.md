@@ -21,19 +21,12 @@ are behavior references rather than merge sources.
 - **Player small wins:** `2x` volume boost (MediaBunny `AudioOutput` + HTML5 `<video>` Web Audio `GainNode` with `[0, 1]` media element clamping) and per-series subtitle track memory (`localStorage` per `mediaId`).
 - **Verification:** `pnpm install --frozen-lockfile`, `pnpm run sync`, `pnpm run lint`, `pnpm run gql:check`, `pnpm run check`, `pnpm run build`, `node src-tauri/tests/bridge-shim.mjs`, `cargo fmt --check`, and `cargo test --lib` (61 passed, 0 failed, 5 live-network ignored) all passed.
 
-## Immediate action — Land PR `#11`
+## Move 1 — Phase 5 desktop polish & protocol alias (current branch)
 
-1. Verify GitHub Actions CI status on PR `#11`.
-2. Manually verify on desktop/Windows:
-   - Peerless HTTP webseed playback and seeking end-to-end.
-   - Live Discord Rich Presence IPC against a running Discord client (`showDetailsInRPC` on/off, playing/paused).
-3. Merge PR `#11` into `master`.
-
-## Move 1 — Phase 5 desktop polish & protocol rebrand (S/M)
-
-1. **OS accent color:** replace the hardcoded `#ffffff` in `accentColor` (`commands.rs`) with Windows DWM (`HKCU\Software\Microsoft\Windows\DWM\ColorizationColor`), macOS `NSColor`, and Linux portal fallback.
-2. **Dead / stubbed native methods:** decide on `transparency`, `setExperimentalGPU`, `updateToNewEndpoint`, `unsafeUseInternalALAPI`, and whether to drop unused `tauri-plugin-updater` now that "open release page" is confirmed (`documentation/BACKEND_PARITY_PLAN.md` §4 Phase 5).
-3. **Protocol alias (`hayase://` → `anesa://`):** register `anesa://` as an alias alongside `hayase://` in a dedicated PR once OAuth redirect URIs (AniList/MAL/etc.) are coordinated.
+1. **OS accent color:** implemented native `accentColor` detection (`ColorizationColor` on Windows, `AppleAccentColor` on macOS, `org.freedesktop.portal.Settings` `accent-color` on Linux via `zbus`, `#ffffff` fallback).
+2. **Protocol alias (`hayase://` + `anesa://`):** registered `anesa://` alongside `hayase://` in `tauri.conf.json`, `lib.rs`, and `protocol.rs` (keeping `hayase://` for existing OAuth redirect URIs).
+3. **Updater cleanup:** removed unused `tauri-plugin-updater` from `Cargo.toml`, `lib.rs`, `tauri.conf.json`, and `tray.rs`; updated the update page button to `Open Release Page`.
+4. **Remaining Phase 5 cleanup:** decide on `transparency`, `setExperimentalGPU`, `updateToNewEndpoint`, and `unsafeUseInternalALAPI` (`documentation/BACKEND_PARITY_PLAN.md` §4 Phase 5).
 
 ## Move 2 — CI, supply-chain & tech-debt hardening (S/M)
 
@@ -61,7 +54,6 @@ From `documentation/ROADMAP.md` §2.A / §3 (M2):
 
 ## Recommended order
 
-1. Desktop smoke checks & merge PR `#11`.
-2. Phase 5 polish (`accentColor` + dead native cleanup) and `anesa://` alias PR.
-3. CI hardening (clippy, audits, Dependabot) in parallel with the dub/sub + notifications design spike.
-4. Decide Phase 4 (NZB) vs. moving directly to Phase 6 (Remote access) and Shiru M2 features.
+1. Verify & merge the Phase 5 polish + `anesa://` alias PR (plus desktop smoke checks for peerless webseed, Discord IPC, and accent color).
+2. CI hardening (clippy, audits, Dependabot) + remaining dead-method decisions in parallel with the dub/sub + notifications design spike.
+3. Decide Phase 4 (NZB) vs. moving directly to Phase 6 (Remote access) and Shiru M2 features.

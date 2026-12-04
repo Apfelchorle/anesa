@@ -21,7 +21,6 @@ tauri-plugin-opener = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-store = "2"
-tauri-plugin-updater = "2"
 tauri-plugin-log = "2"
 
 serde = { version = "1", features = ["derive"] }
@@ -54,3 +53,10 @@ igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.56"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+zvariant = "5"

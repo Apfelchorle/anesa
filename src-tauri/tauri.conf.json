@@ -36,14 +36,8 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["hayase"]
+        "schemes": ["hayase", "anesa"]
       }
-    },
-    "updater": {
-      "active": false,
-      "endpoints": [],
-      "dialog": false,
-      "pubkey": ""
     }
   }
 }
