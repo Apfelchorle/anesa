@@ -1,108 +1,67 @@
 # Anesa — next moves
 
-Prepared 2026-12-03 after cloning:
+Updated 2026-12-04 on `feat/anesa-parity-webseed-discord` (PR `#11`):
 
 | Repo | HEAD | Role |
 |---|---|---|
-| `anesa` (private) | `be2b461` master | Tauri 2 + Rust port; Phase 0–2 merged; interface vendored at 6.5.65 |
-| `interface` | `d212c903` (6.5.67) | Upstream SvelteKit UI; 2 commits ahead of the vendored copy |
-| `electron` | `9bdd15b` | Backend reference used by `BACKEND_PARITY_PLAN.md` |
-| `torrent-client` | `main` | Reference for Phase 3 (`webseed/http.ts`); cloned for the port |
+| `anesa` (private) | `feat/anesa-parity-webseed-discord` (PR `#11`) | Tauri 2 + Rust port; Phases 0–3 + Discord RPC + player wins; interface at `6.5.68` |
+| `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; in sync with `anesa/interface` |
+| `electron` | `9bdd15b` | Backend reference used by `documentation/BACKEND_PARITY_PLAN.md` |
+| `torrent-client` | `main` | Reference for HTTP webseeds (`webseed/http.ts`) and future Phase 4 (`webseed/nzb.ts`) |
 
 Anesa is **not** a GitHub fork of Hayase — it is an independent Tauri port that vendors
-`interface/`. Upstream UI updates must be ported manually (the repo history shows this:
-"sync interface to upstream" commits). `electron` and `torrent-client` are references,
-not merge sources.
+`interface/`. Upstream UI updates must be ported manually, and `electron` / `torrent-client`
+are behavior references rather than merge sources.
 
-## Move 1 — Sync vendored interface to 6.5.67 (S, ~30 min)
+## Completed in PR `#11` (`feat/anesa-parity-webseed-discord`)
 
-Upstream added three small fixes after the vendored 6.5.65 snapshot; none are present:
+- **Interface `6.5.68` sync:** ported `42d4ea76` (`defaultPlaybackRate`), `d212c903` (setup modals/layout), and `58ddd88a` (tablet OAuth login check).
+- **Phase 3 — HTTP webseeds:** implemented `FileSource`, `SourceRegistry`, `SourceReader` (4 MiB chunk cache + boundary tail serving), `HttpSource` (Range/206/200/416, `Authorization`, retries, 429 `Retry-After`, rate limiting), `create_http_webseed`, `open_seekable_file_stream` overlay, registry cleanup, and `init-bridge.js` wiring.
+- **Discord Rich Presence:** implemented `src-tauri/src/discord.rs` (dedicated IPC thread, 2 s coalescing, reconnect backoff, privacy toggle) wired to `toggleDiscordDetails`, `setMediaSession`, `setPositionState`, and `setPlayBackState`; enabled the Settings toggle.
+- **Player small wins:** `2x` volume boost (MediaBunny `AudioOutput` + HTML5 `<video>` Web Audio `GainNode` with `[0, 1]` media element clamping) and per-series subtitle track memory (`localStorage` per `mediaId`).
+- **Verification:** `pnpm install --frozen-lockfile`, `pnpm run sync`, `pnpm run lint`, `pnpm run gql:check`, `pnpm run check`, `pnpm run build`, `node src-tauri/tests/bridge-shim.mjs`, `cargo fmt --check`, and `cargo test --lib` (61 passed, 0 failed, 5 live-network ignored) all passed.
 
-| Upstream | Files | Change |
-|---|---|---|
-| `42d4ea76` fix: defaultplaybackrate | `player/bunny/bunny.svelte`, `player/player.svelte` | export `defaultPlaybackRate`; add it to the `video` Pick type; `$: if (video) video.defaultPlaybackRate = $playbackRateStore` |
-| `d212c903` fix: modals in setup | `extensions/ExtensionInstallPrompt.svelte` | `onMount` guard before fetching the manifest |
-| `d212c903` | `routes/setup/Footer.svelte` | add `shrink-0` to the spinner and Badge classes |
-| both | `interface/package.json` | bump version to `6.5.67` |
+## Immediate action — Land PR `#11`
 
-Branch `chore/interface-6.5.67`, run `pnpm test` + `pnpm build`, open PR. Tiny risk; do
-this first so the next feature branch starts from a clean sync baseline.
+1. Verify GitHub Actions CI status on PR `#11`.
+2. Manually verify on desktop/Windows:
+   - Peerless HTTP webseed playback and seeking end-to-end.
+   - Live Discord Rich Presence IPC against a running Discord client (`showDetailsInRPC` on/off, playing/paused).
+3. Merge PR `#11` into `master`.
 
-## Move 2 — Phase 3: HTTP webseeds (M/L, ~1.5–2 weeks)
+## Move 1 — Phase 5 desktop polish & protocol rebrand (S/M)
 
-Goal: a torrent with no peers but a valid HTTP webseed plays and seeks. This is the
-top item in both `ROADMAP.md` and `BACKEND_PARITY_PLAN.md`.
+1. **OS accent color:** replace the hardcoded `#ffffff` in `accentColor` (`commands.rs`) with Windows DWM (`HKCU\Software\Microsoft\Windows\DWM\ColorizationColor`), macOS `NSColor`, and Linux portal fallback.
+2. **Dead / stubbed native methods:** decide on `transparency`, `setExperimentalGPU`, `updateToNewEndpoint`, `unsafeUseInternalALAPI`, and whether to drop unused `tauri-plugin-updater` now that "open release page" is confirmed (`documentation/BACKEND_PARITY_PLAN.md` §4 Phase 5).
+3. **Protocol alias (`hayase://` → `anesa://`):** register `anesa://` as an alias alongside `hayase://` in a dedicated PR once OAuth redirect URIs (AniList/MAL/etc.) are coordinated.
 
-1. **Spike (1–2 days):** add `SourceReader` behind a local axum Range server; prove
-   `AsyncRead + AsyncSeek` semantics, chunk cache, and a 32 MiB head read/seek.
-2. **Source layer:** `src-tauri/src/torrent/source/mod.rs`
-   - `FileSource { fn len(&self); async fn read_range(start, len) }`
-   - `SourceRegistry` keyed by `(infohash, file_id)`
-   - `SourceReader` with pending-fetch state and a 4–8 MiB chunk cache
-3. **HTTP source:** `src-tauri/src/torrent/source/http.rs`
-   - Port `torrent-client/webseed/http.ts`: `Range: bytes=start-end`, optional
-     `Authorization`, 206/200/416 handling, 5 retries, 429 `Retry-After`, 60 s timeout,
-     token-bucket rate limit.
-   - Reuse `net::HttpClients` so DoH applies.
-4. **Wire-up:** implement `create_http_webseed` in `rqbit.rs` (currently a stub), and
-   hook `open_seekable_file_stream` (`rqbit.rs:663`) so `open_file_stream` and
-   `read_file_range` inherit the overlay. Keep the librqbit stream as fallback.
-   Resolve the file by: single file → explicit `fileIndex` → basename match.
-   Clean up the registry on torrent delete. Progress stats for source-backed files are
-   approximate; document that.
-5. **Tests:** local axum server covering 206, 200-ignored-Range, auth, 416, 429, slow
-   response; SourceReader seek across chunk boundaries; play/seek acceptance.
-6. **Gate:** `cargo fmt --check`, `cargo test --lib`, bridge-shim, frontend checks.
+## Move 2 — CI, supply-chain & tech-debt hardening (S/M)
 
-Do not start NZB/NNTP (Phase 4) before this overlay lands; it is the prerequisite.
+From `documentation/CI_IMPROVEMENTS.md` and `documentation/ROADMAP.md` §2.D–E:
 
-## Move 3 — Parallel small wins (S/M)
+1. Clean up existing `cargo clippy` warnings and add `clippy`, `cargo audit`, and `pnpm audit` jobs to `.github/workflows/ci.yml`.
+2. Add `.github/dependabot.yml` and triage the 11 Dependabot alerts reported on `master`.
+3. Add initial Vitest frontend unit tests (`images.ts`, bridge shim, settings stores) and gate `.github/workflows/release.yml` on CI.
+4. Tackle high-value security/debt items: OS keychain token storage (replacing `localStorage`), Kitsu auth TODO, and AniDB episode mapping offset.
 
-From the roadmap's "visible wins" milestone, in order:
+## Move 3 — Shiru UX differentiators design spike (M)
 
-1. Volume boost above 100% (Web Audio gain up to 3×).
-2. Per-series subtitle-track memory.
-3. Discord Rich Presence (`src-tauri/src/discord.rs`, client ID
-   `954855428355915797`, debounce ~2 s, reconnect/backoff; wire
-   `toggleDiscordDetails`, `setMediaSession`, `setPositionState`,
-   `setPlayBackState`). Currently stubbed and labeled unsupported.
+From `documentation/ROADMAP.md` §2.A / §3 (M2):
 
-Volume boost and subtitle memory are frontend-only; Discord is the first backend module
-of Phase 5 and can run parallel to webseed work.
+1. Design a provider-neutral **dub/sub independent tracking** + **Prefer Dubs** model across AniList, MAL, Kitsu, and SIMKL (and decide the dub/release feed source vs. MAL-Dubs/AniSchedule).
+2. Design **release notifications** (in-app tray, OS notifications, dedupe, sub/dub/hentai filters).
+3. Follow-ups after M2: multiple profiles, custom home sections + RSS, generalized file manager / manual re-identify.
 
-## Move 4 — Upstream tracking
+## Move 4 — Product decision gate & heavy backend parity (L/XL)
 
-- Re-check `hayase-app/interface` before each feature branch; port only the deltas that
-  touch vendored files, and bump the version in `interface/package.json`.
-- `electron` HEAD `9bdd15b` already matches the plan's reference. Watch
-  `torrent-client` for `03c1445` (NNTP) only when Phase 4 starts.
-- Rebrand (`hayase://` → `anesa://`) is listed before Phase 3 in the backend plan, but
-  it is blocked on OAuth redirect URIs with AniList/MAL/etc. Recommendation: ship an
-  `anesa://` alias in a separate PR after Phase 3, and keep `hayase://` registered
-  for compatibility; do not bundle it with the webseed work.
-
-## Environment note
-
-This machine currently has no Node, pnpm, or Rust (`which` is empty for all). Options:
-
-- Install user-local Node 22.19.0 + pnpm 10.28.0 and rustup stable; Tauri Linux system
-  deps (`libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, etc.) need root.
-- Or lean on the existing GitHub Actions CI (frontend lint/check/build + bridge shim +
-  `cargo fmt`/`cargo test`) for verification. Windows remains the priority platform;
-  local Linux checks are still useful for the Rust source layer.
+1. **Phase 4 — NZB/NNTP (3–5 weeks):** decide whether Usenet is in scope before building the NZB XML/gzip parser, pooled TLS NNTP client, and yEnc decoder on top of `FileSource` (`documentation/BACKEND_PARITY_PLAN.md` §4 Phase 4).
+2. **Phase 6 — Remote access (4–6 weeks, in scope):** HTTP/2 TLS server + per-install CA, mDNS, NAT-PMP/UPnP, and `abslink` protocol matching `interface/src/lib/modules/remote.ts`.
+3. **Phase 7 — Casting (4–6 weeks, in scope after Phase 6):** Chromecast (mDNS/CASTV2) + DLNA (SSDP/SOAP).
+4. **Phase 8 — Plugins:** remains deferred.
 
 ## Recommended order
 
-1. Move 1 today (sync 6.5.67).
-2. Webseed spike, then Phase 3.
-3. Volume boost + subtitle memory while Phase 3 is in review.
-4. Discord RPC, then dub/sub + notification design spike.
-
-## Status update — PR branch
-
-- Move 1: interface `6.5.68` sync applied (`6.5.67` fixes + `58ddd88a` tablet login fix).
-- Move 2: HTTP webseed source layer implemented (`FileSource`, `SourceRegistry`, `SourceReader`, `HttpSource`, `SeekableStream`); `create_http_webseed` implemented; `open_seekable_file_stream` overlay wired; registry cleanup added; `createHTTPWebSeed` bridge wired; `SourceReader` boundary-tail caching fixed.
-- Move 3: volume boost implemented (`2x` in Bunny `AudioOutput` and HTML `<video>` with `[0, 1]` media-element clamping); per-series subtitle memory implemented; Discord Rich Presence implemented and wired (with `details_url` and session-position preservation fixes).
-- Documentation updated: `FEATURE_MAP.md`, `ROADMAP.md`, `BACKEND_PARITY_PLAN.md`, and `FILES.md` aligned with PR #11.
-- Not verified manually: peerless webseed end-to-end play/seek; actual Discord IPC against a running Discord client.
-- Rebrand remains skipped.
+1. Desktop smoke checks & merge PR `#11`.
+2. Phase 5 polish (`accentColor` + dead native cleanup) and `anesa://` alias PR.
+3. CI hardening (clippy, audits, Dependabot) in parallel with the dub/sub + notifications design spike.
+4. Decide Phase 4 (NZB) vs. moving directly to Phase 6 (Remote access) and Shiru M2 features.
