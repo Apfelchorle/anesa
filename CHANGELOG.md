@@ -2,6 +2,12 @@
 
 All notable changes to this project (interface/).
 
+## 2026-12-04
+
+- fix: harden webseed cache, Discord RPC, player volume boost, and docs (742bd5b)
+## 2026-12-03
+
+- feat: HTTP webseeds, Discord RPC, volume boost, subtitle memory (11ff7bc)
 ## 2026-12-03
 
 - chore: phase 0 close-out — CI, lockfiles, scaffold removal, stub labeling, docs (05f39bd)
