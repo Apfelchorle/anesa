@@ -141,7 +141,7 @@ export default class Subtitles {
     this.canvas = canvas
     this.selected = mediaInfo.file
     this.fonts = [...otherFiles.filter(file => fontRx.test(file.name)).map(file => file.url)]
-    this.mediaId = mediaInfo.media.id
+    this.mediaId = mediaInfo.media?.id
     this.preferredTrack = loadSubtitleTrack(this.mediaId)
 
     this.current.subscribe(value => {
@@ -217,9 +217,9 @@ export default class Subtitles {
       const matchesLast = lastSelectedTrack && tracks.filter(([_, { meta }]) => meta.language === lastSelectedTrack!.language && meta.name === lastSelectedTrack!.name)
 
       const preferred = this.preferredTrack
-      if (preferred) {
+      if (preferred && (preferred.language !== undefined || preferred.name !== undefined)) {
         const matchesPreferred = tracks.filter(([_, { meta }]) =>
-          preferred.language !== undefined && meta.language === preferred.language &&
+          (preferred.language === undefined || meta.language === preferred.language) &&
           (preferred.name === undefined || meta.name === preferred.name)
         )
         if (matchesPreferred.length === 1) return await this.selectCaptions(matchesPreferred[0]![0])

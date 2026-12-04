@@ -100,9 +100,9 @@ This machine currently has no Node, pnpm, or Rust (`which` is empty for all). Op
 
 ## Status update — PR branch
 
-- Move 1: interface 6.5.67 sync applied; `pnpm test` and `pnpm build` passed.
-- Move 2: HTTP webseed source layer implemented (`FileSource`, `SourceRegistry`, `SourceReader`, `HttpSource`, `SeekableStream`); `create_http_webseed` implemented; `open_seekable_file_stream` overlay wired; registry cleanup added; `createHTTPWebSeed` bridge wired.
-- Move 3: volume boost implemented (currently 2x, not the planned 3x); per-series subtitle memory implemented; Discord Rich Presence implemented and wired.
-- Verification passed: `cargo fmt --check`, `cargo check --lib`, `cargo test --lib` (58 passed), `pnpm test`, `pnpm build`.
+- Move 1: interface `6.5.68` sync applied (`6.5.67` fixes + `58ddd88a` tablet login fix).
+- Move 2: HTTP webseed source layer implemented (`FileSource`, `SourceRegistry`, `SourceReader`, `HttpSource`, `SeekableStream`); `create_http_webseed` implemented; `open_seekable_file_stream` overlay wired; registry cleanup added; `createHTTPWebSeed` bridge wired; `SourceReader` boundary-tail caching fixed.
+- Move 3: volume boost implemented (`2x` in Bunny `AudioOutput` and HTML `<video>` with `[0, 1]` media-element clamping); per-series subtitle memory implemented; Discord Rich Presence implemented and wired (with `details_url` and session-position preservation fixes).
+- Documentation updated: `FEATURE_MAP.md`, `ROADMAP.md`, `BACKEND_PARITY_PLAN.md`, and `FILES.md` aligned with PR #11.
 - Not verified manually: peerless webseed end-to-end play/seek; actual Discord IPC against a running Discord client.
 - Rebrand remains skipped.

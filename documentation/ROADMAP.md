@@ -1,6 +1,6 @@
 # Anesa Improvement Roadmap (inspired by RockinChaos/Shiru)
 
-> Last verified: 2026-12-03 against interface `6.5.65` (`master` `6218b30`, Phase 0 close-out merged).
+> Last verified: 2026-12-04 against interface `6.5.68` (`feat/anesa-parity-webseed-discord`: Phase 3 HTTP webseeds + Discord RPC + volume boost + subtitle memory).
 >
 > Companion to [`BACKEND_PARITY_PLAN.md`](BACKEND_PARITY_PLAN.md). Focus: finish the
 > remaining backend gaps, then adopt Shiru's UX differentiators. Shiru is GPL-3.0 and
@@ -28,14 +28,14 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Real-time release notifications (sub/dub/hentai) | ❌ | In-app tray + OS notifications + filtering |
 | External subtitles (VTT/SSA/ASS/SUB/TXT) | ✅ | — |
 | CJK/Noto font fallback + subtitle delay | ✅ | — |
-| Per-series subtitle memory | ❌ session-level only | Persist track choice per series |
+| Per-series subtitle memory | ✅ | Persisted per `mediaId` in `localStorage` |
 | Extension system | ✅ | Plugin host is a separate, deferred feature |
 | Chrome-style plugins | 🚫 deferred | Phase 8 in the backend plan |
 | Mobile (Android/TV) | ❌ desktop only | Evaluate after desktop parity |
 | Drag-and-drop keybind editor | ✅ in-player | Optional: expose from Settings |
 | Offline support | ⚠️ metadata cache only | No offline media/library mode yet |
 | Multiple profiles | ❌ | Large; touches settings, auth, caches, library |
-| Discord Rich Presence | ❌ not supported (stubbed) | `toggleDiscordDetails` rejects; UI labeled unsupported; backend module Phase 5 |
+| Discord Rich Presence | ✅ | `src-tauri/src/discord.rs` wired to `toggleDiscordDetails` & media session |
 | Image search (trace.moe) | ✅ search page | — |
 | Customizable home page | ❌ hardcoded sections | Home builder + RSS feeds |
 | "Sequels You Missed" | ✅ | — |
@@ -43,7 +43,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Autoplay next episode | ✅ | — |
 | Multi-audio track labels | ⚠️ basic | Improve labels with dub/sub tracking |
 | PiP + miniplayer (drag/hide) | ✅ | — |
-| Volume boost >100% | ❌ | Small win; Web Audio gain up to 3× |
+| Volume boost >100% | ✅ | Web Audio gain up to 2× (HTML5 `<video>` + MediaBunny) |
 | External player | ✅ mpv/VLC spawn | — |
 | Built-in file manager + manual re-identify | ⚠️ torrent library only | Generalize the library view |
 | Thumbnail scrubbing | ✅ | — |
@@ -62,17 +62,15 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 - **A3. Multiple profiles.** Separate settings, caches, library, and list state;
   migrate the single-profile data.
 - **A4. Custom home sections + RSS.** User-built sections and release detection.
-- **A5. Small wins.** Volume boost above 100%, per-series subtitle memory.
+- **A5. Small wins.** Volume boost above 100% (up to 2×) and per-series subtitle memory — implemented.
 - **A6. File manager / manual re-identify.** Reuse torrent library cells.
-- **A7. Discord Rich Presence.** Backend module using `discord-rich-presence`. Currently
-  the UI is labeled unsupported + disabled and `toggleDiscordDetails` rejects with a
-  clear error; wire the toggle in Phase 5.
+- **A7. Discord Rich Presence.** Backend module (`src-tauri/src/discord.rs`) using `discord-rich-presence` — implemented.
 
 ### B. Backend parity (see the backend plan for detail)
 
-- **Phase 3:** HTTP webseeds (`FileSource`/`SourceReader` overlay, Range requests).
-- **Phase 4:** NZB/NNTP — **product decision required** after Phase 3.
-- **Phase 5:** Discord RPC, accent color, desktop polish.
+- **Phase 3:** HTTP webseeds (`FileSource`/`SourceReader` overlay, Range requests) — implemented.
+- **Phase 4:** NZB/NNTP — **product decision required** now that Phase 3 is in place.
+- **Phase 5:** Discord RPC (implemented), accent color, desktop polish.
 - **Phase 6:** Remote access.
 - **Phase 7:** Casting.
 - **Phase 8:** Plugins (deferred).
@@ -112,13 +110,13 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 ## 3. Suggested milestones
 
-**M0 (now): Phase 0 close-out + Phase 3**
+**M0 (done): Phase 0 close-out + Phase 3**
 - Phase 0: root CI, stale scaffold removal, stub labeling, `Cargo.lock`, docs refresh — done.
-- Phase 3: HTTP webseed spike, then implementation with Range-server tests.
+- Phase 3: HTTP webseeds (`FileSource`/`SourceReader`/`HttpSource`) — implemented.
 
-**M1: visible wins**
-- Discord Rich Presence, volume boost, per-series subtitle memory.
-- Dub/sub data-source design spike.
+**M1: visible wins (mostly done)**
+- Discord Rich Presence, volume boost (`2×`), per-series subtitle memory — implemented.
+- Dub/sub data-source design spike — next.
 
 **M2: tracking + notifications**
 - Dub/sub tracking, Prefer Dubs, release feeds, notification center.
@@ -143,6 +141,6 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 ## 5. Immediate next actions
 
-1. Phase 3 webseed spike against a local HTTP Range server.
-2. Discord Rich Presence backend module (parallel visible win).
-3. Provider-neutral dub/sub + notification design spike.
+1. Manually verify peerless HTTP webseed play/seek and Discord IPC against a live Discord client on desktop.
+2. Finish Phase 5 polish (native OS accent color, `hayase://` → `anesa://` alias PR, dead method cleanup).
+3. Provider-neutral dub/sub + notification design spike (and Phase 4 NZB decision gate).

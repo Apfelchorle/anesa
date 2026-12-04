@@ -1373,9 +1373,7 @@ impl TorrentBackend for RqbitBackend {
             return Err("Torrent has no files".into());
         }
 
-        let file_id = if files.len() == 1 {
-            0
-        } else if let Some(index) = file_index {
+        let file_id = if let Some(index) = file_index {
             if index >= files.len() {
                 return Err(format!(
                     "Webseed file index {index} is out of range ({} files)",
@@ -1383,6 +1381,8 @@ impl TorrentBackend for RqbitBackend {
                 ));
             }
             index
+        } else if files.len() == 1 {
+            0
         } else {
             let parsed = url::Url::parse(url).map_err(|_| "Invalid webseed URL".to_string())?;
             let raw_name = parsed
@@ -1409,7 +1409,9 @@ impl TorrentBackend for RqbitBackend {
         let source = Arc::new(HttpSource::new(
             self.net.clients().proxy.clone(),
             url,
-            authorization.map(str::to_owned),
+            authorization
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned),
             rate_limit,
             len,
         )?);

@@ -125,14 +125,15 @@ impl SourceReader {
 
     fn cached(&self, len: usize) -> Option<Bytes> {
         let cache = self.cache.as_ref()?;
-        if self.pos < cache.start || self.pos > cache.start + cache.data.len() as u64 {
+        if self.pos < cache.start || self.pos >= cache.start + cache.data.len() as u64 {
             return None;
         }
         let offset = (self.pos - cache.start) as usize;
-        if offset + len > cache.data.len() {
+        let available = (cache.data.len() - offset).min(len);
+        if available == 0 {
             return None;
         }
-        Some(cache.data.slice(offset..offset + len))
+        Some(cache.data.slice(offset..offset + available))
     }
 
     fn start_fetch(&mut self) {
@@ -168,8 +169,9 @@ impl AsyncRead for SourceReader {
             // Serve as much as possible from the current chunk.
             let wanted = buf.remaining().min((this.len - this.pos) as usize);
             if let Some(data) = this.cached(wanted) {
+                let n = data.len();
                 buf.put_slice(&data);
-                this.pos += wanted as u64;
+                this.pos += n as u64;
                 return Poll::Ready(Ok(()));
             }
 
@@ -242,20 +244,33 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
-    struct MemorySource(Bytes);
+    struct MemorySource {
+        data: Bytes,
+        reads: std::sync::atomic::AtomicUsize,
+    }
+
+    impl MemorySource {
+        fn new(data: Bytes) -> Self {
+            Self {
+                data,
+                reads: std::sync::atomic::AtomicUsize::new(0),
+            }
+        }
+    }
 
     #[async_trait]
     impl FileSource for MemorySource {
         fn len(&self) -> u64 {
-            self.0.len() as u64
+            self.data.len() as u64
         }
 
         async fn read_range(&self, start: u64, len: usize) -> Result<Bytes, String> {
+            self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let start = start as usize;
-            if start + len > self.0.len() {
+            if start + len > self.data.len() {
                 return Err("out of range".into());
             }
-            Ok(self.0.slice(start..start + len))
+            Ok(self.data.slice(start..start + len))
         }
     }
 
@@ -264,7 +279,7 @@ mod tests {
         let data: Vec<u8> = (0..(CHUNK_SIZE * 2 + 123))
             .map(|i| (i % 251) as u8)
             .collect();
-        let source = Arc::new(MemorySource(Bytes::from(data.clone())));
+        let source = Arc::new(MemorySource::new(Bytes::from(data.clone())));
         let mut reader = SourceReader::new(source, data.len() as u64);
 
         let mut first = vec![0u8; 1024];
@@ -288,7 +303,7 @@ mod tests {
     #[tokio::test]
     async fn reads_in_small_pieces_from_cache() {
         let data: Vec<u8> = (0..100_000).map(|i| (i % 255) as u8).collect();
-        let source = Arc::new(MemorySource(Bytes::from(data.clone())));
+        let source = Arc::new(MemorySource::new(Bytes::from(data.clone())));
         let mut reader = SourceReader::new(source, data.len() as u64);
         let mut out = Vec::new();
         let mut piece = [0u8; 777];
@@ -300,5 +315,39 @@ mod tests {
             out.extend_from_slice(&piece[..n]);
         }
         assert_eq!(out, data);
+    }
+
+    #[tokio::test]
+    async fn serves_chunk_tail_before_fetching_next_chunk() {
+        let data: Vec<u8> = (0..(CHUNK_SIZE * 2 + 5000))
+            .map(|i| (i % 251) as u8)
+            .collect();
+        let source = Arc::new(MemorySource::new(Bytes::from(data.clone())));
+        let mut reader = SourceReader::new(
+            Arc::clone(&source) as Arc<dyn FileSource>,
+            data.len() as u64,
+        );
+
+        let mut head = [0u8; 64];
+        reader.read_exact(&mut head).await.unwrap();
+        assert_eq!(head, data[..64]);
+        assert_eq!(source.reads.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // Seeking near the end of the cached 4 MiB chunk and reading across the
+        // boundary must return the cached tail first without re-fetching.
+        reader
+            .seek(SeekFrom::Start((CHUNK_SIZE - 200) as u64))
+            .await
+            .unwrap();
+        let mut tail_buf = [0u8; 1024];
+        let n = reader.read(&mut tail_buf).await.unwrap();
+        assert_eq!(n, 200);
+        assert_eq!(&tail_buf[..n], &data[CHUNK_SIZE - 200..CHUNK_SIZE]);
+        assert_eq!(source.reads.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        let mut next = vec![0u8; 824];
+        reader.read_exact(&mut next).await.unwrap();
+        assert_eq!(next, data[CHUNK_SIZE..CHUNK_SIZE + 824]);
+        assert_eq!(source.reads.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 }

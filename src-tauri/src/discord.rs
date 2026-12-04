@@ -116,6 +116,10 @@ fn run(rx: mpsc::Receiver<Message>) {
                         media_id: id,
                         duration: len,
                     } => {
+                        let same_session = session
+                            .as_ref()
+                            .is_some_and(|prev| prev.title == metadata.title)
+                            && media_id == id;
                         if metadata.title.is_empty() {
                             session = None;
                         } else {
@@ -127,7 +131,9 @@ fn run(rx: mpsc::Receiver<Message>) {
                                 duration = len;
                             }
                         }
-                        position = None;
+                        if !same_session || session.is_none() {
+                            position = None;
+                        }
                     }
                     Message::Position { state, paused } => {
                         if state.duration.is_finite() && state.duration > 0.0 {
@@ -210,12 +216,17 @@ fn build_activity<'a>(
         session
             .description
             .as_deref()
+            .filter(|desc| !desc.is_empty())
             .unwrap_or("Streaming anime torrents! 🍿")
     } else {
         "Streaming anime torrents! 🍿"
     };
     let image = if details_enabled {
-        session.image.as_deref().unwrap_or("logo")
+        session
+            .image
+            .as_deref()
+            .filter(|img| !img.is_empty())
+            .unwrap_or("logo")
     } else {
         "logo"
     };
@@ -228,6 +239,7 @@ fn build_activity<'a>(
         .activity_type(ActivityType::Watching)
         .status_display_type(StatusDisplayType::Details)
         .details(title)
+        .details_url(media_url)
         .state(state)
         .assets(
             Assets::new()
@@ -245,9 +257,7 @@ fn build_activity<'a>(
             if playback == "playing" && duration > 0.0 {
                 timestamps = timestamps.end(start + (duration * 1000.0).round() as i64);
             }
-            activity = activity
-                .timestamps(timestamps)
-                .details_url(media_url.clone());
+            activity = activity.timestamps(timestamps);
         }
     }
 
@@ -268,4 +278,74 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_activity_respects_privacy_toggle() {
+        let session = SessionMetadata {
+            title: "Frieren".into(),
+            description: Some("Episode 1".into()),
+            image: Some("https://example.com/cover.jpg".into()),
+        };
+
+        let public_json = serde_json::to_value(build_activity(
+            &session,
+            Some(154587),
+            1440.0,
+            Some(120.0),
+            "playing",
+            true,
+        ))
+        .unwrap();
+        assert_eq!(public_json["details"], "Frieren");
+        assert_eq!(public_json["state"], "Episode 1");
+        assert_eq!(
+            public_json["details_url"],
+            "https://anilist.co/anime/154587"
+        );
+        assert!(public_json["timestamps"]["start"].is_i64());
+        assert!(public_json["timestamps"]["end"].is_i64());
+        assert_eq!(public_json["buttons"].as_array().unwrap().len(), 2);
+
+        let private_json = serde_json::to_value(build_activity(
+            &session,
+            Some(154587),
+            1440.0,
+            Some(120.0),
+            "playing",
+            false,
+        ))
+        .unwrap();
+        assert_eq!(private_json["details"], "Anime");
+        assert_eq!(private_json["state"], "Streaming anime torrents! 🍿");
+        assert_eq!(private_json["details_url"], "https://hayase.watch");
+        assert!(private_json.get("timestamps").is_none());
+        assert!(private_json.get("buttons").is_none());
+    }
+
+    #[test]
+    fn build_activity_omits_end_timestamp_when_paused() {
+        let session = SessionMetadata {
+            title: "Frieren".into(),
+            description: None,
+            image: None,
+        };
+        let json = serde_json::to_value(build_activity(
+            &session,
+            None,
+            1440.0,
+            Some(60.0),
+            "paused",
+            true,
+        ))
+        .unwrap();
+        assert_eq!(json["details_url"], "https://hayase.watch");
+        assert!(json["timestamps"]["start"].is_i64());
+        assert!(json["timestamps"].get("end").is_none());
+        assert!(json.get("buttons").is_none());
+    }
 }

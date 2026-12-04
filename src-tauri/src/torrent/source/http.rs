@@ -262,6 +262,7 @@ mod tests {
     struct ServerState {
         body: Arc<Vec<u8>>,
         hits: Arc<AtomicUsize>,
+        auth_header: Arc<std::sync::Mutex<Option<String>>>,
         mode: Mode,
     }
 
@@ -275,6 +276,12 @@ mod tests {
     }
 
     async fn handler(State(state): State<ServerState>, headers: HeaderMap) -> AxumResponse {
+        if let Some(auth) = headers
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+        {
+            *state.auth_header.lock().unwrap() = Some(auth.to_string());
+        }
         if state.mode == Mode::Unauthorized {
             return (AxumStatus::UNAUTHORIZED, "no").into_response();
         }
@@ -340,6 +347,7 @@ mod tests {
         let url = spawn_server(ServerState {
             body: Arc::clone(&body),
             hits: Arc::new(AtomicUsize::new(0)),
+            auth_header: Arc::new(std::sync::Mutex::new(None)),
             mode: Mode::Range,
         })
         .await;
@@ -354,6 +362,7 @@ mod tests {
         let url = spawn_server(ServerState {
             body: Arc::clone(&body),
             hits: Arc::new(AtomicUsize::new(0)),
+            auth_header: Arc::new(std::sync::Mutex::new(None)),
             mode: Mode::IgnoreRange,
         })
         .await;
@@ -368,6 +377,7 @@ mod tests {
         let url = spawn_server(ServerState {
             body: Arc::clone(&body),
             hits: Arc::new(AtomicUsize::new(0)),
+            auth_header: Arc::new(std::sync::Mutex::new(None)),
             mode: Mode::RateLimitOnce,
         })
         .await;
@@ -382,6 +392,7 @@ mod tests {
         let url = spawn_server(ServerState {
             body: Arc::clone(&body),
             hits: Arc::new(AtomicUsize::new(0)),
+            auth_header: Arc::new(std::sync::Mutex::new(None)),
             mode: Mode::Unsatisfiable,
         })
         .await;
@@ -396,12 +407,12 @@ mod tests {
 
     #[tokio::test]
     async fn sends_authorization_header() {
-        // The default test server ignores it, but the constructor must keep the
-        // value and the request must still succeed.
         let body = body();
+        let auth_header = Arc::new(std::sync::Mutex::new(None));
         let url = spawn_server(ServerState {
             body: Arc::clone(&body),
             hits: Arc::new(AtomicUsize::new(0)),
+            auth_header: Arc::clone(&auth_header),
             mode: Mode::Range,
         })
         .await;
@@ -415,5 +426,9 @@ mod tests {
         .unwrap();
         let data = source.read_range(0, 128).await.unwrap();
         assert_eq!(&data[..], &body[..128]);
+        assert_eq!(
+            auth_header.lock().unwrap().as_deref(),
+            Some("Bearer test-token")
+        );
     }
 }

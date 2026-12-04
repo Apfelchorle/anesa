@@ -111,6 +111,7 @@
     return value <= 1 ? value ** 3 : 1 + (value - 1)
   }
   $: exponentialVolume = volumeGain($volume)
+  $: mediaVolume = Math.min(1, exponentialVolume)
   let muted = false
 
   function volumeBoost (node: HTMLVideoElement, gain: number) {
@@ -891,7 +892,7 @@
       bind:readyState
       bind:buffered
       bind:playbackRate
-      bind:volume={exponentialVolume}
+      bind:volume={mediaVolume}
       bind:this={video}
       use:customDoubleClick={{ single: mobilePlayPause, double: fullscreen, condition: !isMiniplayer }}
       use:volumeBoost={exponentialVolume}

@@ -1,7 +1,7 @@
 # Anesa Feature Map
 
 Reference map of the codebase: features, key files, and current status.
-Last verified: 2026-12-03 against interface `6.5.65` (`master` `6218b30`, Phase 0 close-out merged).
+Last verified: 2026-12-04 against interface `6.5.68` (`feat/anesa-parity-webseed-discord`, Phase 3 + Discord RPC + player small wins).
 
 Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
@@ -51,7 +51,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Commands | `commands.rs` (`torrent_*`) | add/list/delete/files/peers/trackers/etc. |
 | Frontend client | `interface/src/lib/modules/torrent/*`, `components/ui/torrentclient/*` | overview, library, files, peers, trackers, downloads |
 | Speed limits / dirs | settings client page | |
-| HTTP webseeds | not implemented | Phase 3 |
+| HTTP webseeds | `torrent/source/mod.rs`, `torrent/source/http.rs`, `rqbit.rs` | `SourceReader` overlay + `create_http_webseed` |
 | NZB/NNTP | not implemented | Phase 4 product gate |
 | File manager | partial (torrent library only) | generalize for Shiru parity |
 
@@ -62,7 +62,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Player component | `interface/src/lib/components/ui/player/player.svelte` | HTML5 + MediaBunny fallback |
 | Subtitles | `player/subtitles.ts`, `player/mediahandler.svelte` | ASS/SSA via JASSUB |
 | External subtitles | `player/subtitles/*` | VTT/SSA/ASS/SUB/TXT, CJK/Noto fallback, delay |
-| Per-series subtitle memory | not persisted | session-level only |
+| Per-series subtitle memory | `player/subtitles.ts` | persisted per `mediaId` in `localStorage` |
 | Chapters | `player/chapters.ts` | chapter-aware seekbar |
 | PiP | `player/pip.ts`, `PictureInPicture.svelte` | |
 | Miniplayer | `player/player.svelte`, `castplayer.svelte` | drag/hide |
@@ -70,7 +70,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Autoplay next | `player/player.svelte` | `playerAutoplay` |
 | Filler/recap skip | `player/player.svelte` | `playerSkipFiller` + AniSkip |
 | Keybinds | `player/keybinds.svelte`, `player/maps.ts` | drag-and-drop, in-player only |
-| Volume | `player/volume.svelte` | no boost above 100% |
+| Volume | `player/volume.svelte`, `player/player.svelte`, `bunny/audioOutput.ts` | Web Audio boost up to 200% |
 | External player | `player/externalplayer.svelte`, `commands.rs` (`spawn_player`) | mpv/VLC |
 | Cast | `player/castplayer.svelte`, `chromecast.ts` | frontend UI only; backend stub |
 | Stats | `player/statsfornerds.svelte` | |
@@ -107,7 +107,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Main | `settings/+page.svelte` | redirects to player on md |
 | Player | `settings/player/+page.svelte` | autoplay, skip filler, subtitles, volume |
 | Client | `settings/client/+page.svelte` | download dir, speed limits; remote access and NZB labeled unsupported |
-| Interface | `settings/interface/+page.svelte` | themes, Discord RPC and ANGLE labeled unsupported |
+| Interface | `settings/interface/+page.svelte` | themes, Discord RPC enabled; ANGLE labeled unsupported |
 | Extensions | `settings/extensions/+page.svelte` | |
 | Plugins | `settings/plugins/+page.svelte` | labeled unsupported |
 | Accounts | `settings/accounts/+page.svelte` | AniList/MAL/Kitsu/SIMKL |
@@ -159,7 +159,8 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 | Module | File | Notes |
 |---|---|---|
-| Commands | `commands.rs` | Tauri command surface (~40 commands) |
+| Commands | `commands.rs` | Tauri command surface (includes Discord RPC + HTTP webseed commands) |
+| Discord RPC | `discord.rs` | dedicated IPC thread, 2 s debounce, reconnect/backoff |
 | Events | `events.rs` | |
 | Macros | `macros.rs` | `warn_once!` for intentionally unsupported commands |
 | Player state | `player.rs` | |
@@ -168,7 +169,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Security | `security.rs` | URL validation, host allowlist |
 | Settings | `settings.rs` | `AppSettings`, migration |
 | Net | `net/*` | DoH, dynamic CORS, NAT, incoming probe |
-| Torrent | `torrent/*` | rqbit, library, media, stream_server, subtitles, ebml, scrape |
+| Torrent | `torrent/*` | rqbit, source overlay (`source/*`), library, media, stream_server, subtitles, ebml, scrape |
 | Tray | `tray.rs` | |
 | Verify | `verify.rs` | AniList captcha verification |
 
@@ -178,12 +179,9 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 - Release notifications + sub/dub feeds
 - Multiple profiles
 - Custom home sections + RSS
-- Volume boost above 100%
-- Per-series subtitle memory
 - File manager / manual re-identify
 - Offline media mode
-- Discord Rich Presence backend
-- HTTP webseeds, NZB, remote access, casting, plugins
+- NZB, remote access, casting, plugins
 - Mobile/TV
 
 ## 14. Tech debt / TODOs
