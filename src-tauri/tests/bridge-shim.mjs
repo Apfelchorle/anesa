@@ -132,4 +132,34 @@ assert.equal(res.status, 200)
 assert.equal(calls.at(-1).cmd, 'proxy_fetch')
 assert.equal(calls.at(-1).args.request.url, 'https://cdn.example.com/file.mkv')
 
+// HTTP webseed and Discord RPC bridge methods forward expected camelCase args.
+await window.native.createHTTPWebSeed('0123456789abcdef0123456789abcdef01234567', 'https://cdn.example.com/ep1.mkv', 'Bearer tok', 0, 120)
+const webseedCall = calls.find(c => c.cmd === 'torrent_create_http_webseed')
+assert.deepEqual(webseedCall.args, {
+  hash: '0123456789abcdef0123456789abcdef01234567',
+  url: 'https://cdn.example.com/ep1.mkv',
+  authorization: 'Bearer tok',
+  fileIndex: 0,
+  rateLimit: 120
+})
+
+await window.native.toggleDiscordDetails(false)
+assert.deepEqual(calls.find(c => c.cmd === 'toggle_discord_details').args, { enabled: false })
+
+await window.native.setMediaSession({ title: 'Frieren', description: 'Ep 1', image: 'https://example.com/a.jpg' }, 154587, 1440)
+assert.deepEqual(calls.find(c => c.cmd === 'set_media_session').args, {
+  metadata: { title: 'Frieren', description: 'Ep 1', image: 'https://example.com/a.jpg' },
+  mediaId: 154587,
+  duration: 1440
+})
+
+await window.native.setPositionState({ duration: 1440, position: 42, playbackRate: 1 }, 'playing')
+assert.deepEqual(calls.find(c => c.cmd === 'set_position_state').args, {
+  state: { duration: 1440, position: 42, playbackRate: 1 },
+  paused: 'playing'
+})
+
+await window.native.setPlayBackState('paused')
+assert.deepEqual(calls.find(c => c.cmd === 'set_play_back_state').args, { state: 'paused' })
+
 console.log('bridge shim tests passed')

@@ -1,8 +1,8 @@
 # Backend parity plan: Tauri/Rust vs Electron
 
-> Status: Phases 0–2 implemented · 2026-12-03
+> Status: Phases 0–3 + Discord RPC implemented · 2026-12-04
 >
-> Frontend reference: `hayase-app/interface@c2c6a54b` (v6.5.65)
+> Frontend reference: `hayase-app/interface@58ddd88a` (v6.5.68)
 > Backend reference: `hayase-app/electron@9bdd15b` + `hayase-app/torrent-client@f6d0e38`
 > Anesa backend: `src-tauri/` (Tauri 2, librqbit 9.1)
 >
@@ -31,10 +31,10 @@ The `window.native` contract is **complete on paper**: all 72 methods in
 `native/index.ts` are exposed by `src-tauri/init-bridge.js`. The problem is what
 happens behind them.
 
-- **2 methods hard-fail**: `createNZB`, `createHTTPWebSeed`.
-- **~12 methods are stubs**: Discord, casting, plugins, GPU/transparency, endpoint
+- **1 method hard-fails**: `createNZB`.
+- **~10 methods are stubs**: casting, plugins, GPU/transparency, endpoint
   switching, debug/profile. User-triggered stubs reject with a clear error;
-  startup-safe ones log once. Dynamic CORS is implemented.
+  startup-safe ones log once. Dynamic CORS, HTTP webseeds, and Discord RPC are implemented.
 - **Several methods are partial**: accent color is hard-coded, and media-session
   calls only reach the browser API.
 - **Two features have no backend at all**: remote access (`ClientSettings.remoteAccess`
@@ -45,8 +45,8 @@ Recommended order:
 1. **DoH + dynamic CORS + contract tests** — implemented.
 2. **Torrent correctness**: protocol status, tracker scrape, incoming-connection test —
    implemented.
-3. **HTTP webseeds** (overlay reader), then **NZB/NNTP** if Usenet is in scope.
-4. **Discord RPC + desktop polish** (accent color, updater decision).
+3. **HTTP webseeds** (overlay reader) — implemented; **NZB/NNTP** deferred to Phase 4 decision gate.
+4. **Discord RPC** (implemented) **+ desktop polish** (accent color, dead method cleanup).
 5. **Remote access**, then **casting** (both confirmed in scope).
 6. **Plugins** only after the rest of the app is finished.
 
@@ -99,7 +99,7 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 | `trackers` | OK | HTTP (BEP 48) and UDP (BEP 15) scrape with per-tracker failure flags. |
 | `updatePeerCounts` | OK | Scrapes public trackers; `downloaded` is real, not always `"0"`. |
 | `createNZB` | FAIL | Returns "NZB webseed support is not implemented". |
-| `createHTTPWebSeed` | FAIL | Returns "HTTP webseed support is not implemented". |
+| `createHTTPWebSeed` | OK | `SourceRegistry` + `HttpSource` overlay in `rqbit.rs` (`open_seekable_file_stream`). |
 | `downloadProgress` / `updateProgress` | OK | Emits Tauri events. |
 | `debug`, `profile` | STUB | Intentionally unsupported; `warn_once!` logs the first call. |
 
@@ -120,8 +120,8 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 
 | Method | Status | Gap |
 |---|---|---|
-| `toggleDiscordDetails` | STUB | No Discord RPC module; rejects with a clear error and the UI is labeled unsupported. |
-| `setMediaSession`, `setPositionState`, `setPlayBackState`, `setActionHandler` | PARTIAL | Browser `navigator.mediaSession` only. Electron forwards the same state to Discord. OS media controls may work through the webview; verify per platform. |
+| `toggleDiscordDetails` | OK | Backed by `src-tauri/src/discord.rs`; UI toggle enabled. |
+| `setMediaSession`, `setPositionState`, `setPlayBackState`, `setActionHandler` | OK / PARTIAL | Browser `navigator.mediaSession` plus Discord RPC forwarding via `DiscordState`. OS media controls via webview; verify per platform. |
 | `getDisplays`, `castPlay`, `castClose` | STUB | No Chromecast/DLNA backend; `getDisplays` returns `[]`, cast rejects, and the player shows a notice. |
 | `pluginList`, `pluginImport`, `pluginDelete`, `pluginPopup` | STUB | No extension host. `pluginList` returns `[]`; import/delete/popup reject; the settings page is labeled. |
 | `authAL`, `authMAL` | OK | Implemented via `hayase://authorize` deep links in `init-bridge.js`. |
@@ -337,7 +337,7 @@ Acceptance met: `trackers` returns per-tracker scrape results with failure flags
 `checkIncomingConnections` only returns `true` after an observed DHT request; a
 foreground torrent added in streamed mode starts deselected.
 
-### Phase 3 — HTTP webseeds (1–2 weeks)
+### Phase 3 — HTTP webseeds (implemented)
 
 **Source layer**
 
@@ -408,7 +408,7 @@ is a new subsystem, not a translation of one file.
 Acceptance: an NZB-only torrent plays and seeks; failures are actionable; credentials
 never appear in logs.
 
-### Phase 5 — Discord + desktop polish (1–2 weeks)
+### Phase 5 — Discord + desktop polish (Discord RPC implemented; polish remaining)
 
 **Discord RPC**
 
@@ -510,8 +510,8 @@ and keep the existing first-party extension worker.
 | DoH wiring | Fixes a visible setting; unblocks blocked networks | S | Low | P0 (done) |
 | Dynamic CORS | Extensions/third-party APIs work | S–M | Medium (SSRF) | P0 (done) |
 | Protocol status + incoming test + tracker scrape | Correct UI/network diagnostics | M | Medium | P1 (done) |
-| HTTP webseeds | Hybrid/DDL playback | M | Medium | P1 |
-| Discord RPC | Visible desktop integration | M | Low | P1 |
+| HTTP webseeds | Hybrid/DDL playback | M | Medium | P1 (done) |
+| Discord RPC | Visible desktop integration | M | Low | P1 (done) |
 | Accent color / updater decision | Polish / trust | S–M | Low | P1 (updater chosen) |
 | NZB/NNTP | Usenet playback | XL | High | P2 (scope decision) |
 | Remote access | Mobile/TV playback | XL | High | P2 (in scope) |

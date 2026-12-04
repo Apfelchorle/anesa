@@ -19,6 +19,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | Module | Responsibility |
 |--------|----------------|
 | `commands.rs` | Tauri command surface; validates args; emits events. Unsupported commands `warn_once!` and reject/log (see `macros.rs`). |
+| `discord.rs` | Discord Rich Presence IPC worker (2 s coalescing, reconnect/backoff). |
 | `lib.rs` | App setup, plugin registration, window, deep-link. |
 | `events.rs` | Event name constants (`torrent://subtitle`, etc.). |
 | `macros.rs` | `warn_once!` logging macro for intentionally unsupported commands. |
@@ -32,6 +33,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | `torrent/media.rs` | MKV metadata parsing (disk + stream). |
 | `torrent/ebml.rs` | EBML primitives + TimestampScale probe. |
 | `torrent/subtitles.rs` | Live EBML subtitle extractor + tap registry. |
+| `torrent/source/` | `mod.rs`, `http.rs`: external `FileSource`/`SourceRegistry`/`SourceReader` overlay and HTTP webseed source. |
 | `torrent/stream_server.rs` | Loopback HTTP streaming with Range + subtitle tap. |
 | `torrent/library.rs` | Library persistence. |
 | `net/` | `doh.rs`, `mod.rs`, `nat.rs`, `probe.rs`: DoH resolver, shared HTTP clients + dynamic CORS, NAT-PMP/UPnP, incoming-connection probe. |
@@ -61,7 +63,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 ### Media playback
 1. Frontend resolves a file → `mediaInfo.file.url` = `http://127.0.0.1:{port}/stream/...`.
 2. `<video src=url>` (or MediaBunny) issues Range requests.
-3. `stream_server::stream_handler` serves bytes via `open_file_stream` (librqbit).
+3. `stream_server::stream_handler` serves bytes via `open_file_stream` (`SourceReader` when an HTTP webseed is registered, otherwise librqbit).
 4. `TapReader` tees every byte into `SubtitleTapRegistry`.
 
 ### Embedded subtitles

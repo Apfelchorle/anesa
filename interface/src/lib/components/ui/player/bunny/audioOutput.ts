@@ -104,7 +104,7 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
   }
 
   _effectiveVolume () {
-    return this.muted ? 0 : clamp(this.volume, 0, 1)
+    return this.muted ? 0 : clamp(this.volume, 0, 2)
   }
 
   // The buffer depth is measured in media frames. At a high rate the worklet
@@ -452,7 +452,7 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
   }
 
   setVolume (volume: number) {
-    this.volume = clamp(volume, 0, 1)
+    this.volume = clamp(volume, 0, 2)
     this._applyGain()
   }
 

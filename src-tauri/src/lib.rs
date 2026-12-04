@@ -2,6 +2,7 @@
 mod macros;
 
 mod commands;
+mod discord;
 mod events;
 mod net;
 mod player;
@@ -128,6 +129,7 @@ pub fn run() {
             app.manage(net_state);
             app.manage(torrent_state);
             app.manage(PlayerState::default());
+            app.manage(discord::DiscordState::new());
 
             tray::setup_tray(app.handle())?;
 
@@ -187,6 +189,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::version,
+            commands::toggle_discord_details,
+            commands::set_media_session,
+            commands::set_position_state,
+            commands::set_play_back_state,
             commands::open_url,
             commands::window_minimise,
             commands::window_maximise,

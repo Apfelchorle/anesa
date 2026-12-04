@@ -27,8 +27,8 @@ use librqbit::{
     AddTorrent, AddTorrentOptions, AddTorrentResponse, DhtSessionConfig, ListenerOptions, Session,
     SessionOptions, TorrentStats,
 };
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeek, AsyncSeekExt, SeekFrom};
+use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, SeekFrom};
 use tokio::net::TcpListener;
 use tokio::sync::RwLock;
 
@@ -37,6 +37,7 @@ use crate::net::NetHandle;
 
 use super::library::{LibraryStore, TorrentCache};
 use super::scrape;
+use super::source::{HttpSource, SeekableStream, SourceReader, SourceRegistry};
 use super::stream_server;
 use super::{
     Attachment, Chapter, ClientSettings, FileInfo, LibraryEntry, PeerCountScrape, PeerCounts,
@@ -186,6 +187,8 @@ pub struct RqbitBackend {
     media_meta_locks: std::sync::Mutex<HashMap<(String, usize), Arc<tokio::sync::Mutex<()>>>>,
     /// Live subtitle tap shared with the HTTP stream server.
     subtitle_taps: super::subtitles::SubtitleTapRegistry,
+    /// External (HTTP) file sources layered in front of the librqbit stream.
+    sources: SourceRegistry,
     /// Weak handle used by the tap extractor task.
     self_weak: std::sync::Weak<RqbitBackend>,
     /// Current foreground (UI playback) torrent hash for the implicit desktop session.
@@ -660,18 +663,25 @@ impl RqbitBackend {
     }
 
     /// Open a raw seekable streaming reader for a file.
+    ///
+    /// A registered external source (HTTP webseed) takes precedence over the
+    /// librqbit reader, which is what allows peerless playback. Torrent streams
+    /// remain the fallback for everything else.
     pub async fn open_seekable_file_stream(
         &self,
         hash: &str,
         file_id: usize,
-    ) -> Result<impl AsyncRead + AsyncSeek + Unpin + Send, String> {
+    ) -> Result<Box<dyn SeekableStream>, String> {
+        let (_, len) = self.file_meta(hash, file_id)?;
+        if let Some(source) = self.sources.get(hash, file_id).await {
+            return Ok(Box::new(SourceReader::new(source, len)));
+        }
         let handle = self.handle(hash)?;
-        // Validate the file id before creating a stream.
-        self.file_meta(hash, file_id)?;
-        handle
+        let stream = handle
             .stream(file_id)
             .await
-            .map_err(|e| format!("Failed to open torrent stream: {e}"))
+            .map_err(|e| format!("Failed to open torrent stream: {e}"))?;
+        Ok(Box::new(stream))
     }
 
     /// Open a streaming reader for a file, optionally seeking to `range.0`
@@ -782,8 +792,7 @@ impl RqbitBackend {
             self.cache.remove(old_hash);
         }
         self.streaming_hashes.write().await.remove(old_hash);
-
-        // Drop in-memory parsed media caches for the evicted torrent.
+        self.sources.remove_hash(old_hash).await;
         self.media_meta
             .write()
             .await
@@ -1200,6 +1209,7 @@ impl TorrentBackend for RqbitBackend {
             self.library.remove(hash);
             self.cache.remove(hash);
             self.streaming_hashes.write().await.remove(hash);
+            self.sources.remove_hash(hash).await;
             self.media_meta
                 .write()
                 .await
@@ -1244,6 +1254,7 @@ impl TorrentBackend for RqbitBackend {
                     .delete(handle.info_hash().into(), delete_files)
                     .await;
             }
+            self.sources.remove_hash(hash).await;
 
             if persist {
                 let mut updated = entry;
@@ -1341,14 +1352,72 @@ impl TorrentBackend for RqbitBackend {
 
     async fn create_http_webseed(
         &self,
-        _hash: &str,
-        _url: &str,
-        _authorization: Option<&str>,
-        _file_index: Option<usize>,
-        _rate_limit: Option<u64>,
+        hash: &str,
+        url: &str,
+        authorization: Option<&str>,
+        file_index: Option<usize>,
+        rate_limit: Option<u64>,
     ) -> Result<(), String> {
-        warn_once!("createHTTPWebSeed called but HTTP webseed support is not implemented");
-        Err("HTTP webseed support is not implemented in the Tauri backend yet".into())
+        validate_hash(hash)?;
+        let handle = self.handle(hash)?;
+
+        let files = handle
+            .with_metadata(|meta| {
+                meta.file_infos
+                    .iter()
+                    .map(|file| (file.relative_filename.clone(), file.len))
+                    .collect::<Vec<_>>()
+            })
+            .map_err(|e| e.to_string())?;
+        if files.is_empty() {
+            return Err("Torrent has no files".into());
+        }
+
+        let file_id = if let Some(index) = file_index {
+            if index >= files.len() {
+                return Err(format!(
+                    "Webseed file index {index} is out of range ({} files)",
+                    files.len()
+                ));
+            }
+            index
+        } else if files.len() == 1 {
+            0
+        } else {
+            let parsed = url::Url::parse(url).map_err(|_| "Invalid webseed URL".to_string())?;
+            let raw_name = parsed
+                .path_segments()
+                .and_then(|mut segments| segments.next_back())
+                .unwrap_or_default();
+            let name = percent_decode_str(raw_name).decode_utf8_lossy();
+            files
+                .iter()
+                .position(|(path, _)| {
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|file_name| file_name == name)
+                        || path.to_string_lossy() == name
+                })
+                .ok_or_else(|| {
+                    format!(
+                        "Webseed URL does not match any file in the torrent (looking for {name})"
+                    )
+                })?
+        };
+
+        let len = files[file_id].1;
+        let source = Arc::new(HttpSource::new(
+            self.net.clients().proxy.clone(),
+            url,
+            authorization
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned),
+            rate_limit,
+            len,
+        )?);
+        self.sources.insert(hash, file_id, source).await;
+        log::info!("Registered HTTP webseed for {hash} file {file_id} ({len} bytes)");
+        Ok(())
     }
 
     async fn update_settings(&self, settings: &ClientSettings) -> Result<(), String> {
@@ -1518,6 +1587,7 @@ pub async fn start_rqbit(
         media_meta: RwLock::new(HashMap::new()),
         media_meta_locks: std::sync::Mutex::new(HashMap::new()),
         subtitle_taps: super::subtitles::SubtitleTapRegistry::default(),
+        sources: SourceRegistry::new(),
         self_weak: weak.clone(),
         foreground_hash: RwLock::new(None),
         streaming_hashes: RwLock::new(HashSet::new()),

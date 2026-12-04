@@ -90,6 +90,38 @@ function detectCJKLanguage (str: string) {
 
 let lastSelectedTrack: SubtitleTrack | undefined
 
+interface StoredSubtitleTrack {
+  language?: string
+  name?: string
+  number?: number
+}
+
+const SUBTITLE_MEMORY_PREFIX = 'hayase:subtitle-track:'
+
+function loadSubtitleTrack (mediaId: number | string | undefined): StoredSubtitleTrack | undefined {
+  if (mediaId === undefined || mediaId === null) return
+  try {
+    const raw = localStorage.getItem(SUBTITLE_MEMORY_PREFIX + mediaId)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as StoredSubtitleTrack
+    return parsed && typeof parsed === 'object' ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function saveSubtitleTrack (mediaId: number | string | undefined, track: SubtitleTrack) {
+  if (mediaId === undefined || mediaId === null) return
+  try {
+    const stored: StoredSubtitleTrack = {
+      language: track.language,
+      name: track.name,
+      number: track.number
+    }
+    localStorage.setItem(SUBTITLE_MEMORY_PREFIX + mediaId, JSON.stringify(stored))
+  } catch {}
+}
+
 export default class Subtitles {
   video?: HTMLVideoElement
   canvas?: HTMLCanvasElement
@@ -98,6 +130,8 @@ export default class Subtitles {
   jassub: JASSUB | null = null
   current = writable<number | string>(-1)
   set = get(settings)
+  mediaId: number | string | undefined
+  preferredTrack: StoredSubtitleTrack | undefined
 
   _tracks = writable<Record<number | string, { events: Map<string, { text: string, time: number, duration: number }>, meta: SubtitleTrack }>>({})
   _autoSelected = false
@@ -107,6 +141,8 @@ export default class Subtitles {
     this.canvas = canvas
     this.selected = mediaInfo.file
     this.fonts = [...otherFiles.filter(file => fontRx.test(file.name)).map(file => file.url)]
+    this.mediaId = mediaInfo.media?.id
+    this.preferredTrack = loadSubtitleTrack(this.mediaId)
 
     this.current.subscribe(value => {
       this.selectCaptions(value)
@@ -179,6 +215,20 @@ export default class Subtitles {
       }
 
       const matchesLast = lastSelectedTrack && tracks.filter(([_, { meta }]) => meta.language === lastSelectedTrack!.language && meta.name === lastSelectedTrack!.name)
+
+      const preferred = this.preferredTrack
+      if (preferred && (preferred.language !== undefined || preferred.name !== undefined)) {
+        const matchesPreferred = tracks.filter(([_, { meta }]) =>
+          (preferred.language === undefined || meta.language === preferred.language) &&
+          (preferred.name === undefined || meta.name === preferred.name)
+        )
+        if (matchesPreferred.length === 1) return await this.selectCaptions(matchesPreferred[0]![0])
+        if (matchesPreferred.length > 1) {
+          const sameNumber = matchesPreferred.find(([_, { meta }]) => meta.number === preferred.number)
+          if (sameNumber) return await this.selectCaptions(sameNumber[0])
+          return await selectDesired(matchesPreferred)
+        }
+      }
 
       if (matchesLast?.length) {
         if (matchesLast.length === 1) return await this.selectCaptions(matchesLast[0]![0])
@@ -403,6 +453,7 @@ export default class Subtitles {
     if (!track) return
 
     lastSelectedTrack = track.meta
+    saveSubtitleTrack(this.mediaId, track.meta)
 
     await this.jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
     for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(text, time, duration)

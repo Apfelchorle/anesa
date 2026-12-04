@@ -1311,6 +1311,7 @@
 | File | Purpose |
 |------|---------|
 | `commands.rs` | Tauri command surface |
+| `discord.rs` | Discord Rich Presence IPC worker |
 | `events.rs` | Event name constants |
 | `lib.rs` | Tauri app entry, plugin registration |
 | `macros.rs` | `warn_once!` logging macro |
@@ -1342,6 +1343,8 @@
 | `scrape.rs` | HTTP (BEP 48) + UDP (BEP 15) tracker scrape |
 | `stream_server.rs` | Loopback HTTP streaming (Range) + subtitle tap |
 | `subtitles.rs` | Live EBML subtitle extractor + tap registry |
+| `source/mod.rs` | External `FileSource` trait, `SourceRegistry`, and `SourceReader` |
+| `source/http.rs` | HTTP webseed `FileSource` (Range, retries, 429, rate limiting) |
 
 ### `src-tauri/src/`
 
