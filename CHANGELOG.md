@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-04
 
+- feat: OS accent color, anesa:// deep-link alias, updater cleanup (387337e)
+## 2026-12-04
+
 - fix: harden webseed cache, Discord RPC, player volume boost, and docs (742bd5b)
 ## 2026-12-03
 
