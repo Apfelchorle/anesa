@@ -6,3 +6,4 @@ pub const EVENT_NAVIGATE: &str = "native://navigate"; // payload: { "target": st
 pub const EVENT_ERROR: &str = "native://error"; // payload: { "source": string, "message": string, "details"?: any }
 pub const EVENT_UPDATE_PROGRESS: &str = "native://update-progress"; // payload: number (0-100) or structured progress
 pub const EVENT_TORRENT_SUBTITLE: &str = "torrent://subtitle"; // payload: { hash, id, subtitle, trackNumber }
+pub const EVENT_DISPLAYS: &str = "native://displays"; // payload: [{ friendlyName, host }]

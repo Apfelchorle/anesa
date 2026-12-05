@@ -452,11 +452,17 @@
       })
     },
 
-    // --- Casting / displays (not yet implemented) ---
+    // --- Casting / displays ---
     getDisplays: function (cb) {
-      warnOnce('getDisplays', 'native.getDisplays: casting device discovery is not implemented in the Tauri backend yet')
-      if (isFn(cb)) try { cb([]) } catch (e) {}
-      return Promise.resolve([])
+      if (isFn(cb) && tauri && tauri.event && tauri.event.listen) {
+        tauri.event.listen('native://displays', function (e) {
+          try { cb(e.payload) } catch (err) {}
+        })
+      }
+      return invoke('cast_discover').catch(function (e) {
+        warnOnce('getDisplays', 'native.getDisplays: ' + e)
+        return []
+      })
     },
     castPlay: function () {
       return notImplemented('castPlay', 'Casting is not supported in the Tauri backend yet')

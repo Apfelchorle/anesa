@@ -499,6 +499,18 @@ nothing.
 - `getDisplays` should stream discoveries; `castPlay`/`castClose` manage sessions.
 - Use the LAN stream URL, not loopback.
 
+**Status: discovery slice landed.** `src-tauri/src/cast/chromecast.rs` browses
+`_googlecast._tcp.local.` with `mdns-sd`, reads the friendly name from the TXT record
+(`fn`/`n`), and emits `native://displays` updates as `{ friendlyName, host }` with
+`cast://<address>` hosts. `cast_discover` starts it once and `init-bridge.js`
+forwards the event to `getDisplays(cb)`.
+
+Remaining: CASTV2 transport and media loading (`castPlay`/`castClose`), DLNA
+discovery/playback, and the interface integration. Note that the vendored
+`interface/src/lib/modules/chromecast.ts` currently uses the browser Presentation
+API, which Tauri webviews do not provide; using native discovery needs an
+interface-level decision (carried patch) rather than only a bridge change.
+
 Confirmed in scope after remote access. The upstream implementation is
 `torrent-client/chromecast/` and `torrent-client/dlna/`; both are substantial and
 platform-sensitive, so keep the cast UI disabled until discovery and playback work
