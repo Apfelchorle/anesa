@@ -939,10 +939,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn parses_portal_variant_tuple() {
-        let val = zbus::OwnedVariant::try_from(zbus::Structure::from((
-            0.2_f64, 0.4_f64, 0.8_f64,
-        )))
-        .unwrap();
+        let val = zbus::OwnedVariant::try_from(zbus::Structure::from((0.2_f64, 0.4_f64, 0.8_f64)))
+            .unwrap();
         assert_eq!(
             super::parse_portal_accent_value(val).as_deref(),
             Some("#3366cc")
