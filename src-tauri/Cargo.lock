@@ -2147,7 +2147,6 @@ dependencies = [
  "urlencoding",
  "winreg",
  "zbus 6.6.0",
- "zvariant",
 ]
 
 [[package]]
