@@ -4,6 +4,10 @@
 //! DLNA renderers over SSDP. Discovery is the first slice; connecting and
 //! loading media follow.
 
+pub mod castv2;
 pub mod chromecast;
+pub mod session;
 
+pub use castv2::{CastConnection, CastMessage, Payload};
 pub use chromecast::{CastDevice, Discovery};
+pub use session::{Application, CastSession, MediaStatus};

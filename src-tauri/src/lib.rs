@@ -1,7 +1,7 @@
 #[macro_use]
 mod macros;
 
-mod cast;
+pub mod cast;
 mod commands;
 mod discord;
 mod events;
