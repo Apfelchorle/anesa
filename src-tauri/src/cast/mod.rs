@@ -10,4 +10,4 @@ pub mod session;
 
 pub use castv2::{CastConnection, CastMessage, Payload};
 pub use chromecast::{CastDevice, Discovery};
-pub use session::{Application, CastSession, MediaStatus};
+pub use session::{cast_host, Application, CastSession, MediaStatus, Sessions};

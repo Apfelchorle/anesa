@@ -464,11 +464,14 @@
         return []
       })
     },
-    castPlay: function () {
-      return notImplemented('castPlay', 'Casting is not supported in the Tauri backend yet')
+    castPlay: function (host, hash, id, media) {
+      var contentId = media && (media.contentId || media.url)
+      if (!contentId) return Promise.reject(new Error('castPlay requires a media URL'))
+      var contentType = (media && media.contentType) || 'video/mp4'
+      return invoke('cast_play', { host: String(host), url: String(contentId), contentType: String(contentType) })
     },
-    castClose: function () {
-      return notImplemented('castClose', 'Casting is not supported in the Tauri backend yet')
+    castClose: function (host) {
+      return invoke('cast_close', { host: String(host) })
     },
 
     // --- Plugins / extensions (not yet implemented) ---

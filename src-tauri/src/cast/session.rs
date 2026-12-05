@@ -251,6 +251,76 @@ pub fn applications_from_status(value: &Value) -> Vec<Application> {
         .unwrap_or_default()
 }
 
+/// Cast sessions keyed by device host.
+#[derive(Default)]
+pub struct Sessions {
+    inner: tokio::sync::Mutex<std::collections::HashMap<String, CastSession>>,
+}
+
+impl Sessions {
+    /// Start a session if needed and load `url`.
+    pub async fn play(&self, host: &str, url: &str, content_type: &str) -> Result<(), String> {
+        self.play_on(host, super::castv2::DEFAULT_PORT, url, content_type)
+            .await
+    }
+
+    /// Like [`play`](Self::play) with an explicit CASTV2 port.
+    pub async fn play_on(
+        &self,
+        host: &str,
+        port: u16,
+        url: &str,
+        content_type: &str,
+    ) -> Result<(), String> {
+        let mut sessions = self.inner.lock().await;
+        if !sessions.contains_key(host) {
+            let session = CastSession::start(host, port).await?;
+            sessions.insert(host.to_string(), session);
+        }
+        let session = sessions
+            .get_mut(host)
+            .ok_or_else(|| "Cast session disappeared".to_string())?;
+        session.load(url, content_type).await?;
+        Ok(())
+    }
+
+    /// Close and forget the session for `host`.
+    pub async fn close(&self, host: &str) {
+        let session = self.inner.lock().await.remove(host);
+        if let Some(session) = session {
+            if let Err(error) = session.close().await {
+                log::debug!("Failed to close cast session: {error}");
+            }
+        }
+    }
+
+    pub async fn is_active(&self, host: &str) -> bool {
+        self.inner.lock().await.contains_key(host)
+    }
+}
+
+/// Normalize a `cast://<host>` display host to a network host.
+pub fn cast_host(raw: &str) -> Result<String, String> {
+    let raw = raw.trim();
+    let raw = raw.strip_prefix("cast://").unwrap_or(raw);
+    let candidate = raw.split('/').next().unwrap_or_default();
+    let candidate = candidate
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(candidate);
+    if candidate.is_empty() {
+        return Err("Invalid cast host".into());
+    }
+    let valid = candidate.parse::<std::net::IpAddr>().is_ok()
+        || candidate
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    if !valid {
+        return Err("Invalid cast host".into());
+    }
+    Ok(candidate.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -389,5 +459,35 @@ mod tests {
             .unwrap();
         assert_eq!(status.media_session_id, Some(7));
         assert_eq!(status.player_state.as_deref(), Some("PLAYING"));
+    }
+
+    #[test]
+    fn normalizes_cast_hosts() {
+        assert_eq!(cast_host("cast://192.168.1.20").unwrap(), "192.168.1.20");
+        assert_eq!(cast_host("cast://[::1]").unwrap(), "::1");
+        assert_eq!(cast_host("tv.local").unwrap(), "tv.local");
+        assert!(cast_host("").is_err());
+        assert!(cast_host("bad host").is_err());
+    }
+
+    #[tokio::test]
+    async fn plays_and_closes_a_session_on_a_mock_device() {
+        let port = mock_device().await;
+        let host = "127.0.0.1";
+        let sessions = Sessions::default();
+
+        sessions
+            .play_on(
+                host,
+                port,
+                "http://127.0.0.1:1234/stream/t/h/0/ep.mkv",
+                "video/x-matroska",
+            )
+            .await
+            .unwrap();
+        assert!(sessions.is_active(host).await);
+
+        sessions.close(host).await;
+        assert!(!sessions.is_active(host).await);
     }
 }

@@ -895,6 +895,27 @@ pub async fn cast_discover(
 }
 
 #[tauri::command]
+pub async fn cast_play(
+    host: String,
+    url: String,
+    content_type: String,
+    sessions: State<'_, crate::cast::Sessions>,
+) -> Result<(), String> {
+    let host = crate::cast::cast_host(&host)?;
+    sessions.play(&host, &url, &content_type).await
+}
+
+#[tauri::command]
+pub async fn cast_close(
+    host: String,
+    sessions: State<'_, crate::cast::Sessions>,
+) -> Result<(), String> {
+    let host = crate::cast::cast_host(&host)?;
+    sessions.close(&host).await;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn torrent_update_peer_counts(
     torrent: State<'_, TorrentState>,
     hashes: Vec<String>,
