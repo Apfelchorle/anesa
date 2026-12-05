@@ -485,6 +485,10 @@
         }
       })
     },
+    // Legacy contract entries kept for the pinned `native` package:
+    // transparency, setExperimentalGPU, updateToNewEndpoint, and
+    // unsafeUseInternalALAPI have no desktop implementation. They stay as
+    // explicit stubs so the contract-sync test and older UI code do not break.
     setExperimentalGPU: function () {
       warnOnce('setExperimentalGPU', 'native.setExperimentalGPU: not implemented in the Tauri backend')
       return Promise.resolve()
