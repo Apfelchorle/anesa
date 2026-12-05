@@ -16,7 +16,8 @@
 		"lint:fix": "eslint --quiet -c eslint.config.js --fix",
 		"gql:turbo": "node ./node_modules/gql.tada/bin/cli.js turbo -c ./tsconfig.web.json",
 		"gql:check": "node ./node_modules/gql.tada/bin/cli.js check -c ./tsconfig.web.json",
-		"gql:generate": "node ./generateALIntrospection.ts"
+		"gql:generate": "node ./generateALIntrospection.ts",
+		"test:unit": "vitest run"
 	},
 	"devDependencies": {
 		"@gql.tada/svelte-support": "^1.0.3",
@@ -36,6 +37,7 @@
 		"globals": "^17.14.0",
 		"gql.tada": "^1.11.6",
 		"jiti": "^2.7.0",
+		"jsdom": "^26.1.0",
 		"ms": "^2.1.3",
 		"native": "github:hayase-app/native",
 		"rollup-plugin-license": "^3.7.2",
@@ -49,7 +51,8 @@
 		"vaul-svelte": "^0.3.2",
 		"vite": "^8.3.8",
 		"vite-plugin-devtools-json": "^1.1.2",
-		"vite-plugin-static-copy": "^4.1.1"
+		"vite-plugin-static-copy": "^4.1.1",
+		"vitest": "^5.1.2"
 	},
 	"type": "module",
 	"dependencies": {
