@@ -116,7 +116,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 **M1: visible wins (mostly done)**
 - Discord Rich Presence, volume boost (`2×`), per-series subtitle memory — implemented.
-- Dub/sub data-source design spike — next.
+- Dub/sub data-source design spike — done; see [`DUB_SUB_NOTIFICATIONS.md`](DUB_SUB_NOTIFICATIONS.md) for the model and six-PR breakdown.
 
 **M2: tracking + notifications**
 - Dub/sub tracking, Prefer Dubs, release feeds, notification center.
