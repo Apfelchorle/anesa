@@ -254,10 +254,7 @@ mod tests {
         let error = api()
             .call(
                 &["createNZBWebSeed".to_string()],
-                vec![
-                    json!("a".repeat(40)),
-                    json!("file:///etc/passwd"),
-                ],
+                vec![json!("a".repeat(40)), json!("file:///etc/passwd")],
             )
             .await
             .unwrap_err();
