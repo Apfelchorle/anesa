@@ -1,12 +1,12 @@
 # Anesa — next moves
 
-Updated 2026-12-05 against `master` (`36037c1`). Detailed work breakdowns, file
+Updated 2026-12-05 against `master` (`d963615`). Detailed work breakdowns, file
 references, PR sequencing, and acceptance checks are in
 [`documentation/IMPLEMENTATION_PLAN.md`](documentation/IMPLEMENTATION_PLAN.md).
 
 | Repo | HEAD | Role |
 |---|---|---|
-| `anesa` (private) | `36037c1` master | Tauri 2 + Rust port; Phases 0–3, Discord RPC, and Phase 5 polish merged |
+| `anesa` (private) | `d963615` master | Tauri 2 + Rust port; Phases 0–3, Discord RPC, casting, and Phase 5 polish merged |
 | `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; identical commit to the vendored `anesa/interface` |
 | `electron` | `9bdd15b` | Backend behavior reference (`BACKEND_PARITY_PLAN.md`) |
 | `torrent-client` | `main` | Reference for HTTP webseeds and future Phase 4 NZB (`webseed/nzb.ts`) |
@@ -17,10 +17,16 @@ Anesa is **not** a GitHub fork of Hayase — it is an independent Tauri port tha
 
 ## State check — 2026-12-05
 
-- PR `#13` (release artifacts, version sync, reusable CI, release gating) is merged.
-  PR `#14` (clippy gate + dead-code cleanup) is open, green, and mergeable; merge it
-  before starting the next branch.
-- No open issues. The only open PR is `#14`.
+- **The 2026-12-05 Dependabot batch is cleared.** Merged: `checkout` 7,
+  `upload-artifact` 7, `tauri-action` 1, `base64` 0.23, `tower-http` 0.7,
+  `sysinfo` 0.40, `zbus` 6, `tailwind-variants` 4, `jsdom` 31,
+  `bittorrent-tracker` 11, the `interface` minor/patch group, and the Tailwind CSS 4
+  migration (#34; Dependabot #32 closed as superseded). Node is pinned to `22.23.5`
+  in `ci.yml` and `release.yml` because jsdom 31 requires ≥ 22.22.2.
+- **`bittorrent-tracker` 11 risk accepted:** it keeps `ip@2.0.1`
+  (GHSA-2p57-rm9w-gvfp) transitively. Only the client WebSocket tracker is bundled;
+  the advisory is in the tracker-server UDP parser's `isPublic()`, which is never
+  imported. Rationale recorded on #31.
 - **Release verification is deferred by request.** `#13` set `bundle.targets` to
   `"all"`, added `scripts/version.mjs`, and gated releases on CI, but no `v6.5.68`
   tag or draft release has been produced yet. When resumed: dispatch `Release`,
@@ -29,12 +35,8 @@ Anesa is **not** a GitHub fork of Hayase — it is an independent Tauri port tha
 - **Versioning is now single-source:** app version `6.5.68` lives in `package.json`,
   `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `Cargo.lock`;
   `interface/package.json` tracks the upstream interface version independently.
-- **Dependabot is still blocked:** `interface/package.json` pins `cross-spawn` below
-  the fix through the existing `overrides` block, `.github/dependabot.yml` does not
-  exist, and GitHub reports 14 alerts on `master` (1 critical, 4 high, 8 moderate,
-  1 low). No Dependabot PRs are open.
-- **Remaining CI gaps:** no `cargo audit`, `pnpm audit`, dependency review, or
-  frontend unit tests. Clippy becomes a hard gate once `#14` merges.
+- **CI is fully gated:** clippy, `cargo audit`, `pnpm audit`, dependency review,
+  frontend unit tests, and Dependabot are all in place; no open CI gaps.
 - **Dead contract methods remain:** `transparency`, `setExperimentalGPU`, and
   `updateToNewEndpoint` are logged stubs; `unsafeUseInternalALAPI` rejects. They are
   dead in Electron's preload too.
@@ -49,23 +51,18 @@ uploaded bundle artifacts. The release checklist is in `DEV_GUIDE.md`.
 Verification (dispatch a release, inspect the draft, smoke-test Windows, publish) is
 explicitly deferred. Do not tag `v6.5.68` until that check is resumed.
 
-## Move 2 — CI, supply-chain and test hardening (S/M, next)
+## Move 2 — CI, supply-chain and test hardening (done)
 
-From `CI_IMPROVEMENTS.md` and `ROADMAP.md` §2.D–E.
+From `CI_IMPROVEMENTS.md` and `ROADMAP.md` §2.D–E. All four items are in place:
 
-1. ~~Clean the 11 dead-code warnings and add `cargo clippy -D warnings`.~~ Done in
-   PR `#14` (pending merge).
-2. Add `cargo audit` and `pnpm audit` jobs, plus `.github/dependabot.yml` for Cargo,
-   npm, and GitHub Actions (weekly), and the dependency-review action on PRs.
-3. Fix `cross-spawn` with a pnpm override to `>=7.1.2` (move the existing
-   `overrides` block to `pnpm.overrides`), regenerate `interface/pnpm-lock.yaml`, and
-   confirm `pnpm run lint`/`check`/`build` still pass. Then triage the remaining
-   alerts (1 critical, 4 high, 8 moderate, 1 low).
-4. Add the first Vitest suite (`images.ts`, `watchProgress.ts`, settings defaults) and
-   run it in `ci.yml`.
+1. Clippy gate and dead-code cleanup (PR `#14`).
+2. `cargo audit` and `pnpm audit` jobs, `.github/dependabot.yml` for Cargo, npm, and
+   GitHub Actions, and the dependency-review action on PRs.
+3. `cross-spawn` override plus the 2026-12-05 Dependabot batch (see State check).
+4. Vitest suites (`images.ts`, `watchProgress.ts`) run in `ci.yml`.
 
-Acceptance: CI blocks on lint/type/build, tests, clippy, and audits; Dependabot PRs
-can open and pass.
+Acceptance met: CI blocks on lint/type/build, tests, clippy, and audits; Dependabot
+PRs open and pass.
 
 ## Move 3 — Native contract cleanup and AniList API decision (S)
 
@@ -129,18 +126,14 @@ matching `interface/src/lib/modules/remote.ts`. Phase 7 casting follows.
 
 ## Recommended order (release verification skipped)
 
-1. Merge PR `#14`; no new branch until it lands.
-2. **Move 2** now: `chore/ci-hardening` (audits, Dependabot, dependency review,
-   `cross-spawn`), then `chore/vitest`. This is the smallest work with the widest
-   payoff and unblocks safe dependency updates.
-3. **Move 3** (`chore/contract-cleanup`): small, removes a dead user-facing setting,
+1. **Move 3** (`chore/contract-cleanup`): small, removes a dead user-facing setting,
    and settles the internal-AniList question before more native surface is touched.
-4. **Move 4** (`docs/dub-sub-notifications`) as a design spike, in parallel with
+2. **Move 4** (`docs/dub-sub-notifications`) as a design spike, in parallel with
    Move 3. It needs no release artifacts.
-5. **Move 5** NZB go/no-go decision. If declined or deferred, start **Move 6** remote
+3. **Move 5** NZB go/no-go decision. If declined or deferred, start **Move 6** remote
    access.
-6. **Move 7** manual platform checks and rebrand tail continue alongside; the release
+4. **Move 7** manual platform checks and rebrand tail continue alongside; the release
    checks wait until release verification is resumed.
 
-Parallel tracks: 2 (CI/Vitest) and 4 (design) can run together; 3 can land any time;
-5/6 are the large feature tracks. Keep each PR single-purpose.
+Parallel tracks: 3 and 4 can run together; 5/6 are the large feature tracks. Keep each
+PR single-purpose.
