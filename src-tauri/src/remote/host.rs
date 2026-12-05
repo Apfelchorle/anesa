@@ -60,6 +60,7 @@ impl RemoteHost {
             api: Arc::new(TorrentRemoteApi::new(backend)),
             stream_port: (stream_port > 0).then_some(stream_port),
             http: reqwest::Client::new(),
+            limiter: super::ratelimit::RateLimiter::for_remote_access(),
         };
 
         let address = options.address;

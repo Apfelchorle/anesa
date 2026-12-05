@@ -8,7 +8,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
 use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
@@ -21,8 +21,12 @@ use tokio::sync::broadcast::error::RecvError;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
 use super::auth::is_local_peer;
-use super::channel::ChannelRegistry;
+use super::channel::{is_valid_session, ChannelRegistry};
 use super::dispatch::{dispatch, RemoteApi};
+use super::ratelimit::RateLimiter;
+
+/// Largest encrypted message body accepted from a client.
+const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
 
 pub struct RemoteState<A: RemoteApi + 'static> {
     pub host_key: Arc<String>,
@@ -31,6 +35,7 @@ pub struct RemoteState<A: RemoteApi + 'static> {
     /// Local stream-server port used to proxy media and attachments.
     pub stream_port: Option<u16>,
     pub http: reqwest::Client,
+    pub limiter: RateLimiter,
 }
 
 impl<A: RemoteApi> Clone for RemoteState<A> {
@@ -41,6 +46,7 @@ impl<A: RemoteApi> Clone for RemoteState<A> {
             api: Arc::clone(&self.api),
             stream_port: self.stream_port,
             http: self.http.clone(),
+            limiter: self.limiter.clone(),
         }
     }
 }
@@ -73,6 +79,7 @@ pub fn router<A: RemoteApi + 'static>(state: RemoteState<A>) -> Router {
             get(proxy_stream::<A>).head(proxy_stream::<A>),
         )
         .layer(cors())
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }
 
@@ -87,32 +94,50 @@ async fn discovery<A: RemoteApi + 'static>(
 
 async fn events<A: RemoteApi + 'static>(
     State(state): State<RemoteState<A>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Path(id): Path<String>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, StatusCode> {
-    let channel = state
+    if !state.limiter.check(peer.ip()) {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    let subscription = state
         .channels
-        .get_or_create(&state.host_key, &id)
+        .subscribe(&state.host_key, &id)
         .map_err(|_| StatusCode::BAD_REQUEST)?;
-    let receiver = channel.subscribe();
+    let receiver = subscription.subscribe();
 
-    let stream = futures::stream::unfold(receiver, |mut receiver| async move {
-        loop {
-            match receiver.recv().await {
-                Ok(payload) => return Some((Ok(Event::default().data(payload)), receiver)),
-                Err(RecvError::Lagged(_)) => continue,
-                Err(RecvError::Closed) => return None,
+    // Tuple order matters: the receiver drops before the subscription, so the
+    // subscription sees zero receivers and removes the channel.
+    let stream = futures::stream::unfold(
+        (receiver, subscription),
+        |(mut receiver, subscription)| async move {
+            loop {
+                match receiver.recv().await {
+                    Ok(payload) => {
+                        return Some((Ok(Event::default().data(payload)), (receiver, subscription)))
+                    }
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return None,
+                }
             }
-        }
-    });
+        },
+    );
 
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
 async fn message<A: RemoteApi + 'static>(
     State(state): State<RemoteState<A>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Path(id): Path<String>,
     body: Bytes,
 ) -> StatusCode {
+    if !state.limiter.check(peer.ip()) {
+        return StatusCode::TOO_MANY_REQUESTS;
+    }
+    if !is_valid_session(&id) {
+        return StatusCode::BAD_REQUEST;
+    }
     let Some(channel) = state.channels.get(&id) else {
         return StatusCode::NOT_FOUND;
     };
@@ -134,9 +159,16 @@ async fn message<A: RemoteApi + 'static>(
 /// local stream server. The session id must have an open channel.
 async fn proxy_stream<A: RemoteApi + 'static>(
     State(state): State<RemoteState<A>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Path((id, rest)): Path<(String, String)>,
     request: Request,
 ) -> Response {
+    if !state.limiter.check(peer.ip()) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    if !is_valid_session(&id) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
     if state.channels.get(&id).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -248,6 +280,7 @@ mod tests {
             api: Arc::new(NullApi),
             stream_port,
             http: reqwest::Client::new(),
+            limiter: RateLimiter::for_remote_access(),
         }
     }
 
@@ -255,7 +288,12 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         tokio::spawn(async move {
-            axum::serve(listener, app).await.unwrap();
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .unwrap();
         });
         address
     }
@@ -310,7 +348,8 @@ mod tests {
 
         let response = reqwest::Client::new()
             .get(format!(
-                "http://{remote}/webtorrent/unknown/stream/token/abc/0/episode.mkv"
+                "http://{remote}/webtorrent/{}/stream/token/abc/0/episode.mkv",
+                "123e4567-e89b-12d3-a456-426614174000"
             ))
             .send()
             .await
@@ -338,5 +377,42 @@ mod tests {
             .unwrap();
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_sessions_and_rate_limits_requests() {
+        let mut state = state(Some(1));
+        state.limiter = RateLimiter::new(2, 0.0);
+        let remote = spawn(router(state)).await;
+        let client = reqwest::Client::new();
+
+        let invalid = client
+            .get(format!(
+                "http://{remote}/webtorrent/nope/stream/token/abc/0/ep.mkv"
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+
+        let allowed = client
+            .get(format!(
+                "http://{remote}/webtorrent/{}/stream/token/abc/0/ep.mkv",
+                "123e4567-e89b-12d3-a456-426614174000"
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(allowed.status(), StatusCode::NOT_FOUND);
+
+        let limited = client
+            .get(format!(
+                "http://{remote}/webtorrent/{}/stream/token/abc/0/ep.mkv",
+                "123e4567-e89b-12d3-a456-426614174000"
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 }

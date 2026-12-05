@@ -63,6 +63,7 @@ async fn main() {
         api: Arc::new(DemoApi),
         stream_port: None,
         http: reqwest::Client::new(),
+        limiter: hayase_tauri_lib::remote::RateLimiter::for_remote_access(),
     };
 
     if let Err(error) = serve_tls(SocketAddr::from(([127, 0, 0, 1], port)), state, config).await {

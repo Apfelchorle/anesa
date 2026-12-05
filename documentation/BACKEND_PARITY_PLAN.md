@@ -470,9 +470,10 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
 - `host.rs`: app lifecycle (`RemoteHostState::apply`) that starts/stops the HTTPS
   listener and advertiser when `remoteAccess` changes (`off`/`local`/`localAndRemote`),
   wired into app startup and `update_settings`.
+- Hardening: per-peer rate limiting, session UUID validation, a 16 MiB message body
+  cap, and channel cleanup when the last event stream disconnects.
 
-Remaining: pairing UX (CA trust), rate limits, and casting. The settings toggle stays
-disabled until pairing is designed; the host is still loopback-only in the example.
+Remaining: pairing UX (CA trust), then enable the settings toggle. Casting follows.
 
 Port `torrent-client/host/`:
 

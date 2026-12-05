@@ -15,6 +15,7 @@ pub mod crypto;
 pub mod dispatch;
 pub mod host;
 pub mod mdns;
+pub mod ratelimit;
 pub mod server;
 pub mod tls;
 
@@ -26,5 +27,6 @@ pub use crypto::{decrypt, derive_channel_key, encrypt, generate_host_key, hex_de
 pub use dispatch::{dispatch, RemoteApi};
 pub use host::{RemoteHost, RemoteHostOptions, RemoteHostState};
 pub use mdns::MdnsAdvertiser;
+pub use ratelimit::RateLimiter;
 pub use server::{router, serve, serve_tls, RemoteState};
 pub use tls::{local_ip, CertificateAuthority};
