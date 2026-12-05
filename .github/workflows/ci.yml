@@ -65,6 +65,10 @@ jobs:
       - name: Bridge shim tests
         run: node src-tauri/tests/bridge-shim.mjs
 
+      - name: Frontend unit tests
+        working-directory: interface
+        run: pnpm run test:unit
+
   rust:
     name: Rust checks
     runs-on: ubuntu-latest
