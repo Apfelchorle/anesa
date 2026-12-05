@@ -383,6 +383,9 @@ pub trait TorrentBackend: Send + Sync {
     /// Change the download directory used for future torrents.
     async fn set_download_dir(&self, path: &str) -> Result<(), String>;
 
+    /// Local HTTP stream server port, used by the remote-access proxy.
+    fn stream_port(&self) -> u16;
+
     async fn attachments(&self, hash: &str, id: usize) -> Result<Vec<Attachment>, String>;
     async fn tracks(&self, hash: &str, id: usize) -> Result<Vec<SubtitleTrack>, String>;
     async fn chapters(&self, hash: &str, id: usize) -> Result<Vec<Chapter>, String>;
@@ -507,16 +510,8 @@ impl TorrentBackend for StubTorrentBackend {
         Ok(())
     }
 
-    async fn attachments(&self, _hash: &str, _id: usize) -> Result<Vec<Attachment>, String> {
-        Ok(vec![])
-    }
-
-    async fn tracks(&self, _hash: &str, _id: usize) -> Result<Vec<SubtitleTrack>, String> {
-        Ok(vec![])
-    }
-
-    async fn chapters(&self, _hash: &str, _id: usize) -> Result<Vec<Chapter>, String> {
-        Ok(vec![])
+    fn stream_port(&self) -> u16 {
+        0
     }
 
     async fn subtitle_stream(

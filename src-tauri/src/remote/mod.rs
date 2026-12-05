@@ -8,6 +8,7 @@
 //! advertisement. Pairing UX, rate limits, and the torrent API wiring follow.
 
 pub mod advertise;
+pub mod api;
 pub mod auth;
 pub mod channel;
 pub mod crypto;
@@ -17,6 +18,7 @@ pub mod server;
 pub mod tls;
 
 pub use advertise::{map_port, Advertiser, PORT};
+pub use api::TorrentRemoteApi;
 pub use auth::{is_local_peer, HostKey};
 pub use channel::{Channel, ChannelRegistry};
 pub use crypto::{decrypt, derive_channel_key, encrypt, generate_host_key, hex_decode, hex_encode};

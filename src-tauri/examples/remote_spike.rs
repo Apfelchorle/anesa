@@ -61,6 +61,8 @@ async fn main() {
         host_key: Arc::new(host_key.value().to_string()),
         channels: ChannelRegistry::default(),
         api: Arc::new(DemoApi),
+        stream_port: None,
+        http: reqwest::Client::new(),
     };
 
     if let Err(error) = serve_tls(SocketAddr::from(([127, 0, 0, 1], port)), state, config).await {

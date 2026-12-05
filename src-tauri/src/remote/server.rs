@@ -7,10 +7,11 @@ use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::body::Bytes;
-use axum::extract::{ConnectInfo, Path, State};
-use axum::http::{HeaderValue, Method, StatusCode};
+use axum::body::{Body, Bytes};
+use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_server::tls_rustls::RustlsConfig;
@@ -27,6 +28,9 @@ pub struct RemoteState<A: RemoteApi + 'static> {
     pub host_key: Arc<String>,
     pub channels: ChannelRegistry,
     pub api: Arc<A>,
+    /// Local stream-server port used to proxy media and attachments.
+    pub stream_port: Option<u16>,
+    pub http: reqwest::Client,
 }
 
 impl<A: RemoteApi> Clone for RemoteState<A> {
@@ -35,6 +39,8 @@ impl<A: RemoteApi> Clone for RemoteState<A> {
             host_key: Arc::clone(&self.host_key),
             channels: self.channels.clone(),
             api: Arc::clone(&self.api),
+            stream_port: self.stream_port,
+            http: self.http.clone(),
         }
     }
 }
@@ -58,6 +64,14 @@ pub fn router<A: RemoteApi + 'static>(state: RemoteState<A>) -> Router {
         .route("/", get(discovery::<A>))
         .route("/events/{id}", get(events::<A>))
         .route("/message/{id}", post(message::<A>))
+        .route(
+            "/webtorrent/{id}/{*rest}",
+            get(proxy_stream::<A>).head(proxy_stream::<A>),
+        )
+        .route(
+            "/attachments/{id}/{*rest}",
+            get(proxy_stream::<A>).head(proxy_stream::<A>),
+        )
         .layer(cors())
         .with_state(state)
 }
@@ -116,6 +130,75 @@ async fn message<A: RemoteApi + 'static>(
     StatusCode::NO_CONTENT
 }
 
+/// Proxy `/webtorrent/{session}/...` and `/attachments/{session}/...` to the
+/// local stream server. The session id must have an open channel.
+async fn proxy_stream<A: RemoteApi + 'static>(
+    State(state): State<RemoteState<A>>,
+    Path((id, rest)): Path<(String, String)>,
+    request: Request,
+) -> Response {
+    if state.channels.get(&id).is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Some(port) = state.stream_port else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    let mut upstream = format!("http://127.0.0.1:{port}/{rest}");
+    if let Some(query) = request.uri().query() {
+        upstream.push('?');
+        upstream.push_str(query);
+    }
+
+    let method = if request.method() == Method::HEAD {
+        reqwest::Method::HEAD
+    } else {
+        reqwest::Method::GET
+    };
+    let mut builder = state.http.request(method, &upstream);
+    for name in [
+        header::RANGE,
+        header::IF_RANGE,
+        header::IF_NONE_MATCH,
+        header::IF_MODIFIED_SINCE,
+        header::ACCEPT,
+    ] {
+        if let Some(value) = request.headers().get(&name) {
+            builder = builder.header(name, value.as_bytes());
+        }
+    }
+
+    let response = match builder.send().await {
+        Ok(response) => response,
+        Err(error) => {
+            log::debug!("Remote stream proxy failed: {error}");
+            return StatusCode::BAD_GATEWAY.into_response();
+        }
+    };
+
+    let status = response.status();
+    let headers = response.headers().clone();
+    let mut out = Response::new(Body::from_stream(response.bytes_stream()));
+    *out.status_mut() = status;
+
+    for name in [
+        header::CONTENT_TYPE,
+        header::CONTENT_LENGTH,
+        header::CONTENT_RANGE,
+        header::ACCEPT_RANGES,
+        header::CACHE_CONTROL,
+        header::ETAG,
+        header::LAST_MODIFIED,
+        header::CONTENT_DISPOSITION,
+    ] {
+        if let Some(value) = headers.get(&name) {
+            out.headers_mut().insert(name, value.clone());
+        }
+    }
+
+    out
+}
+
 /// Serve the router over plain HTTP (local tests only).
 pub async fn serve<A: RemoteApi + 'static>(
     address: SocketAddr,
@@ -142,4 +225,118 @@ pub async fn serve_tls<A: RemoteApi + 'static>(
         .serve(router(state).into_make_service_with_connect_info::<SocketAddr>())
         .await
         .map_err(|error| format!("Remote TLS server failed: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_trait::async_trait;
+
+    struct NullApi;
+
+    #[async_trait]
+    impl RemoteApi for NullApi {
+        async fn call(&self, _path: &[String], _args: Vec<Value>) -> Result<Value, String> {
+            Ok(Value::Null)
+        }
+    }
+
+    fn state(stream_port: Option<u16>) -> RemoteState<NullApi> {
+        RemoteState {
+            host_key: Arc::new("ab".repeat(32)),
+            channels: ChannelRegistry::default(),
+            api: Arc::new(NullApi),
+            stream_port,
+            http: reqwest::Client::new(),
+        }
+    }
+
+    async fn spawn(app: Router) -> SocketAddr {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        address
+    }
+
+    #[tokio::test]
+    async fn proxies_stream_requests_for_an_open_channel() {
+        let upstream = Router::new().route(
+            "/stream/{token}/{hash}/{file_id}/{filename}",
+            get(|headers: axum::http::HeaderMap| async move {
+                let range = headers
+                    .get(header::RANGE)
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or("none")
+                    .to_string();
+                (
+                    [
+                        (header::CONTENT_TYPE, "video/x-matroska"),
+                        (header::ACCEPT_RANGES, "bytes"),
+                    ],
+                    format!("range={range}"),
+                )
+            }),
+        );
+        let upstream = spawn(upstream).await;
+
+        let state = state(Some(upstream.port()));
+        let session = "123e4567-e89b-12d3-a456-426614174000";
+        state
+            .channels
+            .get_or_create(&state.host_key, session)
+            .unwrap();
+        let remote = spawn(router(state)).await;
+
+        let response = reqwest::Client::new()
+            .get(format!(
+                "http://{remote}/webtorrent/{session}/stream/token/abc/0/episode.mkv"
+            ))
+            .header(header::RANGE, "bytes=0-99")
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "video/x-matroska");
+        assert_eq!(response.text().await.unwrap(), "range=bytes=0-99");
+    }
+
+    #[tokio::test]
+    async fn rejects_proxy_requests_without_a_channel() {
+        let state = state(Some(1));
+        let remote = spawn(router(state)).await;
+
+        let response = reqwest::Client::new()
+            .get(format!(
+                "http://{remote}/webtorrent/unknown/stream/token/abc/0/episode.mkv"
+            ))
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn rejects_proxy_requests_without_a_stream_server() {
+        let state = state(None);
+        let session = "123e4567-e89b-12d3-a456-426614174000";
+        state
+            .channels
+            .get_or_create(&state.host_key, session)
+            .unwrap();
+        let remote = spawn(router(state)).await;
+
+        let response = reqwest::Client::new()
+            .get(format!(
+                "http://{remote}/webtorrent/{session}/stream/token/abc/0/episode.mkv"
+            ))
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
 }

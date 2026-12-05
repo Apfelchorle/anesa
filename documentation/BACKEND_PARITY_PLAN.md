@@ -461,11 +461,16 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
   returns the pairing key to local/private peers.
 - `mdns.rs` / `advertise.rs`: `hayase.local` mDNS advertisement and TCP NAT-PMP/UPnP
   mapping with a refresh loop.
+- `api.rs`: the torrent backend exposed over the channel with the same method names
+  as `interface`'s `TorrentClient` (library, torrent/file/peer/tracker info, add,
+  rescan, delete, attachments, tracks, chapters, webseeds/NZB), plus input validation.
+- `server.rs` also proxies `/webtorrent/{session}/...` and `/attachments/{session}/...`
+  to the local stream server for an open channel.
 - `examples/remote_spike.rs` + `tests/remote-spike.mjs`: cross-language TLS harness.
 
-Remaining: wiring the real torrent API, stream/attachment proxying, rate limits, and
-a pairing UX. The listener is still loopback-only in the example; do not expose it
-until the API surface is wired and hardened.
+Remaining: app lifecycle wiring (start from `remoteAccess` settings, pairing UX),
+rate limits, and casting. The listener is still loopback-only in the example; do not
+expose it until the lifecycle and hardening land.
 
 Port `torrent-client/host/`:
 
