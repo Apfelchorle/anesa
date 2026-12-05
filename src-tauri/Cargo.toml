@@ -33,15 +33,15 @@ axum = "0.8"
 tokio-util = "0.7"
 bytes = "1"
 futures = "0.3"
-sysinfo = "0.37"
+sysinfo = "0.40"
 async-trait = "0.1.92"
 percent-encoding = "2.3.2"
 mime_guess = "2.0.5"
-base64 = "0.22"
+base64 = "0.23"
 rand = "0.10.4"
-tower-http = { version = "0.6", features = ["cors"] }
+tower-http = { version = "0.7", features = ["cors"] }
 urlencoding = "2.1.3"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "stream"] }
 matroska = "0.30.1"
 flate2 = "1"
 bendy = "0.6"
@@ -49,6 +49,14 @@ mainline = "8"
 discord-rich-presence = "1.1"
 natpmp = { version = "0.5", features = ["tokio"] }
 igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
+aes-gcm = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+rcgen = { version = "0.14", features = ["x509-parser"] }
+axum-server = { version = "0.9", features = ["tls-rustls"] }
+mdns-sd = "0.22"
+rustls = "0.23"
+tokio-rustls = "0.26"
 
 [features]
 default = ["custom-protocol"]

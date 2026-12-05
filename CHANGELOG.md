@@ -4,7 +4,25 @@ All notable changes to this project (interface/).
 
 ## 2026-12-05
 
+- chore(deps): bump bittorrent-tracker in /interface (#31) (55ad8e6)
+## 2026-12-05
+
+- chore(deps): bump tailwind-variants from 3.3.1 to 4.1.0 in /interface (#29) (9fb7b17)
+## 2026-12-05
+
+- chore(deps): bump the interface-minor-patch group (#28) (e3e40d3)
+## 2026-12-05
+
+- feat(remote): add pairing page and enable the settings toggle (8828509)
+## 2026-12-05
+
+- Merge pull request #17 (0951010)
+## 2026-12-05
+
 - Merge pull request #16 (ab308d7)
+## 2026-12-05
+
+- test(interface): add first Vitest suite (9daaf67)
 ## 2026-12-05
 
 - chore(interface): remove unsupported internal AniList API setting (7573189)

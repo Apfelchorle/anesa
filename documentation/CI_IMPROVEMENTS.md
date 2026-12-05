@@ -19,7 +19,8 @@
 - `.github/workflows/changelog.yml`: regenerates `CHANGELOG.md` on push to `master`.
 - `.github/workflows/dependency-review.yml`: reviews dependency changes on PRs.
 - `.github/dependabot.yml`: weekly Cargo, npm, and GitHub Actions updates.
-- No frontend unit tests yet.
+- Frontend unit tests: Vitest (`pnpm run test:unit`) covering `images.ts` and
+  `watchProgress.ts`, run in CI.
 - GitHub reports 13 pre-existing Dependabot alerts on `master` (1 critical, 4 high,
   8 moderate). Triage them separately; `pnpm audit` currently reports 2 high,
   8 moderate, and 1 low in the interface tree (the `ip` advisory has no patched
@@ -45,7 +46,7 @@
 
 ### 4. Testing
 
-- Frontend unit tests (Vitest) for `images.ts`, the native shim, and settings stores.
+- Extend Vitest coverage (native shim, settings stores, subtitle helpers).
 - Rust integration tests for `proxy_fetch` and command validation.
 - E2E smoke tests later.
 

@@ -39,7 +39,7 @@
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `master`/`main`:
 
 - Frontend: `pnpm install --frozen-lockfile`, `sync`, `lint`, `gql:check`, `check`,
-  `build`, then the bridge-shim test.
+  `build`, `test:unit`, then the bridge-shim test.
 - Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and
   `cargo test --lib`.
 - Audit: `pnpm audit --audit-level high` and `cargo audit` (non-blocking until the

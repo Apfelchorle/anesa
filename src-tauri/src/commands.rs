@@ -17,6 +17,7 @@ use crate::discord::{DiscordState, MediaPositionState, SessionMetadata};
 use crate::events::{EVENT_ERROR, EVENT_TORRENT_SUBTITLE, EVENT_UPDATE_PROGRESS};
 use crate::net::NetState;
 use crate::player::PlayerState;
+use crate::remote::{RemoteHostOptions, RemoteHostState};
 use crate::security::{
     resolve_macos_app, validate_download_dir, validate_external_url, validate_infohash,
     validate_player_executable, validate_player_url, validate_remote_fetch_url,
@@ -253,21 +254,32 @@ pub fn get_settings(settings: State<'_, SettingsState>) -> AppSettings {
 
 #[tauri::command]
 pub async fn update_settings(
+    app: AppHandle,
     state: State<'_, SettingsState>,
     torrent: State<'_, TorrentState>,
+    remote: State<'_, RemoteHostState>,
     settings: ClientSettings,
 ) -> Result<AppSettings, String> {
-    if settings.remote_access != "off" {
-        warn_once!(
-            "remote access is not implemented; storing remoteAccess={} without starting a server",
-            settings.remote_access
-        );
-    }
     if !settings.nzb_domain.is_empty() || !settings.nzb_login.is_empty() {
         warn_once!("NZB settings are stored but NZB support is not implemented");
     }
+    let mode = settings.remote_access.clone();
     let updated = state.update(|s| s.torrent_settings = settings.clone());
     torrent.backend().update_settings(&settings).await?;
+
+    let data_dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| e.to_string())?
+        .join("remote");
+    let options = RemoteHostOptions {
+        remote_mapping: mode == "localAndRemote",
+        ..Default::default()
+    };
+    remote
+        .apply(torrent.backend(), data_dir, &mode, options)
+        .await?;
+
     Ok(updated)
 }
 
@@ -348,7 +360,7 @@ pub struct CpuInfo {
 
 #[tauri::command]
 pub async fn get_device_info() -> Result<DeviceInfo, String> {
-    let mut sys = sysinfo::System::new();
+    let mut sys = sysinfo::System::new().map_err(|e| e.to_string())?;
     sys.refresh_cpu_all();
     sys.refresh_memory();
     let cpu = sys.cpus().first();
@@ -865,6 +877,42 @@ fn emit_subtitle_cue<R: Runtime>(
     };
     app.emit(EVENT_TORRENT_SUBTITLE, payload)
         .map_err(|e| format!("emit failed: {e}"))
+}
+
+#[tauri::command]
+pub async fn cast_discover(
+    app: AppHandle,
+    cast: State<'_, crate::cast::Discovery>,
+) -> Result<Vec<crate::cast::CastDevice>, String> {
+    let discovery = cast.inner().clone();
+    let handle = app.clone();
+    discovery.start(move |devices| {
+        if let Err(error) = handle.emit(crate::events::EVENT_DISPLAYS, devices) {
+            log::debug!("Failed to emit displays: {error}");
+        }
+    });
+    Ok(discovery.devices())
+}
+
+#[tauri::command]
+pub async fn cast_play(
+    host: String,
+    url: String,
+    content_type: String,
+    sessions: State<'_, crate::cast::Sessions>,
+) -> Result<(), String> {
+    let host = crate::cast::cast_host(&host)?;
+    sessions.play(&host, &url, &content_type).await
+}
+
+#[tauri::command]
+pub async fn cast_close(
+    host: String,
+    sessions: State<'_, crate::cast::Sessions>,
+) -> Result<(), String> {
+    let host = crate::cast::cast_host(&host)?;
+    sessions.close(&host).await;
+    Ok(())
 }
 
 #[tauri::command]

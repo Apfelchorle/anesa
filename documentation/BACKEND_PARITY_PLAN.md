@@ -134,7 +134,7 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 
 | Setting | Current behavior |
 |---|---|
-| `remoteAccess` (`off` / `local` / `localAndRemote`) | Stored in `ClientSettings`; no host server, mDNS, TLS, or NAT mapping. UI is labeled unsupported. In scope (Phase 6). |
+| `remoteAccess` (`off` / `local` / `localAndRemote`) | Implemented in Phase 6: HTTPS host with per-install CA, pairing key, mDNS, optional NAT mapping, and torrent API proxying. The UI selector is enabled. |
 | `nzbDomain`, `nzbPort`, `nzbLogin`, `nzbPassword`, `nzbPoolSize` | Stored; UI is labeled unsupported and `createNZB` fails. Decision deferred until Phase 4. |
 | `doh` | Applied to Rust HTTP clients (`net::DohResolver`). |
 
@@ -447,6 +447,37 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
 
 ### Phase 6 — Remote access (4–6 weeks, in scope)
 
+**Status: protocol core + HTTPS + discovery landed.** `src-tauri/src/remote/` now has:
+
+- `crypto.rs`: HKDF-SHA256 + AES-256-GCM matching `remote.ts`/`host/util.ts`, with
+  Node-generated known-answer tests.
+- `channel.rs` / `dispatch.rs`: per-session channels, SSE payload framing, and the
+  abslink `APPLY`/`GET`/`RELEASE` subset with `throw` handler responses.
+- `auth.rs`: persisted pairing key (0600) and local-vs-public peer classification.
+- `tls.rs`: per-install CA (persisted cert/key) signing a server certificate for
+  `hayase.local`, loopback, and LAN addresses; TLS config for the HTTPS listener.
+- `server.rs`: axum HTTPS server (`GET /`, `GET /events/{session}`,
+  `POST /message/{session}`) with an origin allowlist. The discovery endpoint only
+  returns the pairing key to local/private peers.
+- `mdns.rs` / `advertise.rs`: `hayase.local` mDNS advertisement and TCP NAT-PMP/UPnP
+  mapping with a refresh loop.
+- `api.rs`: the torrent backend exposed over the channel with the same method names
+  as `interface`'s `TorrentClient` (library, torrent/file/peer/tracker info, add,
+  rescan, delete, attachments, tracks, chapters, webseeds/NZB), plus input validation.
+- `server.rs` also proxies `/webtorrent/{session}/...` and `/attachments/{session}/...`
+  to the local stream server for an open channel.
+- `examples/remote_spike.rs` + `tests/remote-spike.mjs`: cross-language TLS harness.
+- `host.rs`: app lifecycle (`RemoteHostState::apply`) that starts/stops the HTTPS
+  listener and advertiser when `remoteAccess` changes (`off`/`local`/`localAndRemote`),
+  wired into app startup and `update_settings`.
+- Hardening: per-peer rate limiting, session UUID validation, a 16 MiB message body
+  cap, and channel cleanup when the last event stream disconnects.
+- Proxied callbacks: client `proxy()` arguments become callable host callbacks, so
+  embedded subtitle cues stream over remote access.
+
+Remaining: CA installation UX, error subscriptions and casting callbacks over remote
+(they need more proxied callback types), then casting.
+
 Port `torrent-client/host/`:
 
 - HTTP/2 TLS server (`h2`/`axum-server` + `rcgen`) with a per-install CA.
@@ -467,6 +498,28 @@ nothing.
 - DLNA: SSDP discovery + SOAP `AVTransport`/`ConnectionManager`.
 - `getDisplays` should stream discoveries; `castPlay`/`castClose` manage sessions.
 - Use the LAN stream URL, not loopback.
+
+**Status: discovery + CASTV2 transport + session landed.**
+`src-tauri/src/cast/` has:
+
+- `chromecast.rs`: mDNS browse of `_googlecast._tcp.local.`, TXT friendly name
+  (`fn`/`n`), IPv4-first address, `cast://<address>` hosts, and a shared `Discovery`
+  state that emits `native://displays` updates. `cast_discover` starts it once and
+  `init-bridge.js` forwards the event to `getDisplays(cb)`.
+- `castv2.rs`: `CastMessage` protobuf encode/decode, 4-byte length framing, a TLS
+  connection to port 8009 with the device's self-signed certificate accepted (as
+  upstream does), and a 1 MiB frame cap.
+- `session.rs`: receiver `CONNECT`/`LAUNCH`, transport `CONNECT`, media `LOAD`,
+  request-id correlation, automatic `PING`→`PONG`, and `close`. `DEFAULT_MEDIA_RECEIVER`
+  is `CC1AD845`.
+- Tests: protobuf round-trips, a real TLS echo, and a mock cast device that exercises
+  launch + load.
+
+Remaining: `castPlay`/`castClose` command wiring, media metadata/tracks, DLNA
+(SSDP + SOAP), and the interface integration. Note that the vendored
+`interface/src/lib/modules/chromecast.ts` currently uses the browser Presentation
+API, which Tauri webviews do not provide; using native discovery needs an
+interface-level decision (carried patch) rather than only a bridge change.
 
 Confirmed in scope after remote access. The upstream implementation is
 `torrent-client/chromecast/` and `torrent-client/dlna/`; both are substantial and
@@ -539,12 +592,15 @@ fail clearly.
    integration is sufficient before adding `souvlaki`.
 5. **Tauri updater dependency**: remove `tauri-plugin-updater` now that "open the
    release page" is chosen, or leave it for a future signed-updater implementation?
-6. **Internal AniList API**: the Electron app rewrites GraphQL requests to
+6. **Remote access**: the host runs in-app under `remoteAccess`, and the vendored UI
+   selector is enabled (a carried `interface/` patch). Clients must trust the
+   per-install CA once; the host only hands the pairing key to local/private peers.
+7. **Internal AniList API**: the Electron app rewrites GraphQL requests to
    `anilist.co/graphql/` and injects the webview session cookie plus `x-csrf-token`.
    Tauri does not expose the webview cookie jar the same way, so the setting was
    removed from the UI in `chore/contract-cleanup`; `unsafeUseInternalALAPI` stays as
    an explicit rejecting stub in `init-bridge.js`. Revisit only if cookie/CSRF access
    becomes available or a validated proxy route is designed.
-7. **Casting**: Chromecast remains in scope (Phase 7), ported from the Hayase
+8. **Casting**: Chromecast remains in scope (Phase 7), ported from the Hayase
    `electron`/`interface` implementation. Do not remove casting-related contract
    entries as "dead" without checking this phase.

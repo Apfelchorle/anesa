@@ -1,6 +1,7 @@
 #[macro_use]
 mod macros;
 
+pub mod cast;
 mod commands;
 mod discord;
 mod events;
@@ -8,6 +9,7 @@ mod net;
 mod player;
 mod protocol;
 mod proxy;
+pub mod remote;
 mod security;
 mod settings;
 mod torrent;
@@ -124,9 +126,32 @@ pub fn run() {
                 }
             };
 
+            let remote_mode = settings_snapshot.torrent_settings.remote_access.clone();
+            let remote_state = remote::RemoteHostState::default();
+            if remote_mode != "off" {
+                let backend = torrent_state.backend();
+                let data_dir = config_dir.join("remote");
+                let options = remote::RemoteHostOptions {
+                    remote_mapping: remote_mode == "localAndRemote",
+                    ..Default::default()
+                };
+                match tauri::async_runtime::block_on(remote_state.apply(
+                    backend,
+                    data_dir,
+                    &remote_mode,
+                    options,
+                )) {
+                    Ok(_) => log::info!("Remote access started in {remote_mode} mode"),
+                    Err(error) => log::error!("Failed to start remote access: {error}"),
+                }
+            }
+
             app.manage(state);
             app.manage(net_state);
             app.manage(torrent_state);
+            app.manage(remote_state);
+            app.manage(cast::Discovery::default());
+            app.manage(cast::Sessions::default());
             app.manage(PlayerState::default());
             app.manage(discord::DiscordState::new());
 
@@ -240,6 +265,9 @@ pub fn run() {
             commands::torrent_chapters,
             commands::torrent_subtitles,
             commands::torrent_update_peer_counts,
+            commands::cast_discover,
+            commands::cast_play,
+            commands::cast_close,
             commands::torrent_download_progress,
             commands::debug,
             commands::profile,

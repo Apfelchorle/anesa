@@ -1208,7 +1208,7 @@ impl TorrentBackend for RqbitBackend {
             _ => self.download_dir.read().await.clone(),
         };
         let canonical = target.canonicalize().unwrap_or_else(|_| target.clone());
-        let disks = sysinfo::Disks::new_with_refreshed_list();
+        let disks = sysinfo::Disks::new_with_refreshed_list().map_err(|e| e.to_string())?;
 
         fn normalize_for_match(p: &std::path::Path) -> std::path::PathBuf {
             let s = p.to_string_lossy();
@@ -1362,6 +1362,10 @@ impl TorrentBackend for RqbitBackend {
             .map_err(|e| format!("Failed to create download directory: {e}"))?;
         *self.download_dir.write().await = path;
         Ok(())
+    }
+
+    fn stream_port(&self) -> u16 {
+        self.stream_port
     }
 
     async fn attachments(&self, hash: &str, id: usize) -> Result<Vec<Attachment>, String> {
