@@ -13,7 +13,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -134,6 +136,7 @@ fn should_stream(background: bool, streamed_download: bool) -> bool {
 ///
 /// Checks the extension first, then falls back to the EBML magic bytes so
 /// torrents with unusual/missing extensions still get their tracks parsed.
+#[cfg(test)]
 fn looks_like_matroska(path: &Path) -> bool {
     const EBML_MAGIC: [u8; 4] = [0x1A, 0x45, 0xDF, 0xA3];
 
@@ -170,6 +173,8 @@ struct CachedMediaMeta {
     parsed: bool,
 }
 
+type MediaMetaLocks = std::sync::Mutex<HashMap<(String, usize), Arc<tokio::sync::Mutex<()>>>>;
+
 pub struct RqbitBackend {
     session: Arc<Session>,
     download_dir: RwLock<PathBuf>,
@@ -184,7 +189,7 @@ pub struct RqbitBackend {
     media_meta: RwLock<HashMap<(String, usize), CachedMediaMeta>>,
     /// Serialises metadata parsing per file so tracks/attachments/chapters
     /// do not each open a separate torrent stream.
-    media_meta_locks: std::sync::Mutex<HashMap<(String, usize), Arc<tokio::sync::Mutex<()>>>>,
+    media_meta_locks: MediaMetaLocks,
     /// Live subtitle tap shared with the HTTP stream server.
     subtitle_taps: super::subtitles::SubtitleTapRegistry,
     /// External (HTTP) file sources layered in front of the librqbit stream.
@@ -205,14 +210,6 @@ pub struct RqbitBackend {
 }
 
 impl RqbitBackend {
-    pub fn stream_port(&self) -> u16 {
-        self.stream_port
-    }
-
-    pub fn stream_token(&self) -> &str {
-        &self.stream_token
-    }
-
     pub async fn get_attachment(
         &self,
         hash: &str,
@@ -224,39 +221,6 @@ impl RqbitBackend {
             .await
             .get(&(hash.to_string(), file_id, att_id))
             .cloned()
-    }
-
-    pub async fn store_attachments(
-        &self,
-        hash: &str,
-        file_id: usize,
-        items: Vec<(usize, CachedAttachment)>,
-    ) {
-        let mut map = self.attachments.write().await;
-        for (idx, att) in items {
-            map.insert((hash.to_string(), file_id, idx), att);
-        }
-    }
-
-    fn file_disk_path(
-        &self,
-        handle: &Arc<librqbit::ManagedTorrent>,
-        file_id: usize,
-    ) -> Option<PathBuf> {
-        handle
-            .with_metadata(|m| {
-                m.file_infos.get(file_id).map(|fi| {
-                    // Download dir + relative filename
-                    // download_dir is stored separately; we return relative path here.
-                    fi.relative_filename.clone()
-                })
-            })
-            .ok()
-            .flatten()
-            .map(|rel| {
-                // This is relative to output folder; caller should join with download_dir.
-                rel
-            })
     }
 
     async fn ensure_media_meta(
@@ -522,11 +486,9 @@ impl RqbitBackend {
         let uploaded = stats.uploaded_bytes;
 
         let (down, up, seeders, leechers, wires, remaining) = if let Some(live) = &stats.live {
-            let down = live.download_speed.mbps as f64;
             // librqbit exposes Speed with mbps (f64) and helper as_bytes(); prefer as_bytes() for precision.
             let down_bps = live.download_speed.as_bytes();
             let up_bps = live.upload_speed.as_bytes();
-            let _ = down;
             let peers = &live.snapshot.peer_stats;
             let seeders = peers.live_seeders as u64;
             let leechers = (peers.live.saturating_sub(peers.live_seeders)) as u64;
@@ -642,26 +604,6 @@ impl RqbitBackend {
             .ok_or_else(|| format!("File id out of range: {file_id}"))
     }
 
-    /// Best-effort resolved on-disk path for a torrent file.
-    pub async fn resolve_file_disk_path(
-        &self,
-        hash: &str,
-        file_id: usize,
-    ) -> Result<Option<PathBuf>, String> {
-        validate_hash(hash)?;
-        let handle = self.handle(hash)?;
-        let rel = handle
-            .with_metadata(|m| {
-                m.file_infos
-                    .get(file_id)
-                    .map(|fi| fi.relative_filename.clone())
-            })
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("File id out of range: {file_id}"))?;
-        let download_dir = self.download_dir.read().await.clone();
-        Ok(Some(download_dir.join(rel)))
-    }
-
     /// Open a raw seekable streaming reader for a file.
     ///
     /// A registered external source (HTTP webseed) takes precedence over the
@@ -703,27 +645,6 @@ impl RqbitBackend {
             }
             None => Ok(Box::new(stream)),
         }
-    }
-
-    /// Read an exact byte range from a torrent file (best-effort; may block until downloaded).
-    pub async fn read_file_range(
-        &self,
-        hash: &str,
-        file_id: usize,
-        start: u64,
-        len: usize,
-    ) -> Result<Vec<u8>, String> {
-        let mut stream = self.open_seekable_file_stream(hash, file_id).await?;
-        stream
-            .seek(SeekFrom::Start(start))
-            .await
-            .map_err(|e| e.to_string())?;
-        let mut buf = vec![0u8; len];
-        stream
-            .read_exact(&mut buf)
-            .await
-            .map_err(|e| format!("Failed to read torrent data: {e}"))?;
-        Ok(buf)
     }
 
     fn save_library_entry(
@@ -1441,10 +1362,6 @@ impl TorrentBackend for RqbitBackend {
             .map_err(|e| format!("Failed to create download directory: {e}"))?;
         *self.download_dir.write().await = path;
         Ok(())
-    }
-
-    async fn file_disk_path(&self, hash: &str, id: usize) -> Result<Option<PathBuf>, String> {
-        self.resolve_file_disk_path(hash, id).await
     }
 
     async fn attachments(&self, hash: &str, id: usize) -> Result<Vec<Attachment>, String> {

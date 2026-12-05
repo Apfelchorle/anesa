@@ -38,9 +38,6 @@ impl<T: AsyncRead + AsyncSeek + Send + Unpin> SeekableStream for T {}
 /// A random-access byte source for a single torrent file.
 #[async_trait]
 pub trait FileSource: Send + Sync {
-    /// Total length of the file in bytes.
-    fn len(&self) -> u64;
-
     /// Read exactly `len` bytes starting at `start`.
     ///
     /// Implementations must return an error rather than a short read.
@@ -86,17 +83,15 @@ impl SourceRegistry {
         let hash = key(hash);
         self.sources.write().await.retain(|(h, _), _| *h != hash);
     }
-
-    #[cfg(test)]
-    pub async fn len(&self) -> usize {
-        self.sources.read().await.len()
-    }
 }
 
 struct CacheChunk {
     start: u64,
     data: Bytes,
 }
+
+/// In-flight range fetch used by [`SourceReader`].
+type PendingFetch = Pin<Box<dyn Future<Output = Result<Bytes, String>> + Send>>;
 
 /// `AsyncRead + AsyncSeek` view over a [`FileSource`] with a one-chunk cache
 /// and a pending-fetch state machine.
@@ -105,7 +100,7 @@ pub struct SourceReader {
     len: u64,
     pos: u64,
     cache: Option<CacheChunk>,
-    pending: Option<Pin<Box<dyn Future<Output = Result<Bytes, String>> + Send>>>,
+    pending: Option<PendingFetch>,
     pending_start: u64,
     pending_len: usize,
 }
@@ -260,10 +255,6 @@ mod tests {
 
     #[async_trait]
     impl FileSource for MemorySource {
-        fn len(&self) -> u64 {
-            self.data.len() as u64
-        }
-
         async fn read_range(&self, start: u64, len: usize) -> Result<Bytes, String> {
             self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let start = start as usize;

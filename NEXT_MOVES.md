@@ -1,12 +1,12 @@
 # Anesa — next moves
 
-Updated 2026-12-05 against `master` (`2c1e763`). Detailed work breakdowns, file
+Updated 2026-12-05 against `master` (`36037c1`). Detailed work breakdowns, file
 references, PR sequencing, and acceptance checks are in
 [`documentation/IMPLEMENTATION_PLAN.md`](documentation/IMPLEMENTATION_PLAN.md).
 
 | Repo | HEAD | Role |
 |---|---|---|
-| `anesa` (private) | `2c1e763` master | Tauri 2 + Rust port; Phases 0–3, Discord RPC, and Phase 5 polish merged |
+| `anesa` (private) | `36037c1` master | Tauri 2 + Rust port; Phases 0–3, Discord RPC, and Phase 5 polish merged |
 | `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; identical commit to the vendored `anesa/interface` |
 | `electron` | `9bdd15b` | Backend behavior reference (`BACKEND_PARITY_PLAN.md`) |
 | `torrent-client` | `main` | Reference for HTTP webseeds and future Phase 4 NZB (`webseed/nzb.ts`) |
@@ -17,62 +17,52 @@ Anesa is **not** a GitHub fork of Hayase — it is an independent Tauri port tha
 
 ## State check — 2026-12-05
 
-- PR `#11` (Phase 3 webseeds, Discord RPC, player wins) and PR `#12` (accent color,
-  `anesa://` alias, updater cleanup) are merged. No open PRs or issues; CI is green on
-  `master`.
-- Vendored interface `6.5.68` is at upstream `58ddd88a`, so there is no pending UI
-  delta to port right now.
-- **Release is partially broken:** the last `Release` dispatch built Linux and Windows
-  but both macOS jobs failed with `No artifacts were found`. `tauri.conf.json` sets
-  `bundle.targets` to `["deb", "appimage", "nsis"]`, so no `.dmg`/`.app` is produced.
-  The published `v6.5.65` release therefore has Linux/Windows assets only.
-- **Version drift:** root `package.json`, `src-tauri/Cargo.toml`, and
-  `src-tauri/tauri.conf.json` are all `6.5.65`, while `interface/package.json` is
-  `6.5.68`. The next release would reuse tag `v6.5.65` unless the app version is
-  bumped.
-- **Dependabot is blocked:** the `cross-spawn` security update fails because the
-  lockfile resolves `7.0.6` and the fixed version is `>=7.1.1` (`7.1.2` is on npm).
-  `.github/dependabot.yml` does not exist yet.
-- **Clippy/audit/tests:** 11 dead-code warnings, no `cargo clippy`, `cargo audit`, or
-  `pnpm audit` gate, and no frontend unit tests.
+- PR `#13` (release artifacts, version sync, reusable CI, release gating) is merged.
+  PR `#14` (clippy gate + dead-code cleanup) is open, green, and mergeable; merge it
+  before starting the next branch.
+- No open issues. The only open PR is `#14`.
+- **Release verification is deferred by request.** `#13` set `bundle.targets` to
+  `"all"`, added `scripts/version.mjs`, and gated releases on CI, but no `v6.5.68`
+  tag or draft release has been produced yet. When resumed: dispatch `Release`,
+  confirm `.deb`/AppImage/`.rpm`, NSIS/`.msi`, and `.dmg`/`.app.tar.gz` in the draft,
+  smoke-test Windows, then publish.
+- **Versioning is now single-source:** app version `6.5.68` lives in `package.json`,
+  `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `Cargo.lock`;
+  `interface/package.json` tracks the upstream interface version independently.
+- **Dependabot is still blocked:** `interface/package.json` pins `cross-spawn` below
+  the fix through the existing `overrides` block, `.github/dependabot.yml` does not
+  exist, and GitHub reports 14 alerts on `master` (1 critical, 4 high, 8 moderate,
+  1 low). No Dependabot PRs are open.
+- **Remaining CI gaps:** no `cargo audit`, `pnpm audit`, dependency review, or
+  frontend unit tests. Clippy becomes a hard gate once `#14` merges.
 - **Dead contract methods remain:** `transparency`, `setExperimentalGPU`, and
   `updateToNewEndpoint` are logged stubs; `unsafeUseInternalALAPI` rejects. They are
   dead in Electron's preload too.
 
-## Move 1 — Fix release pipeline and versioning (S, do first)
+## Move 1 — Release pipeline and versioning (done; verification deferred)
 
-The current release cannot ship macOS artifacts, and the app version is stale. Fix
-this before adding features so every subsequent PR is releaseable.
+PR `#13` set `bundle.targets` to `"all"`, aligned the app version to `6.5.68`, added
+`scripts/version.mjs` (`version:check` / `version:set`), made `ci.yml` reusable,
+gated `release.yml` on CI, pinned Node `22.19.0`, verified tag/version matches, and
+uploaded bundle artifacts. The release checklist is in `DEV_GUIDE.md`.
 
-1. Set `bundle.targets` to `"all"` (or an explicit cross-platform list including
-   `dmg`/`app`) so macOS produces a `.dmg` and `.app`; Linux can also emit `rpm`.
-2. Bump the app version in `package.json`, `src-tauri/Cargo.toml`, and
-   `src-tauri/tauri.conf.json` to `6.5.68` (matching the vendored interface), then
-   bump it once per release. Document the release checklist in `DEV_GUIDE.md`.
-3. Gate `release.yml` on the same checks as CI (reusable workflow or an internal
-   `verify` job), pin Node to `22.19.0` instead of `lts/*`, and upload build
-   artifacts. Keep the draft release until all four platforms succeed.
-4. Verify with a manual dispatch: a draft release with `.deb`, AppImage, `.rpm`,
-   `.exe`, `.dmg`, and `.app.tar.gz`; the tag matches `tauri.conf.json`.
+Verification (dispatch a release, inspect the draft, smoke-test Windows, publish) is
+explicitly deferred. Do not tag `v6.5.68` until that check is resumed.
 
-Acceptance: one manual dispatch produces a complete draft release on all platforms.
-
-## Move 2 — CI, supply-chain and test hardening (S/M)
+## Move 2 — CI, supply-chain and test hardening (S/M, next)
 
 From `CI_IMPROVEMENTS.md` and `ROADMAP.md` §2.D–E.
 
-1. Clean the 11 dead-code warnings (unused event constants, `playback_rate`,
-   `file_disk_path`/stream accessors, `record_crash`/`clear_crashes`, `len`,
-   `sender`/`subscribe`, `reset`, `looks_like_matroska`), then add a non-blocking
-   `cargo clippy` job; make it `-D warnings` once clean.
-2. Add `cargo audit` and `pnpm audit` jobs, plus `.github/dependabot.yml` for Cargo
-   and npm (weekly) and the dependency-review action.
-3. Fix `cross-spawn` with a pnpm override to `>=7.1.2` (or a parent dependency bump),
-   regenerate `interface/pnpm-lock.yaml`, and confirm `pnpm test`/`pnpm build` still
-   pass. Triage the remaining Dependabot alerts (1 critical, 2 high, 8 moderate per
-   `CI_IMPROVEMENTS.md`).
-4. Add the first Vitest suite (`images.ts`, bridge shim, settings stores) and run it in
-   `ci.yml`.
+1. ~~Clean the 11 dead-code warnings and add `cargo clippy -D warnings`.~~ Done in
+   PR `#14` (pending merge).
+2. Add `cargo audit` and `pnpm audit` jobs, plus `.github/dependabot.yml` for Cargo,
+   npm, and GitHub Actions (weekly), and the dependency-review action on PRs.
+3. Fix `cross-spawn` with a pnpm override to `>=7.1.2` (move the existing
+   `overrides` block to `pnpm.overrides`), regenerate `interface/pnpm-lock.yaml`, and
+   confirm `pnpm run lint`/`check`/`build` still pass. Then triage the remaining
+   alerts (1 critical, 4 high, 8 moderate, 1 low).
+4. Add the first Vitest suite (`images.ts`, `watchProgress.ts`, settings defaults) and
+   run it in `ci.yml`.
 
 Acceptance: CI blocks on lint/type/build, tests, clippy, and audits; Dependabot PRs
 can open and pass.
@@ -137,11 +127,20 @@ matching `interface/src/lib/modules/remote.ts`. Phase 7 casting follows.
 3. Decide whether volume boost should stay at 2× (current docs) or return to 3× (the
    earlier plan); align `ROADMAP.md` and the implementation.
 
-## Recommended order
+## Recommended order (release verification skipped)
 
-1. Move 1 this week — unblock complete releases and correct versioning.
-2. Move 2 in parallel — CI/security gates make every later PR cheaper.
-3. Move 3 — small contract cleanup before touching more native surface.
-4. Move 4 design spike while Move 2 is in review.
-5. Decide Move 5 (NZB). If no, start Move 6 (remote access); keep Move 7 checks running
-   alongside.
+1. Merge PR `#14`; no new branch until it lands.
+2. **Move 2** now: `chore/ci-hardening` (audits, Dependabot, dependency review,
+   `cross-spawn`), then `chore/vitest`. This is the smallest work with the widest
+   payoff and unblocks safe dependency updates.
+3. **Move 3** (`chore/contract-cleanup`): small, removes a dead user-facing setting,
+   and settles the internal-AniList question before more native surface is touched.
+4. **Move 4** (`docs/dub-sub-notifications`) as a design spike, in parallel with
+   Move 3. It needs no release artifacts.
+5. **Move 5** NZB go/no-go decision. If declined or deferred, start **Move 6** remote
+   access.
+6. **Move 7** manual platform checks and rebrand tail continue alongside; the release
+   checks wait until release verification is resumed.
+
+Parallel tracks: 2 (CI/Vitest) and 4 (design) can run together; 3 can land any time;
+5/6 are the large feature tracks. Keep each PR single-purpose.

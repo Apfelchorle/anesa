@@ -122,6 +122,41 @@ is clearly intended; do not paper over with blanket `#[allow(dead_code)]`.
 | `FileSource::len`, `SourceReader::len` | `src-tauri/src/torrent/source/mod.rs:42,91` | Use for length/Content-Length, or delete if the stream API does not need it |
 | `sender`, `subscribe`, `reset` | `src-tauri/src/torrent/subtitles.rs:70,99,217` | Delete unused APIs; keep `subscribe_cues` |
 
+#### 2.1.1 Outcome and re-introduction map (PR #14)
+
+PR #14 removed only APIs with no caller in the current tree. Features that may need a
+seam later re-add it in their own PR instead of carrying dead code:
+
+| Removed | Re-add when | Current replacement |
+|---|---|---|
+| `MediaPositionState.playback_rate` | Never | Discord activity only uses position/duration |
+| `EVENT_DOWNLOAD_PROGRESS` | The updater emits incremental download progress | `native://update-progress` covers updater state |
+| `EVENT_TORRENT_ERROR` | A consumer must distinguish torrent errors | `native://error` with a `source` field |
+| `record_crash`, `clear_crashes`, `crash_timestamps` | Renderer crash-loop protection is designed | None; not implemented |
+| `LibraryStore::contains`, `update_progress` | Never | `get`, `upsert`, `update_rescan_state` |
+| `TorrentBackend::file_disk_path` | Remote access needs on-disk paths | Re-add with the caller |
+| `stream_port` / `stream_token` accessors | Remote access needs them | Fields remain and are used by the stream server |
+| `store_attachments` | Never | `ensure_media_meta` stores attachments |
+| `resolve_file_disk_path`, `read_file_range` | Remote access or NZB has a caller | `open_seekable_file_stream` |
+| `FileSource::len`, `SourceRegistry::len`, `SourceReader::len` | NZB needs a length without metadata | `SourceReader::new(source, len)` receives it from `file_meta` |
+| `SubtitleTapRegistry::sender`/`subscribe`, tap history | A raw-tap consumer appears | `subscribe_cues` keeps cue history |
+| `SubtitleExtractor::reset` | The extractor becomes resumable across seek gaps | Re-sync logic stays in `push` |
+
+Decisions:
+
+- **Error events**: `torrent://error` was never emitted, and the bridge forwards
+  `native://error` to the same handler. Deletion was chosen over adding a second error
+  channel; add a dedicated event only if a consumer needs the distinction.
+- **Crash recording**: Electron persisted renderer crash timestamps for crash-loop
+  protection. Tauri has no equivalent wiring, so the field and helpers were removed
+  rather than left unused. Revisit as part of a real crash-handling design.
+- **NZB**: Phase 4 needs `FileSource::read_range`; the source overlay and registry
+  remain. Article indexing supplies lengths, so a source-level `len` is not required.
+- **Remote access**: `TorrentBackend::attachments`, `get_attachment`, and the stream
+  fields remain; only unused accessors and path helpers were removed.
+- **Casting**: no casting-related APIs were removed; Phase 7 (Chromecast) stays in
+  scope.
+
 Then add a clippy step:
 
 ```yaml

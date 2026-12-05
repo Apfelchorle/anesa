@@ -292,10 +292,6 @@
           if (handlers.updateProgress) try { handlers.updateProgress(e.payload) } catch (err) {}
           if (handlers.downloadProgress) try { handlers.downloadProgress(e.payload) } catch (err) {}
         })
-        await tauri.event.listen('native://download-progress', function (e) {
-          if (handlers.downloadProgress) try { handlers.downloadProgress(e.payload) } catch (err) {}
-        })
-        await tauri.event.listen('torrent://error', function (e) { handlers.error && handlers.error(e.payload) })
         await tauri.event.listen('torrent://subtitle', function (e) { handleSubtitleEvent(e.payload) })
       }
     } catch (e) {

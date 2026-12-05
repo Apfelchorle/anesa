@@ -89,10 +89,6 @@ impl LibraryStore {
         self.lock().get(hash).cloned()
     }
 
-    pub fn contains(&self, hash: &str) -> bool {
-        self.lock().contains_key(hash)
-    }
-
     pub fn list(&self) -> Vec<LibraryEntry> {
         self.lock().values().cloned().collect()
     }
@@ -100,16 +96,6 @@ impl LibraryStore {
     pub fn remove(&self, hash: &str) {
         let mut guard = self.lock();
         if guard.remove(hash).is_some() {
-            self.persist(&guard);
-        }
-    }
-
-    /// Update progress/size for an existing entry without changing media metadata.
-    pub fn update_progress(&self, hash: &str, progress: f64, size: u64) {
-        let mut guard = self.lock();
-        if let Some(entry) = guard.get_mut(hash) {
-            entry.progress = progress;
-            entry.size = size;
             self.persist(&guard);
         }
     }
