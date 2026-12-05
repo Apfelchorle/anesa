@@ -125,9 +125,30 @@ pub fn run() {
                 }
             };
 
+            let remote_mode = settings_snapshot.torrent_settings.remote_access.clone();
+            let remote_state = remote::RemoteHostState::default();
+            if remote_mode != "off" {
+                let backend = torrent_state.backend();
+                let data_dir = config_dir.join("remote");
+                let options = remote::RemoteHostOptions {
+                    remote_mapping: remote_mode == "localAndRemote",
+                    ..Default::default()
+                };
+                match tauri::async_runtime::block_on(remote_state.apply(
+                    backend,
+                    data_dir,
+                    &remote_mode,
+                    options,
+                )) {
+                    Ok(_) => log::info!("Remote access started in {remote_mode} mode"),
+                    Err(error) => log::error!("Failed to start remote access: {error}"),
+                }
+            }
+
             app.manage(state);
             app.manage(net_state);
             app.manage(torrent_state);
+            app.manage(remote_state);
             app.manage(PlayerState::default());
             app.manage(discord::DiscordState::new());
 

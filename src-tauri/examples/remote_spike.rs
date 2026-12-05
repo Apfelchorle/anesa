@@ -48,7 +48,7 @@ async fn main() {
     let config = ca.server_config(&[]).await.expect("TLS config");
 
     let advertiser = if std::env::var("HAYASE_ADVERTISE").is_ok_and(|value| value == "1") {
-        Some(Advertiser::start(port).await.expect("advertiser"))
+        Some(Advertiser::start(port, true).expect("advertiser"))
     } else {
         None
     };

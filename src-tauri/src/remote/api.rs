@@ -255,7 +255,7 @@ mod tests {
             .call(
                 &["createNZBWebSeed".to_string()],
                 vec![
-                    json!(format!("{}", "a".repeat(40))),
+                    json!("a".repeat(40)),
                     json!("file:///etc/passwd"),
                 ],
             )

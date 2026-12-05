@@ -467,10 +467,12 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
 - `server.rs` also proxies `/webtorrent/{session}/...` and `/attachments/{session}/...`
   to the local stream server for an open channel.
 - `examples/remote_spike.rs` + `tests/remote-spike.mjs`: cross-language TLS harness.
+- `host.rs`: app lifecycle (`RemoteHostState::apply`) that starts/stops the HTTPS
+  listener and advertiser when `remoteAccess` changes (`off`/`local`/`localAndRemote`),
+  wired into app startup and `update_settings`.
 
-Remaining: app lifecycle wiring (start from `remoteAccess` settings, pairing UX),
-rate limits, and casting. The listener is still loopback-only in the example; do not
-expose it until the lifecycle and hardening land.
+Remaining: pairing UX (CA trust), rate limits, and casting. The settings toggle stays
+disabled until pairing is designed; the host is still loopback-only in the example.
 
 Port `torrent-client/host/`:
 

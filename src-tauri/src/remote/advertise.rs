@@ -27,25 +27,26 @@ pub struct Advertiser {
 }
 
 impl Advertiser {
-    /// Start mDNS and a NAT keepalive loop.
-    pub async fn start(port: u16) -> Result<Self, String> {
+    /// Start mDNS and, when `remote` is set, a NAT keepalive loop.
+    pub fn start(port: u16, remote: bool) -> Result<Self, String> {
         let mdns = MdnsAdvertiser::start(port)?;
-        let status = map_port(port).await;
-        if !status.enabled() {
-            log::debug!("Remote access: no NAT-PMP/UPnP mapping available for {port}");
-        }
 
-        let refresh = tauri::async_runtime::spawn(async move {
-            loop {
-                tokio::time::sleep(REFRESH_INTERVAL).await;
-                let _ = map_port(port).await;
-            }
+        let refresh = remote.then(|| {
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    let status = map_port(port).await;
+                    if !status.enabled() {
+                        log::debug!("Remote access: no NAT-PMP/UPnP mapping available for {port}");
+                    }
+                    tokio::time::sleep(REFRESH_INTERVAL).await;
+                }
+            })
         });
 
         Ok(Self {
             mdns: Some(mdns),
             port,
-            refresh: Some(refresh),
+            refresh,
         })
     }
 
