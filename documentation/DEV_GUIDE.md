@@ -87,7 +87,22 @@ player reads bytes ──► stream_server TapReader ──► SubtitleTapRegist
 ### Release
 
 - `.github/workflows/release.yml` builds Tauri bundles on `v*` tags (or manual
-  dispatch), not on every `master` push.
+  dispatch), not on every `master` push. The release job first calls the reusable
+  `.github/workflows/ci.yml`, so a red CI run blocks publishing.
+- The app/release version lives in `package.json`, `src-tauri/Cargo.toml`, and
+  `src-tauri/tauri.conf.json`. Keep them in sync with:
+  - `pnpm version:check` — fail if they differ (also run in CI).
+  - `pnpm version:set 6.5.69` — update all three plus the `hayase-tauri` entry in
+    `src-tauri/Cargo.lock`.
+- `src-tauri/tauri.conf.json` uses `"bundle": { "targets": "all" }`, so releases emit
+  `.deb`/AppImage/`.rpm` on Linux, NSIS/`.msi` on Windows, and `.dmg`/`.app.tar.gz` on
+  macOS. macOS builds are currently unsigned.
+- Release checklist:
+  1. `pnpm version:set <version>` and commit the version bump.
+  2. Run the local checks in `documentation/IMPLEMENTATION_PLAN.md` §9.
+  3. Tag `v<version>` and push the tag (or dispatch the workflow).
+  4. Wait for all four matrix jobs and inspect the draft release assets.
+  5. Smoke-test on Windows, then publish the draft.
 - Use `[skip ci]` for doc-only commits to avoid redundant builds.
 
 ### Debugging

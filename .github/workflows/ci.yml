@@ -5,12 +5,13 @@ on:
   push:
     branches: [master, main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,6 +34,9 @@ jobs:
           node-version: 22.19.0
           cache: pnpm
           cache-dependency-path: interface/pnpm-lock.yaml
+
+      - name: Check app version
+        run: node scripts/version.mjs --check
 
       - name: Install interface dependencies
         working-directory: interface

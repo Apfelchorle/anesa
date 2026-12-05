@@ -1,6 +1,6 @@
 [package]
 name = "hayase-tauri"
-version = "6.5.65"
+version = "6.5.68"
 description = "Hayase desktop shell (Tauri + Rust)"
 authors = ["ThaUnknown_"]
 edition = "2021"
