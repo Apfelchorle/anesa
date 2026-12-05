@@ -41,7 +41,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.19.0
+          node-version: 22.23.5
 
       - name: Verify release tag matches app version
         if: github.event_name == 'push'
