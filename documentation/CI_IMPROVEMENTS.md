@@ -1,7 +1,7 @@
 # CI/CD Improvement Plan
 
-> Last updated: 2026-12-05. The release pipeline, version check, and clippy gate are
-> implemented; audits, Dependabot, and frontend tests remain open.
+> Last updated: 2026-12-05. Release gating, version check, clippy, audits, Dependabot,
+> and dependency review are implemented; frontend unit tests remain open.
 
 ## Current state
 
@@ -12,21 +12,25 @@
   - Bridge shim: `node src-tauri/tests/bridge-shim.mjs`.
   - Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
     `cargo test --lib`.
+  - Audit: `pnpm audit --audit-level high` + `cargo audit` (non-blocking for now).
 - `.github/workflows/release.yml`: builds/publishes on `v*` tags or manual dispatch.
   It calls `ci.yml` first, pins Node, verifies the tag matches the app version, and
   uploads bundle artifacts.
 - `.github/workflows/changelog.yml`: regenerates `CHANGELOG.md` on push to `master`.
-- No dependency audit, dependency review, or frontend unit tests yet.
-- `.github/dependabot.yml` is not present; GitHub reports 13 pre-existing Dependabot
-  alerts on `master` (1 critical, 4 high, 8 moderate). Tracked under Supply chain
-  below; triage separately from the release/CI work.
+- `.github/workflows/dependency-review.yml`: reviews dependency changes on PRs.
+- `.github/dependabot.yml`: weekly Cargo, npm, and GitHub Actions updates.
+- No frontend unit tests yet.
+- GitHub reports 13 pre-existing Dependabot alerts on `master` (1 critical, 4 high,
+  8 moderate). Triage them separately; `pnpm audit` currently reports 2 high,
+  8 moderate, and 1 low in the interface tree (the `ip` advisory has no patched
+  version, so it needs a parent-dependency decision).
 
 ## Remaining improvements
 
 ### 1. Quality gates
 
 - Keep `cargo clippy --all-targets -- -D warnings` green.
-- Add `cargo audit` and `pnpm audit` jobs.
+- Triage the remaining advisories, then make the audit job blocking.
 - Add `cargo test --doc` if doctests become meaningful.
 
 ### 2. Harden release workflow

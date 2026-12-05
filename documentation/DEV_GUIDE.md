@@ -40,10 +40,13 @@
 
 - Frontend: `pnpm install --frozen-lockfile`, `sync`, `lint`, `gql:check`, `check`,
   `build`, then the bridge-shim test.
-- Rust: `cargo fmt --check` and `cargo test --lib`.
+- Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and
+  `cargo test --lib`.
+- Audit: `pnpm audit --audit-level high` and `cargo audit` (non-blocking until the
+  existing advisories are triaged).
 
-Clippy and dependency audits are follow-ups; do not gate on `clippy -D warnings`
-until the existing warnings are cleaned up.
+Dependabot keeps Cargo, npm, and GitHub Actions current; dependency review runs on
+pull requests.
 
 ## Senior developers — reference
 

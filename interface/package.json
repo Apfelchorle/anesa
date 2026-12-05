@@ -105,7 +105,10 @@
 		"workbox-routing": "^7.4.1",
 		"workbox-strategies": "^7.4.1"
 	},
-	"overrides": {
-		"streamx": "2.20.1"
+	"pnpm": {
+		"overrides": {
+			"streamx": "2.20.1",
+			"cross-spawn": "7.1.2"
+		}
 	}
 }
