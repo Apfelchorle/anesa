@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
-use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
-use axum::response::{IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_server::tls_rustls::RustlsConfig;
@@ -83,13 +83,35 @@ pub fn router<A: RemoteApi + 'static>(state: RemoteState<A>) -> Router {
         .with_state(state)
 }
 
+/// Shown when a browser navigates to the host instead of fetching discovery.
+const ACCEPT_PAGE: &str = r#"<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anesa Remote</title>
+<body style="font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; padding: 0 1.5rem; line-height: 1.5">
+  <h1>Anesa Remote</h1>
+  <p>This device is hosting Anesa remote access.</p>
+  <p>Open Anesa and go to <strong>Settings → Remote Access</strong> to connect a device.
+     A browser on the same network can connect once it trusts this host's certificate.</p>
+</body>"#;
+
 async fn discovery<A: RemoteApi + 'static>(
     State(state): State<RemoteState<A>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
-) -> Json<Value> {
+    headers: HeaderMap,
+) -> Response {
+    // A browser navigation asks for HTML; the UI fetches JSON from JS.
+    let wants_html = headers
+        .get(header::ACCEPT)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains("text/html"));
+    if wants_html {
+        return Html(ACCEPT_PAGE).into_response();
+    }
+
     // Only a local page receives the secret that derives the channel keys.
     let key = is_local_peer(peer.ip()).then_some(state.host_key.as_str());
-    Json(json!({ "name": "Anesa", "external": Value::Null, "key": key }))
+    Json(json!({ "name": "Anesa", "external": Value::Null, "key": key })).into_response()
 }
 
 async fn events<A: RemoteApi + 'static>(
@@ -414,5 +436,37 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn discovery_serves_json_to_scripts_and_html_to_browsers() {
+        let remote = spawn(router(state(None))).await;
+        let client = reqwest::Client::new();
+
+        let json = client
+            .get(format!("http://{remote}/"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(json.status(), StatusCode::OK);
+        let body: Value = json.json().await.unwrap();
+        assert_eq!(body["name"], "Anesa");
+        assert!(body["key"].is_string());
+
+        let html = client
+            .get(format!("http://{remote}/"))
+            .header(header::ACCEPT, "text/html,application/xhtml+xml")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(html.status(), StatusCode::OK);
+        assert!(html
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("text/html"));
+        assert!(html.text().await.unwrap().contains("Anesa Remote"));
     }
 }

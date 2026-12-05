@@ -51,8 +51,8 @@
 {/if}
 
 <div class='font-weight-bold text-xl font-bold'>Remote Access</div>
-<SettingCard title='Remote Access' description='Lets other devices control this torrent client. This network works only on your LAN. Any network also works over the internet and could be insecure.' unsupported>
-  <SingleCombo bind:value={$settings.remoteAccess} items={remoteAccessOptions} disabled class='w-48 shrink-0 border-input border' />
+<SettingCard title='Remote Access' description='Lets other devices control this torrent client. This network works only on your LAN. Any network also works over the internet and could be insecure.'>
+  <SingleCombo bind:value={$settings.remoteAccess} items={remoteAccessOptions} class='w-48 shrink-0 border-input border' />
 </SettingCard>
 
 <div class='font-weight-bold text-xl font-bold'>Torrent Client Settings</div>
