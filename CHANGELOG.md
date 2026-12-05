@@ -2,6 +2,15 @@
 
 All notable changes to this project (interface/).
 
+## 2026-12-05
+
+- Merge pull request #16 (ab308d7)
+## 2026-12-05
+
+- chore(interface): remove unsupported internal AniList API setting (7573189)
+## 2026-12-05
+
+- chore(ci): add dependency audits, Dependabot, and fix cross-spawn (6595613)
 ## 2026-12-04
 
 - feat: OS accent color, anesa:// deep-link alias, updater cleanup (387337e)
