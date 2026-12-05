@@ -24,7 +24,7 @@ pub use api::TorrentRemoteApi;
 pub use auth::{is_local_peer, HostKey};
 pub use channel::{Channel, ChannelRegistry};
 pub use crypto::{decrypt, derive_channel_key, encrypt, generate_host_key, hex_decode, hex_encode};
-pub use dispatch::{dispatch, RemoteApi};
+pub use dispatch::{dispatch, CallbackRegistry, ProxyCallback, RemoteApi, RemoteArg};
 pub use host::{RemoteHost, RemoteHostOptions, RemoteHostState};
 pub use mdns::MdnsAdvertiser;
 pub use ratelimit::RateLimiter;

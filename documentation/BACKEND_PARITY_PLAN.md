@@ -472,8 +472,11 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
   wired into app startup and `update_settings`.
 - Hardening: per-peer rate limiting, session UUID validation, a 16 MiB message body
   cap, and channel cleanup when the last event stream disconnects.
+- Proxied callbacks: client `proxy()` arguments become callable host callbacks, so
+  embedded subtitle cues stream over remote access.
 
-Remaining: pairing UX (CA trust), then enable the settings toggle. Casting follows.
+Remaining: CA installation UX, error subscriptions and casting callbacks over remote
+(they need more proxied callback types), then casting.
 
 Port `torrent-client/host/`:
 

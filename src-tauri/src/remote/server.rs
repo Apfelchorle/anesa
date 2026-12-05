@@ -22,7 +22,7 @@ use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
 use super::auth::is_local_peer;
 use super::channel::{is_valid_session, ChannelRegistry};
-use super::dispatch::{dispatch, RemoteApi};
+use super::dispatch::{dispatch, CallbackRegistry, RemoteApi};
 use super::ratelimit::RateLimiter;
 
 /// Largest encrypted message body accepted from a client.
@@ -36,6 +36,7 @@ pub struct RemoteState<A: RemoteApi + 'static> {
     pub stream_port: Option<u16>,
     pub http: reqwest::Client,
     pub limiter: RateLimiter,
+    pub callbacks: CallbackRegistry,
 }
 
 impl<A: RemoteApi> Clone for RemoteState<A> {
@@ -47,6 +48,7 @@ impl<A: RemoteApi> Clone for RemoteState<A> {
             stream_port: self.stream_port,
             http: self.http.clone(),
             limiter: self.limiter.clone(),
+            callbacks: self.callbacks.clone(),
         }
     }
 }
@@ -170,7 +172,12 @@ async fn message<A: RemoteApi + 'static>(
         return StatusCode::BAD_REQUEST;
     };
 
-    let response = dispatch(&*state.api, message).await;
+    // Responses to host-initiated callback calls are not new requests.
+    if state.callbacks.resolve(&message) {
+        return StatusCode::NO_CONTENT;
+    }
+
+    let response = dispatch(&*state.api, message, &channel, &state.callbacks).await;
     if channel.post(&response).is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
@@ -284,13 +291,14 @@ pub async fn serve_tls<A: RemoteApi + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::remote::dispatch::RemoteArg;
     use async_trait::async_trait;
 
     struct NullApi;
 
     #[async_trait]
     impl RemoteApi for NullApi {
-        async fn call(&self, _path: &[String], _args: Vec<Value>) -> Result<Value, String> {
+        async fn call(&self, _path: &[String], _args: Vec<RemoteArg>) -> Result<Value, String> {
             Ok(Value::Null)
         }
     }
@@ -303,6 +311,7 @@ mod tests {
             stream_port,
             http: reqwest::Client::new(),
             limiter: RateLimiter::for_remote_access(),
+            callbacks: CallbackRegistry::default(),
         }
     }
 

@@ -61,6 +61,7 @@ impl RemoteHost {
             stream_port: (stream_port > 0).then_some(stream_port),
             http: reqwest::Client::new(),
             limiter: super::ratelimit::RateLimiter::for_remote_access(),
+            callbacks: super::dispatch::CallbackRegistry::default(),
         };
 
         let address = options.address;

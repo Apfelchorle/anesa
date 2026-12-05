@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use crate::security::{validate_infohash, validate_remote_fetch_url};
 use crate::torrent::{TorrentBackend, TorrentSource};
 
-use super::dispatch::RemoteApi;
+use super::dispatch::{RemoteApi, RemoteArg};
 
 pub struct TorrentRemoteApi {
     backend: std::sync::Arc<dyn TorrentBackend>,
@@ -26,29 +26,47 @@ fn to_json<T: serde::Serialize>(value: T) -> Result<Value, String> {
     serde_json::to_value(value).map_err(|error| format!("Failed to encode response: {error}"))
 }
 
-fn string_arg(args: &[Value], index: usize, name: &str) -> Result<String, String> {
+fn value_arg<'a>(args: &'a [RemoteArg], index: usize, name: &str) -> Result<&'a Value, String> {
     args.get(index)
-        .and_then(Value::as_str)
+        .and_then(RemoteArg::value)
+        .ok_or_else(|| format!("Missing or invalid {name}"))
+}
+
+fn string_arg(args: &[RemoteArg], index: usize, name: &str) -> Result<String, String> {
+    value_arg(args, index, name)?
+        .as_str()
         .map(str::to_string)
         .ok_or_else(|| format!("Missing or invalid {name}"))
 }
 
-fn usize_arg(args: &[Value], index: usize, name: &str) -> Result<usize, String> {
-    args.get(index)
-        .and_then(Value::as_u64)
+fn usize_arg(args: &[RemoteArg], index: usize, name: &str) -> Result<usize, String> {
+    value_arg(args, index, name)?
+        .as_u64()
         .map(|value| value as usize)
         .ok_or_else(|| format!("Missing or invalid {name}"))
 }
 
-fn i64_arg(args: &[Value], index: usize, name: &str) -> Result<i64, String> {
-    args.get(index)
-        .and_then(Value::as_i64)
+fn i64_arg(args: &[RemoteArg], index: usize, name: &str) -> Result<i64, String> {
+    value_arg(args, index, name)?
+        .as_i64()
         .ok_or_else(|| format!("Missing or invalid {name}"))
 }
 
-fn hashes_arg(args: &[Value]) -> Result<Vec<String>, String> {
+fn callback_arg(
+    args: &[RemoteArg],
+    index: usize,
+    name: &str,
+) -> Result<super::dispatch::ProxyCallback, String> {
+    args.get(index)
+        .and_then(RemoteArg::callback)
+        .cloned()
+        .ok_or_else(|| format!("Missing or invalid {name}"))
+}
+
+fn hashes_arg(args: &[RemoteArg]) -> Result<Vec<String>, String> {
     let hashes: Vec<String> = args
         .first()
+        .and_then(RemoteArg::value)
         .and_then(Value::as_array)
         .ok_or_else(|| "Missing or invalid hashes".to_string())?
         .iter()
@@ -96,16 +114,20 @@ fn normalize_bytes(value: &Value) -> Value {
 
 #[async_trait]
 impl RemoteApi for TorrentRemoteApi {
-    async fn call(&self, path: &[String], args: Vec<Value>) -> Result<Value, String> {
+    async fn call(&self, path: &[String], args: Vec<RemoteArg>) -> Result<Value, String> {
         let backend = &self.backend;
         match path {
             [method] if method == "checkAvailableSpace" => {
-                let path = args.first().and_then(Value::as_str);
+                let path = args
+                    .first()
+                    .and_then(RemoteArg::value)
+                    .and_then(Value::as_str);
                 to_json(backend.check_available_space(path).await?)
             }
             [method] if method == "checkIncomingConnections" => {
                 let port = args
                     .first()
+                    .and_then(RemoteArg::value)
                     .and_then(Value::as_u64)
                     .ok_or_else(|| "Missing or invalid port".to_string())?
                     as u16;
@@ -116,10 +138,15 @@ impl RemoteApi for TorrentRemoteApi {
                 to_json(backend.update_peer_counts(&hashes).await?)
             }
             [method] if method == "playTorrent" => {
-                let source = TorrentSource::from_json(&normalize_bytes(&args[0]))?;
+                let source =
+                    TorrentSource::from_json(&normalize_bytes(value_arg(&args, 0, "torrent")?))?;
                 let media_id = i64_arg(&args, 1, "mediaId")?;
                 let episode = i64_arg(&args, 2, "episode")?;
-                let background = args.get(4).and_then(Value::as_bool).unwrap_or(false);
+                let background = args
+                    .get(4)
+                    .and_then(RemoteArg::value)
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 to_json(
                     backend
                         .add_torrent(source, media_id, episode, background)
@@ -181,9 +208,19 @@ impl RemoteApi for TorrentRemoteApi {
                 let url = string_arg(&args, 1, "url")?;
                 validate_infohash(&hash)?;
                 validate_remote_fetch_url(&url)?;
-                let authorization = args.get(2).and_then(Value::as_str);
-                let file_index = args.get(3).and_then(Value::as_u64).map(|v| v as usize);
-                let rate_limit = args.get(4).and_then(Value::as_u64);
+                let authorization = args
+                    .get(2)
+                    .and_then(RemoteArg::value)
+                    .and_then(Value::as_str);
+                let file_index = args
+                    .get(3)
+                    .and_then(RemoteArg::value)
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize);
+                let rate_limit = args
+                    .get(4)
+                    .and_then(RemoteArg::value)
+                    .and_then(Value::as_u64);
                 backend
                     .create_http_webseed(&hash, &url, authorization, file_index, rate_limit)
                     .await?;
@@ -208,7 +245,39 @@ impl RemoteApi for TorrentRemoteApi {
                 to_json(backend.chapters(&hash, id).await?)
             }
             [namespace, method] if namespace == "attachments" && method == "subtitle" => {
-                Err("Live subtitle streaming over remote access is not supported yet".into())
+                let hash = string_arg(&args, 0, "hash")?;
+                let id = usize_arg(&args, 1, "id")?;
+                validate_infohash(&hash)?;
+                let callback = callback_arg(&args, 2, "subtitle callback")?;
+                let subscription = backend.subtitle_stream(&hash, id).await?;
+
+                for cue in subscription.cues {
+                    let track = cue.track_number;
+                    if let Ok(payload) = serde_json::to_value(&cue) {
+                        callback.call(vec![payload, json!(track)]).await?;
+                    }
+                }
+
+                let mut receiver = subscription.receiver;
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        match receiver.recv().await {
+                            Ok(cue) => {
+                                let track = cue.track_number;
+                                let Ok(payload) = serde_json::to_value(&cue) else {
+                                    continue;
+                                };
+                                if callback.call(vec![payload, json!(track)]).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                            Err(_) => break,
+                        }
+                    }
+                });
+
+                Ok(Value::Null)
             }
             [method] if method == "errors" => {
                 Err("Error subscriptions over remote access are not supported yet".into())
@@ -246,7 +315,10 @@ mod tests {
     #[tokio::test]
     async fn validates_hashes_and_urls() {
         let error = api()
-            .call(&["torrentInfo".to_string()], vec![json!("not-a-hash")])
+            .call(
+                &["torrentInfo".to_string()],
+                vec![RemoteArg::Value(json!("not-a-hash"))],
+            )
             .await
             .unwrap_err();
         assert!(error.to_lowercase().contains("hash") || error.contains("Invalid"));
@@ -254,7 +326,10 @@ mod tests {
         let error = api()
             .call(
                 &["createNZBWebSeed".to_string()],
-                vec![json!("a".repeat(40)), json!("file:///etc/passwd")],
+                vec![
+                    RemoteArg::Value(json!("a".repeat(40))),
+                    RemoteArg::Value(json!("file:///etc/passwd")),
+                ],
             )
             .await
             .unwrap_err();

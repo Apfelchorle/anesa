@@ -514,6 +514,18 @@ impl TorrentBackend for StubTorrentBackend {
         0
     }
 
+    async fn attachments(&self, _hash: &str, _id: usize) -> Result<Vec<Attachment>, String> {
+        Ok(vec![])
+    }
+
+    async fn tracks(&self, _hash: &str, _id: usize) -> Result<Vec<SubtitleTrack>, String> {
+        Ok(vec![])
+    }
+
+    async fn chapters(&self, _hash: &str, _id: usize) -> Result<Vec<Chapter>, String> {
+        Ok(vec![])
+    }
+
     async fn subtitle_stream(
         &self,
         _hash: &str,

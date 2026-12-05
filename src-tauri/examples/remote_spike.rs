@@ -15,16 +15,22 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use hayase_tauri_lib::remote::{
-    serve_tls, Advertiser, CertificateAuthority, ChannelRegistry, HostKey, RemoteApi, RemoteState,
+    serve_tls, Advertiser, CertificateAuthority, ChannelRegistry, HostKey, RemoteApi, RemoteArg,
+    RemoteState,
 };
 
 struct DemoApi;
 
 #[async_trait]
 impl RemoteApi for DemoApi {
-    async fn call(&self, path: &[String], args: Vec<Value>) -> Result<Value, String> {
+    async fn call(&self, path: &[String], args: Vec<RemoteArg>) -> Result<Value, String> {
         match path {
-            [method] if method == "echo" => Ok(args.into_iter().next().unwrap_or(Value::Null)),
+            [method] if method == "echo" => Ok(args
+                .into_iter()
+                .next()
+                .map(RemoteArg::into_value)
+                .transpose()?
+                .unwrap_or(Value::Null)),
             [method] if method == "library" => Ok(json!([])),
             [method] if method == "activeTorrents" => Ok(json!([])),
             _ => Err(format!("Unknown method: {}", path.join("."))),
@@ -64,6 +70,7 @@ async fn main() {
         stream_port: None,
         http: reqwest::Client::new(),
         limiter: hayase_tauri_lib::remote::RateLimiter::for_remote_access(),
+        callbacks: hayase_tauri_lib::remote::CallbackRegistry::default(),
     };
 
     if let Err(error) = serve_tls(SocketAddr::from(([127, 0, 0, 1], port)), state, config).await {
