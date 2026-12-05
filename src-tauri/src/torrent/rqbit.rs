@@ -1364,6 +1364,10 @@ impl TorrentBackend for RqbitBackend {
         Ok(())
     }
 
+    fn stream_port(&self) -> u16 {
+        self.stream_port
+    }
+
     async fn attachments(&self, hash: &str, id: usize) -> Result<Vec<Attachment>, String> {
         validate_hash(hash)?;
         let meta = self.ensure_media_meta(hash, id).await?;
