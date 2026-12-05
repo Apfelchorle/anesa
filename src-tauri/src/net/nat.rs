@@ -62,16 +62,46 @@ impl NatState {
     }
 }
 
+/// Which transports to map and how the mapping is labelled in the router UI.
+#[derive(Debug, Clone, Copy)]
+pub struct MappingOptions {
+    pub tcp: bool,
+    pub udp: bool,
+    pub label: &'static str,
+}
+
+impl MappingOptions {
+    pub const TORRENT: Self = Self {
+        tcp: true,
+        udp: true,
+        label: "Hayase torrent",
+    };
+    pub const REMOTE_ACCESS: Self = Self {
+        tcp: true,
+        udp: false,
+        label: "Anesa remote access",
+    };
+}
+
 /// Try both NAT-PMP and UPnP, mapping TCP and UDP on the same external port.
 /// Failures are logged at debug level; a protocol that does not exist on the
 /// current network is normal.
 pub async fn map_ports(port: u16, lease: Duration) -> NatStatus {
-    if port == 0 {
+    map_ports_with(port, lease, MappingOptions::TORRENT).await
+}
+
+/// Like [`map_ports`], but only for the requested transports and with a
+/// custom description shown in the router's port-forwarding table.
+pub async fn map_ports_with(port: u16, lease: Duration, options: MappingOptions) -> NatStatus {
+    if port == 0 || (!options.tcp && !options.udp) {
         return NatStatus::default();
     }
 
     let lease_secs = lease.as_secs().clamp(60, u32::MAX as u64) as u32;
-    let (natpmp, upnp) = tokio::join!(map_natpmp(port, lease_secs), map_upnp(port, lease_secs));
+    let (natpmp, upnp) = tokio::join!(
+        map_natpmp(port, lease_secs, options),
+        map_upnp(port, lease_secs, options)
+    );
 
     let status = NatStatus {
         natpmp_tcp: natpmp.0,
@@ -122,7 +152,7 @@ pub fn spawn_keepalive(state: NatState, port: u16) {
 }
 
 /// Returns `(tcp, udp)` mapping state for NAT-PMP.
-async fn map_natpmp(port: u16, lease_secs: u32) -> (bool, bool) {
+async fn map_natpmp(port: u16, lease_secs: u32, options: MappingOptions) -> (bool, bool) {
     let gateway = match tokio::time::timeout(
         NATPMP_TIMEOUT,
         tokio::task::spawn_blocking(natpmp::get_default_gateway),
@@ -144,8 +174,20 @@ async fn map_natpmp(port: u16, lease_secs: u32) -> (bool, bool) {
         }
     };
 
-    let udp = map_natpmp_protocol(gateway, Protocol::UDP, port, lease_secs);
-    let tcp = map_natpmp_protocol(gateway, Protocol::TCP, port, lease_secs);
+    let udp = async {
+        if options.udp {
+            map_natpmp_protocol(gateway, Protocol::UDP, port, lease_secs).await
+        } else {
+            false
+        }
+    };
+    let tcp = async {
+        if options.tcp {
+            map_natpmp_protocol(gateway, Protocol::TCP, port, lease_secs).await
+        } else {
+            false
+        }
+    };
     let (udp, tcp) = tokio::join!(udp, tcp);
     (tcp, udp)
 }
@@ -196,13 +238,13 @@ async fn map_natpmp_protocol(
 }
 
 /// Returns `(tcp, udp)` mapping state for UPnP.
-async fn map_upnp(port: u16, lease_secs: u32) -> (bool, bool) {
-    let mut options = SearchOptions::default();
-    options.timeout = Some(UPNP_SEARCH_TIMEOUT);
-    options.single_search_timeout = Some(UPNP_SEARCH_TIMEOUT);
-    options.gateway_ip_version = GatewayIpVersion::V4;
+async fn map_upnp(port: u16, lease_secs: u32, options: MappingOptions) -> (bool, bool) {
+    let mut search = SearchOptions::default();
+    search.timeout = Some(UPNP_SEARCH_TIMEOUT);
+    search.single_search_timeout = Some(UPNP_SEARCH_TIMEOUT);
+    search.gateway_ip_version = GatewayIpVersion::V4;
 
-    let gateway = match tokio::time::timeout(UPNP_SEARCH_TIMEOUT, search_gateway(options)).await {
+    let gateway = match tokio::time::timeout(UPNP_SEARCH_TIMEOUT, search_gateway(search)).await {
         Ok(Ok(gateway)) => gateway,
         Ok(Err(error)) => {
             log::debug!("UPnP gateway discovery failed: {error}");
@@ -220,35 +262,50 @@ async fn map_upnp(port: u16, lease_secs: u32) -> (bool, bool) {
     };
     let local_addr = SocketAddr::new(IpAddr::V4(local), port);
 
-    let tcp = tokio::time::timeout(
-        UPNP_REQUEST_TIMEOUT,
-        gateway.add_port(
-            PortMappingProtocol::TCP,
-            port,
-            local_addr,
-            lease_secs,
-            "Hayase torrent TCP",
-        ),
-    )
-    .await;
-    let udp = tokio::time::timeout(
-        UPNP_REQUEST_TIMEOUT,
-        gateway.add_port(
-            PortMappingProtocol::UDP,
-            port,
-            local_addr,
-            lease_secs,
-            "Hayase torrent UDP",
-        ),
-    )
-    .await;
+    let tcp = async {
+        if !options.tcp {
+            return None;
+        }
+        Some(
+            tokio::time::timeout(
+                UPNP_REQUEST_TIMEOUT,
+                gateway.add_port(
+                    PortMappingProtocol::TCP,
+                    port,
+                    local_addr,
+                    lease_secs,
+                    &format!("{} TCP", options.label),
+                ),
+            )
+            .await,
+        )
+    };
+    let udp = async {
+        if !options.udp {
+            return None;
+        }
+        Some(
+            tokio::time::timeout(
+                UPNP_REQUEST_TIMEOUT,
+                gateway.add_port(
+                    PortMappingProtocol::UDP,
+                    port,
+                    local_addr,
+                    lease_secs,
+                    &format!("{} UDP", options.label),
+                ),
+            )
+            .await,
+        )
+    };
+    let (tcp, udp) = tokio::join!(tcp, udp);
 
-    let tcp = matches!(tcp, Ok(Ok(())));
-    let udp = matches!(udp, Ok(Ok(())));
-    if !tcp {
+    let tcp = matches!(tcp, Some(Ok(Ok(()))));
+    let udp = matches!(udp, Some(Ok(Ok(()))));
+    if options.tcp && !tcp {
         log::debug!("UPnP TCP mapping failed for port {port}");
     }
-    if !udp {
+    if options.udp && !udp {
         log::debug!("UPnP UDP mapping failed for port {port}");
     }
     (tcp, udp)

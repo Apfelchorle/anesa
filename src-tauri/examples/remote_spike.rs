@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use hayase_tauri_lib::remote::{
-    serve_tls, CertificateAuthority, ChannelRegistry, HostKey, RemoteApi, RemoteState,
+    serve_tls, Advertiser, CertificateAuthority, ChannelRegistry, HostKey, RemoteApi, RemoteState,
 };
 
 struct DemoApi;
@@ -47,6 +47,12 @@ async fn main() {
         .unwrap_or(49734);
     let config = ca.server_config(&[]).await.expect("TLS config");
 
+    let advertiser = if std::env::var("HAYASE_ADVERTISE").is_ok_and(|value| value == "1") {
+        Some(Advertiser::start(port).await.expect("advertiser"))
+    } else {
+        None
+    };
+
     println!("host key: {}", host_key.value());
     println!("ca: {}", ca_path.display());
     println!("listening on https://127.0.0.1:{port}");
@@ -59,6 +65,9 @@ async fn main() {
 
     if let Err(error) = serve_tls(SocketAddr::from(([127, 0, 0, 1], port)), state, config).await {
         eprintln!("{error}");
+        if let Some(advertiser) = advertiser {
+            advertiser.shutdown();
+        }
         std::process::exit(1);
     }
 }

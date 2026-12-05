@@ -447,7 +447,7 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
 
 ### Phase 6 — Remote access (4–6 weeks, in scope)
 
-**Status: protocol core + HTTPS landed.** `src-tauri/src/remote/` now has:
+**Status: protocol core + HTTPS + discovery landed.** `src-tauri/src/remote/` now has:
 
 - `crypto.rs`: HKDF-SHA256 + AES-256-GCM matching `remote.ts`/`host/util.ts`, with
   Node-generated known-answer tests.
@@ -459,11 +459,13 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
 - `server.rs`: axum HTTPS server (`GET /`, `GET /events/{session}`,
   `POST /message/{session}`) with an origin allowlist. The discovery endpoint only
   returns the pairing key to local/private peers.
+- `mdns.rs` / `advertise.rs`: `hayase.local` mDNS advertisement and TCP NAT-PMP/UPnP
+  mapping with a refresh loop.
 - `examples/remote_spike.rs` + `tests/remote-spike.mjs`: cross-language TLS harness.
 
-Remaining: mDNS/NAT-PMP/UPnP, wiring the real torrent API, stream/attachment
-proxying, rate limits, and a pairing UX. The listener is still loopback-only in the
-example; do not expose it until the API surface is wired and hardened.
+Remaining: wiring the real torrent API, stream/attachment proxying, rate limits, and
+a pairing UX. The listener is still loopback-only in the example; do not expose it
+until the API surface is wired and hardened.
 
 Port `torrent-client/host/`:
 
