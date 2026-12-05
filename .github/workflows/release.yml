@@ -11,7 +11,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   publish-tauri:
+    needs: verify
     permissions:
       contents: write
     strategy:
@@ -37,7 +41,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 22.19.0
+
+      - name: Verify release tag matches app version
+        if: github.event_name == 'push'
+        working-directory: hayase-tauri
+        shell: bash
+        run: |
+          version=$(node -e "const fs=require('fs');console.log(JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8')).version)")
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match app version v$version" >&2
+            exit 1
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -100,3 +115,13 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+      - name: Upload bundles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.platform }}-${{ strategy.job-index }}
+          path: |
+            hayase-tauri/src-tauri/target/release/bundle/**
+            hayase-tauri/src-tauri/target/*/release/bundle/**
+          if-no-files-found: warn
