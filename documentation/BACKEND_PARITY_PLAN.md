@@ -539,3 +539,12 @@ fail clearly.
    integration is sufficient before adding `souvlaki`.
 5. **Tauri updater dependency**: remove `tauri-plugin-updater` now that "open the
    release page" is chosen, or leave it for a future signed-updater implementation?
+6. **Internal AniList API**: the Electron app rewrites GraphQL requests to
+   `anilist.co/graphql/` and injects the webview session cookie plus `x-csrf-token`.
+   Tauri does not expose the webview cookie jar the same way, so the setting was
+   removed from the UI in `chore/contract-cleanup`; `unsafeUseInternalALAPI` stays as
+   an explicit rejecting stub in `init-bridge.js`. Revisit only if cookie/CSRF access
+   becomes available or a validated proxy route is designed.
+7. **Casting**: Chromecast remains in scope (Phase 7), ported from the Hayase
+   `electron`/`interface` implementation. Do not remove casting-related contract
+   entries as "dead" without checking this phase.

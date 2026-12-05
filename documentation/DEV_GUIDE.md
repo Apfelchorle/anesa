@@ -55,6 +55,17 @@ until the existing warnings are cleaned up.
 - `SubtitleTapRegistry` uses a `std::sync::Mutex`; never hold it across `.await`.
 - Frontend `native.subtitles` is registered once per (hash, id); backend dedups via `claim_extractor`.
 
+### Carried interface patches
+
+`interface/` is a vendored copy of the upstream Hayase UI (see the version table in
+`NEXT_MOVES.md`). Record local deviations here so they survive the next upstream sync:
+
+- Settings → App: the "Use Internal AniList API" card was removed because Tauri does
+  not expose the webview cookie jar needed for the request rewrite.
+  `native.unsafeUseInternalALAPI` remains an explicit rejecting stub in
+  `init-bridge.js` for the pinned `native` contract.
+- `hayase://` stays registered alongside `anesa://` for OAuth compatibility.
+
 ### Subtitle pipeline (post-fix)
 
 ```
