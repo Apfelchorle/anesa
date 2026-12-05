@@ -19,10 +19,12 @@ use super::channel::Channel;
 /// How long a host waits for the client to answer a proxied callback.
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(30);
 
+type PendingCallbacks = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>>;
+
 /// Pending responses for callback calls initiated by the host.
 #[derive(Clone, Default)]
 pub struct CallbackRegistry {
-    pending: Arc<Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>>,
+    pending: PendingCallbacks,
 }
 
 impl CallbackRegistry {
