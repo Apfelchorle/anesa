@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-05
 
+- chore(deps-dev): bump jsdom from 26.1.0 to 31.0.1 in /interface (#30) (32a9bb2)
+## 2026-12-05
+
 - chore(deps): migrate to Tailwind CSS v4 (#34) (29852a8)
 ## 2026-12-05
 
