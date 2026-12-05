@@ -1,6 +1,7 @@
 #[macro_use]
 mod macros;
 
+pub mod cast;
 mod commands;
 mod discord;
 mod events;
@@ -149,6 +150,8 @@ pub fn run() {
             app.manage(net_state);
             app.manage(torrent_state);
             app.manage(remote_state);
+            app.manage(cast::Discovery::default());
+            app.manage(cast::Sessions::default());
             app.manage(PlayerState::default());
             app.manage(discord::DiscordState::new());
 
@@ -262,6 +265,9 @@ pub fn run() {
             commands::torrent_chapters,
             commands::torrent_subtitles,
             commands::torrent_update_peer_counts,
+            commands::cast_discover,
+            commands::cast_play,
+            commands::cast_close,
             commands::torrent_download_progress,
             commands::debug,
             commands::profile,
