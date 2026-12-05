@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-05
 
+- feat(remote): add pairing page and enable the settings toggle (8828509)
+## 2026-12-05
+
 - Merge pull request #17 (0951010)
 ## 2026-12-05
 
