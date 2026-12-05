@@ -1,18 +1,22 @@
-//! Protocol spike server for remote access.
+//! HTTPS protocol spike server for remote access.
 //!
 //! Usage:
-//!   HAYASE_KEY=<hex> HAYASE_PORT=49734 cargo run --example remote_spike
+//!   HAYASE_DATA=/tmp/anesa-remote HAYASE_PORT=49734 cargo run --example remote_spike
 //!
 //! The Node harness in `tests/remote-spike.mjs` speaks the same abslink subset
-//! as `interface/src/lib/modules/remote.ts`.
+//! as `interface/src/lib/modules/remote.ts`. Trust the printed CA with
+//! `NODE_EXTRA_CA_CERTS=<ca.pem>`.
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
-use hayase_tauri_lib::remote::{generate_host_key, serve, ChannelRegistry, RemoteApi, RemoteState};
+use hayase_tauri_lib::remote::{
+    serve_tls, CertificateAuthority, ChannelRegistry, HostKey, RemoteApi, RemoteState,
+};
 
 struct DemoApi;
 
@@ -30,22 +34,30 @@ impl RemoteApi for DemoApi {
 
 #[tokio::main]
 async fn main() {
-    let host_key = std::env::var("HAYASE_KEY").unwrap_or_else(|_| generate_host_key());
+    let data = std::env::var("HAYASE_DATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir().join("anesa-remote-spike"));
+    let host_key = HostKey::load_or_create(&data.join("remote-key")).expect("pairing key");
+    let ca_path = data.join("ca.pem");
+    let ca = CertificateAuthority::load_or_create(&ca_path, &data.join("ca-key.pem"))
+        .expect("certificate authority");
     let port: u16 = std::env::var("HAYASE_PORT")
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(49734);
+    let config = ca.server_config(&[]).await.expect("TLS config");
 
-    println!("host key: {host_key}");
-    println!("listening on http://127.0.0.1:{port}");
+    println!("host key: {}", host_key.value());
+    println!("ca: {}", ca_path.display());
+    println!("listening on https://127.0.0.1:{port}");
 
     let state = RemoteState {
-        host_key: Arc::new(host_key),
+        host_key: Arc::new(host_key.value().to_string()),
         channels: ChannelRegistry::default(),
         api: Arc::new(DemoApi),
     };
 
-    if let Err(error) = serve(SocketAddr::from(([127, 0, 0, 1], port)), state).await {
+    if let Err(error) = serve_tls(SocketAddr::from(([127, 0, 0, 1], port)), state, config).await {
         eprintln!("{error}");
         std::process::exit(1);
     }

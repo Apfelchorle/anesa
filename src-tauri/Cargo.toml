@@ -52,6 +52,8 @@ igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"
 aes-gcm = "0.10"
 hkdf = "0.12"
 sha2 = "0.10"
+rcgen = { version = "0.14", features = ["x509-parser"] }
+axum-server = { version = "0.9", features = ["tls-rustls"] }
 
 [features]
 default = ["custom-protocol"]

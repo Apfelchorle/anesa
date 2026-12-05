@@ -447,21 +447,23 @@ Unused `tauri-plugin-updater` has been removed and the update page button opens 
 
 ### Phase 6 — Remote access (4–6 weeks, in scope)
 
-**Status: protocol spike landed.** `src-tauri/src/remote/` now has:
+**Status: protocol core + HTTPS landed.** `src-tauri/src/remote/` now has:
 
 - `crypto.rs`: HKDF-SHA256 + AES-256-GCM matching `remote.ts`/`host/util.ts`, with
   Node-generated known-answer tests.
 - `channel.rs` / `dispatch.rs`: per-session channels, SSE payload framing, and the
   abslink `APPLY`/`GET`/`RELEASE` subset with `throw` handler responses.
-- `server.rs`: plain-HTTP axum spike server (`GET /`, `GET /events/{session}`,
-  `POST /message/{session}`) and a demo API in `examples/remote_spike.rs`.
-- `tests/remote-spike.mjs`: cross-language Node harness that speaks the same
-  protocol as `interface/src/lib/modules/remote.ts`.
+- `auth.rs`: persisted pairing key (0600) and local-vs-public peer classification.
+- `tls.rs`: per-install CA (persisted cert/key) signing a server certificate for
+  `hayase.local`, loopback, and LAN addresses; TLS config for the HTTPS listener.
+- `server.rs`: axum HTTPS server (`GET /`, `GET /events/{session}`,
+  `POST /message/{session}`) with an origin allowlist. The discovery endpoint only
+  returns the pairing key to local/private peers.
+- `examples/remote_spike.rs` + `tests/remote-spike.mjs`: cross-language TLS harness.
 
-Remaining: TLS with a per-install CA and pairing, mDNS/NAT-PMP/UPnP, wiring the real
-torrent API, stream/attachment proxying, and hardening (origin checks, rate limits,
-no unauthenticated file access). The spike listener is loopback-only and must not be
-exposed until the TLS/auth PR lands.
+Remaining: mDNS/NAT-PMP/UPnP, wiring the real torrent API, stream/attachment
+proxying, rate limits, and a pairing UX. The listener is still loopback-only in the
+example; do not expose it until the API surface is wired and hardened.
 
 Port `torrent-client/host/`:
 

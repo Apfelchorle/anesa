@@ -1,23 +1,25 @@
-//! HTTP spike server for the abslink channel protocol.
+//! HTTPS server for the abslink channel protocol.
 //!
-//! This is the plain-HTTP protocol spike: it proves key derivation, framing,
-//! event delivery, and request/response round-trips. TLS, pairing, mDNS, and NAT
-//! traversal land in the follow-up Phase 6 PRs; do not expose this listener on a
-//! non-loopback interface yet.
+//! The plain-HTTP listener is kept for local tests; the TLS listener is the
+//! product path. Pairing, mDNS, and NAT traversal are follow-ups.
 
 use std::convert::Infallible;
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::extract::{ConnectInfo, Path, State};
+use axum::http::{HeaderValue, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use axum_server::tls_rustls::RustlsConfig;
 use futures::Stream;
 use serde_json::{json, Value};
 use tokio::sync::broadcast::error::RecvError;
+use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
+use super::auth::is_local_peer;
 use super::channel::ChannelRegistry;
 use super::dispatch::{dispatch, RemoteApi};
 
@@ -37,18 +39,36 @@ impl<A: RemoteApi> Clone for RemoteState<A> {
     }
 }
 
+fn cors() -> CorsLayer {
+    // Browser UI origins: Vite dev, the upstream web app, and Tauri webviews.
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list([
+            HeaderValue::from_static("http://localhost:7344"),
+            HeaderValue::from_static("https://hayase.app"),
+            HeaderValue::from_static("tauri://localhost"),
+            HeaderValue::from_static("http://tauri.localhost"),
+            HeaderValue::from_static("https://tauri.localhost"),
+        ]))
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers(Any)
+}
+
 pub fn router<A: RemoteApi + 'static>(state: RemoteState<A>) -> Router {
     Router::new()
         .route("/", get(discovery::<A>))
         .route("/events/{id}", get(events::<A>))
         .route("/message/{id}", post(message::<A>))
+        .layer(cors())
         .with_state(state)
 }
 
-async fn discovery<A: RemoteApi + 'static>(State(state): State<RemoteState<A>>) -> Json<Value> {
-    // The Electron host only returns the key to private addresses. The spike
-    // listener is loopback-only, so it always answers with the key.
-    Json(json!({ "name": "Anesa", "external": Value::Null, "key": state.host_key.as_str() }))
+async fn discovery<A: RemoteApi + 'static>(
+    State(state): State<RemoteState<A>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+) -> Json<Value> {
+    // Only a local page receives the secret that derives the channel keys.
+    let key = is_local_peer(peer.ip()).then_some(state.host_key.as_str());
+    Json(json!({ "name": "Anesa", "external": Value::Null, "key": key }))
 }
 
 async fn events<A: RemoteApi + 'static>(
@@ -96,15 +116,30 @@ async fn message<A: RemoteApi + 'static>(
     StatusCode::NO_CONTENT
 }
 
-/// Serve the spike router on `address`.
+/// Serve the router over plain HTTP (local tests only).
 pub async fn serve<A: RemoteApi + 'static>(
-    address: std::net::SocketAddr,
+    address: SocketAddr,
     state: RemoteState<A>,
 ) -> Result<(), String> {
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .map_err(|error| format!("Failed to bind remote server: {error}"))?;
-    axum::serve(listener, router(state))
+    axum::serve(
+        listener,
+        router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .map_err(|error| format!("Remote server failed: {error}"))
+}
+
+/// Serve the router over HTTPS with the provided rustls config.
+pub async fn serve_tls<A: RemoteApi + 'static>(
+    address: SocketAddr,
+    state: RemoteState<A>,
+    config: RustlsConfig,
+) -> Result<(), String> {
+    axum_server::bind_rustls(address, config)
+        .serve(router(state).into_make_service_with_connect_info::<SocketAddr>())
         .await
-        .map_err(|error| format!("Remote server failed: {error}"))
+        .map_err(|error| format!("Remote TLS server failed: {error}"))
 }

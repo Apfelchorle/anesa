@@ -8,13 +8,14 @@
  * encrypted POST bodies.
  *
  * Usage (start the Rust example first):
- *   HAYASE_KEY=<hex> HAYASE_PORT=49734 cargo run --example remote_spike
- *   HAYASE_KEY=<hex> HAYASE_URL=http://127.0.0.1:49734 node src-tauri/tests/remote-spike.mjs
+ *   HAYASE_DATA=/tmp/anesa-remote HAYASE_PORT=49734 cargo run --example remote_spike
+ *   NODE_EXTRA_CA_CERTS=/tmp/anesa-remote/ca.pem \
+ *     HAYASE_KEY=<hex> HAYASE_URL=https://127.0.0.1:49734 node src-tauri/tests/remote-spike.mjs
  */
 import assert from 'node:assert/strict'
 import { webcrypto as crypto } from 'node:crypto'
 
-const base = process.env.HAYASE_URL ?? 'http://127.0.0.1:49734'
+const base = process.env.HAYASE_URL ?? 'https://127.0.0.1:49734'
 const hostKey = process.env.HAYASE_KEY
 if (!hostKey) throw new Error('HAYASE_KEY is required')
 
