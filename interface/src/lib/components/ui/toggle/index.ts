@@ -7,9 +7,9 @@ export const toggleVariants = tv({
   variants: {
     variant: {
       default: 'bg-primary text-primary-foreground select:bg-primary/70 shadow',
-      destructive: 'bg-destructive text-destructive-foreground select:bg-destructive/90 shadow-sm',
-      outline: 'border-input bg-background select:bg-accent select:text-accent-foreground border shadow-sm',
-      secondary: 'bg-secondary text-secondary-foreground select:bg-secondary/70 shadow-sm',
+      destructive: 'bg-destructive text-destructive-foreground select:bg-destructive/90 shadow-xs',
+      outline: 'border-input bg-background select:bg-accent select:text-accent-foreground border shadow-xs',
+      secondary: 'bg-secondary text-secondary-foreground select:bg-secondary/70 shadow-xs',
       ghost: 'select:bg-secondary-foreground/30 select:text-accent-foreground',
       link: 'text-primary underline-offset-4 select:underline'
     },

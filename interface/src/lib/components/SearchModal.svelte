@@ -246,7 +246,7 @@
     {#if $searchStore}
       <div class='absolute top-0 left-0 size-full max-h-36 overflow-hidden flex items-end'>
         <Banner media={$searchStore.media} class='object-cover size-full absolute bottom-[0.5px] left-0 -z-10 opacity-40' />
-        <div class='w-full h-[70%] bg-gradient-to-t from-background/80 to-transparent' />
+        <div class='w-full h-[70%] bg-linear-to-t from-background/80 to-transparent' />
       </div>
       <div class='gap-4 w-full relative h-full flex flex-col pt-3 2xs:pt-8' style:--custom={$searchStore.media.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
         <div class='px-4 sm:px-6 space-y-3 2xs:space-y-4'>
@@ -264,7 +264,7 @@
           </div>
           <div class='flex items-center relative scale-parent'>
             <Input
-              class='pl-9 h-8 text-xs 2xs:h-9 2xs:text-sm select:bg-accent select:text-accent-foreground shadow-sm no-scale placeholder:opacity-50'
+              class='pl-9 h-8 text-xs 2xs:h-9 2xs:text-sm select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50'
               placeholder='Filter by text, or paste a magnet link or torrent file here to specify a torrent manually'
               bind:value={inputText} />
             <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 text-muted-foreground z-10 pointer-events-none' />
