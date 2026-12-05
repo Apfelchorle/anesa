@@ -360,7 +360,7 @@ pub struct CpuInfo {
 
 #[tauri::command]
 pub async fn get_device_info() -> Result<DeviceInfo, String> {
-    let mut sys = sysinfo::System::new();
+    let mut sys = sysinfo::System::new().map_err(|e| e.to_string())?;
     sys.refresh_cpu_all();
     sys.refresh_memory();
     let cpu = sys.cpus().first();
