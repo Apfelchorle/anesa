@@ -8,6 +8,7 @@ mod net;
 mod player;
 mod protocol;
 mod proxy;
+pub mod remote;
 mod security;
 mod settings;
 mod torrent;

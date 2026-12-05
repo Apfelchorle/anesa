@@ -49,6 +49,9 @@ mainline = "8"
 discord-rich-presence = "1.1"
 natpmp = { version = "0.5", features = ["tokio"] }
 igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
+aes-gcm = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
 
 [features]
 default = ["custom-protocol"]
