@@ -66,5 +66,4 @@ custom-protocol = ["tauri/custom-protocol"]
 winreg = "0.56"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-zbus = "5"
-zvariant = "5"
+zbus = "6"

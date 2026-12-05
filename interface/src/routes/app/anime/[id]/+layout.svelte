@@ -86,7 +86,7 @@
     <div class='flex flex-col md:flex-row w-full items-center md:items-end gap-5 pt-12'>
       <Dialog.Root portal='#root'>
         <Dialog.Trigger class='shrink-0 w-[180px] h-[256px] rounded overflow-hidden relative group focus-visible:ring-1 focus-visible:ring-ring select:scale-[1.02] transition-transform duration-200'>
-          <div class='absolute flex-center size-full bg-background group-select:bg-opacity-50 bg-opacity-0 duration-300 text-foreground transition-all ease-out'>
+          <div class='absolute flex-center size-full bg-background/0 group-select:bg-background/50 duration-300 text-foreground transition-all ease-out'>
             <Maximize2 class='size-10 scale-75 opacity-0 group-select:opacity-100 group-select:scale-100 duration-300 transition-all ease-out' />
           </div>
           <Load src={cover(media)} color={media.coverImage?.color} class='size-full object-cover' />
@@ -203,7 +203,7 @@
         {@const hide = tag?.isAdult && !$settings.showHentai}
         {#if !hide && tag}
           <Button variant='secondary' class={cn(
-            'select:!text-custom h-7 text-nowrap bg-secondary/40 text-muted-foreground shadow-sm border-2 border-dashed border-secondary',
+            'select:!text-custom h-7 text-nowrap bg-secondary/40 text-muted-foreground shadow-xs border-2 border-dashed border-secondary',
             underPoweredSpoiler && 'text-transparent select:text-muted-foreground'
           )} on:click={() => goto('/#/app/search', { state: { search: { tag: [tag.name] } } })}>
             <span class={cn(spoiler && !underPoweredSpoiler && 'blur-[6px] select:blur-0 transition-[filter]')}>

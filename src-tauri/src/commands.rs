@@ -420,7 +420,7 @@ fn rgb_floats_to_hex(r: f64, g: f64, b: f64) -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
-fn parse_portal_accent_value(val: zvariant::OwnedValue) -> Option<String> {
+fn parse_portal_accent_value(val: zbus::OwnedVariant) -> Option<String> {
     let (r, g, b): (f64, f64, f64) = val.try_into().ok()?;
     rgb_floats_to_hex(r, g, b)
 }
@@ -461,7 +461,7 @@ async fn platform_accent_color() -> Option<String> {
             )
             .await
             .ok()?;
-        let val: zvariant::OwnedValue = reply.body().deserialize().ok()?;
+        let val: zbus::OwnedVariant = reply.body().deserialize().ok()?;
         parse_portal_accent_value(val)
     };
     tokio::time::timeout(std::time::Duration::from_millis(500), query)
@@ -987,9 +987,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn parses_portal_variant_tuple() {
-        let val =
-            zvariant::OwnedValue::try_from(zvariant::Value::from((0.2_f64, 0.4_f64, 0.8_f64)))
-                .unwrap();
+        let val = zbus::OwnedVariant::try_from(zbus::Structure::from((0.2_f64, 0.4_f64, 0.8_f64)))
+            .unwrap();
         assert_eq!(
             super::parse_portal_accent_value(val).as_deref(),
             Some("#3366cc")

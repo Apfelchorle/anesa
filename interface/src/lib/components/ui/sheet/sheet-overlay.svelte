@@ -9,7 +9,7 @@
 </script>
 
 <DialogOverlay
-  class={cn(!SUPPORTS.isUnderPowered && 'backdrop-blur-sm', className)}
+  class={cn(!SUPPORTS.isUnderPowered && 'backdrop-blur-xs', className)}
   {...$$restProps}
 >
   <slot />
