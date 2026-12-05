@@ -23,6 +23,6 @@
     duration: 150
   }}
   on:pointerdown|self={handlePointerDown}
-  class={cn('custom-bg absolute inset-0 z-50', !SUPPORTS.isUnderPowered && 'backdrop-blur-sm', className)}
+  class={cn('custom-bg absolute inset-0 z-50', !SUPPORTS.isUnderPowered && 'backdrop-blur-xs', className)}
   {...$$restProps}
 />

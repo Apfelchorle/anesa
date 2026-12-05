@@ -258,7 +258,7 @@
           </div>
           <div class='flex items-center scale-parent relative group'>
             <Input
-              class='pl-9 border-0 select:bg-accent select:text-accent-foreground shadow-sm no-scale placeholder:opacity-50 capitalize'
+              class='pl-9 border-0 select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50 capitalize'
               placeholder='Any'
               id='animeName' type='text'
               autocomplete='off'
@@ -291,7 +291,7 @@
             </div>
             <div class='flex items-center scale-parent relative group'>
               <Input
-                class='pl-9 border-0 select:bg-accent select:text-accent-foreground shadow-sm no-scale placeholder:opacity-50 capitalize'
+                class='pl-9 border-0 select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50 capitalize'
                 placeholder='Any'
                 id='animeName' type='text'
                 autocomplete='on'

@@ -94,7 +94,7 @@
                     {spoiler ? '5.00' : rating}
                   </div>
                 {/if}
-                <div class='absolute flex items-center justify-center size-full bg-background group-select:bg-opacity-50 bg-opacity-0 duration-200 text-foreground transition-[background] ease-out top-0'>
+                <div class='absolute flex items-center justify-center size-full bg-background/0 group-select:bg-background/50 duration-200 text-foreground transition-[background] ease-out top-0'>
                   <Play class='size-6 scale-75 opacity-0 group-select:opacity-100 group-select:scale-100 duration-200 transition-[transform,opacity] ease-out' fill='currentColor' />
                 </div>
               </div>
