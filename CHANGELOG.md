@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-05
 
+- chore(deps): bump the interface-minor-patch group (#28) (e3e40d3)
+## 2026-12-05
+
 - feat(remote): add pairing page and enable the settings toggle (8828509)
 ## 2026-12-05
 
