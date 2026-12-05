@@ -33,9 +33,6 @@ pub struct AppSettings {
     pub zoom: f64,
     #[serde(default)]
     pub torrent_settings: ClientSettings,
-    /// Persisted crash history for renderer-crash loop protection (Electron reset this per launch).
-    #[serde(default)]
-    pub crash_timestamps: Vec<i64>,
 }
 
 fn default_zoom() -> f64 {
@@ -52,7 +49,6 @@ impl Default for AppSettings {
             doh: None,
             zoom: 1.0,
             torrent_settings: ClientSettings::default(),
-            crash_timestamps: Vec::new(),
         }
     }
 }
@@ -88,20 +84,6 @@ impl SettingsState {
             log::error!("Failed to persist settings to {}: {e}", self.path.display());
         }
         snapshot
-    }
-
-    /// Record a crash timestamp, pruning entries older than 10 minutes.
-    pub fn record_crash(&self, now_ms: i64) -> usize {
-        let snapshot = self.update(|s| {
-            let cutoff = now_ms - 10 * 60 * 1000;
-            s.crash_timestamps.retain(|t| *t >= cutoff);
-            s.crash_timestamps.push(now_ms);
-        });
-        snapshot.crash_timestamps.len()
-    }
-
-    pub fn clear_crashes(&self) {
-        self.update(|s| s.crash_timestamps.clear());
     }
 }
 

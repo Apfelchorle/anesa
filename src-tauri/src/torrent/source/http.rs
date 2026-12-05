@@ -145,10 +145,6 @@ impl HttpSource {
 
 #[async_trait]
 impl FileSource for HttpSource {
-    fn len(&self) -> u64 {
-        self.len
-    }
-
     async fn read_range(&self, start: u64, len: usize) -> Result<Bytes, String> {
         if len == 0 {
             return Ok(Bytes::new());

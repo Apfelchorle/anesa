@@ -9,7 +9,7 @@
 //! it filters by subtitle track, applies `TimestampScale`, inflates zlib
 //! tracks, and resynchronises on the next cluster after a seek gap.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::io::Read;
 use std::sync::Mutex;
 
@@ -19,9 +19,7 @@ use tokio::sync::broadcast;
 use super::ebml;
 use super::SubtitleCue;
 
-/// How much of the player's recent read stream is replayed to a late
-/// subscriber. Only the startup race needs this; live chunks follow.
-const TAP_HISTORY_BYTES: usize = 16 * 1024 * 1024;
+/// How many subtitle cues are retained per file for late subscribers.
 const CUE_HISTORY: usize = 8192;
 const CUE_CHANNEL: usize = 2048;
 const MAX_BLOCK_BYTES: u64 = 16 * 1024 * 1024;
@@ -34,8 +32,6 @@ pub struct TapChunk {
 
 struct TapState {
     tap_tx: broadcast::Sender<TapChunk>,
-    tap_history: VecDeque<TapChunk>,
-    tap_history_bytes: usize,
     cue_tx: broadcast::Sender<SubtitleCue>,
     cues: Vec<SubtitleCue>,
     extractor_started: bool,
@@ -47,8 +43,6 @@ impl TapState {
         let (cue_tx, _) = broadcast::channel(CUE_CHANNEL);
         Self {
             tap_tx,
-            tap_history: VecDeque::new(),
-            tap_history_bytes: 0,
             cue_tx,
             cues: Vec::new(),
             extractor_started: false,
@@ -67,14 +61,6 @@ impl SubtitleTapRegistry {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn sender(&self, hash: &str, file_id: usize) -> broadcast::Sender<TapChunk> {
-        self.lock()
-            .entry((hash.to_string(), file_id))
-            .or_insert_with(TapState::new)
-            .tap_tx
-            .clone()
-    }
-
     pub fn publish(&self, hash: &str, file_id: usize, chunk: TapChunk) {
         if chunk.data.is_empty() {
             return;
@@ -84,29 +70,7 @@ impl SubtitleTapRegistry {
             .entry((hash.to_string(), file_id))
             .or_insert_with(TapState::new);
 
-        state.tap_history_bytes = state.tap_history_bytes.saturating_add(chunk.data.len());
-        state.tap_history.push_back(chunk.clone());
-        while state.tap_history_bytes > TAP_HISTORY_BYTES {
-            let Some(front) = state.tap_history.pop_front() else {
-                break;
-            };
-            state.tap_history_bytes = state.tap_history_bytes.saturating_sub(front.data.len());
-        }
-
         let _ = state.tap_tx.send(chunk);
-    }
-
-    pub fn subscribe(
-        &self,
-        hash: &str,
-        file_id: usize,
-    ) -> (Vec<TapChunk>, broadcast::Receiver<TapChunk>) {
-        let mut map = self.lock();
-        let state = map
-            .entry((hash.to_string(), file_id))
-            .or_insert_with(TapState::new);
-        let history = state.tap_history.iter().cloned().collect();
-        (history, state.tap_tx.subscribe())
     }
 
     pub fn publish_cues(&self, hash: &str, file_id: usize, cues: Vec<SubtitleCue>) {
@@ -210,20 +174,6 @@ impl SubtitleExtractor {
             skip_until: None,
             resyncing: false,
         }
-    }
-
-    /// Drop buffered state after a missed/lagged chunk. The next feed will
-    /// scan forward to the next cluster.
-    pub fn reset(&mut self) {
-        self.buf.clear();
-        self.state = ParseState::Cluster;
-        self.cluster_time = 0;
-        self.block_duration = None;
-        self.group_end = None;
-        self.group_cues.clear();
-        self.group_frames = 0;
-        self.skip_until = None;
-        self.resyncing = true;
     }
 
     pub fn push(&mut self, chunk: TapChunk) -> Vec<SubtitleCue> {
@@ -494,7 +444,7 @@ impl SubtitleExtractor {
         in_group: bool,
         out: &mut Vec<SubtitleCue>,
     ) -> bool {
-        if size < 4 || size > MAX_BLOCK_BYTES {
+        if !(4..=MAX_BLOCK_BYTES).contains(&size) {
             self.consume(header_len, size);
             return true;
         }
@@ -640,7 +590,7 @@ fn split_frames(payload: &[u8], lacing: u8) -> Vec<Vec<u8>> {
         2 => {
             let count = payload[0] as usize + 1;
             let rest = &payload[1..];
-            if count == 0 || rest.len() % count != 0 {
+            if count == 0 || !rest.len().is_multiple_of(count) {
                 return vec![];
             }
             let size = rest.len() / count;

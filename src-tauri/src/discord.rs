@@ -37,8 +37,6 @@ pub struct MediaPositionState {
     pub duration: f64,
     #[serde(default)]
     pub position: f64,
-    #[serde(default)]
-    pub playback_rate: f64,
 }
 
 enum Message {

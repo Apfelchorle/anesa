@@ -24,14 +24,14 @@ use torrent::TorrentState;
 /// externally (if allowlisted) or blocked.
 fn is_internal_url(url: &url::Url) -> bool {
     // Tauri dev server (customize if devUrl changes) and production asset origins.
-    match (url.scheme(), url.host_str()) {
-        ("http", Some("localhost")) => true,
-        ("http", Some("127.0.0.1")) => true,
-        ("https", Some("tauri.localhost")) => true,
-        ("http", Some("tauri.localhost")) => true,
-        ("tauri", _) => true,
-        _ => false,
-    }
+    matches!(
+        (url.scheme(), url.host_str()),
+        ("http", Some("localhost"))
+            | ("http", Some("127.0.0.1"))
+            | ("https", Some("tauri.localhost"))
+            | ("http", Some("tauri.localhost"))
+            | ("tauri", _)
+    )
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
