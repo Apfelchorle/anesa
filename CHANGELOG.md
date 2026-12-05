@@ -4,6 +4,9 @@ All notable changes to this project (interface/).
 
 ## 2026-12-05
 
+- chore(deps): migrate to Tailwind CSS v4 (#34) (29852a8)
+## 2026-12-05
+
 - chore(deps): bump bittorrent-tracker in /interface (#31) (55ad8e6)
 ## 2026-12-05
 
