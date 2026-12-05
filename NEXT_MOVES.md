@@ -1,59 +1,147 @@
 # Anesa — next moves
 
-Updated 2026-12-04 on `feat/anesa-parity-webseed-discord` (PR `#11`):
+Updated 2026-12-05 against `master` (`2c1e763`). Detailed work breakdowns, file
+references, PR sequencing, and acceptance checks are in
+[`documentation/IMPLEMENTATION_PLAN.md`](documentation/IMPLEMENTATION_PLAN.md).
 
 | Repo | HEAD | Role |
 |---|---|---|
-| `anesa` (private) | `feat/anesa-parity-webseed-discord` (PR `#11`) | Tauri 2 + Rust port; Phases 0–3 + Discord RPC + player wins; interface at `6.5.68` |
-| `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; in sync with `anesa/interface` |
-| `electron` | `9bdd15b` | Backend reference used by `documentation/BACKEND_PARITY_PLAN.md` |
-| `torrent-client` | `main` | Reference for HTTP webseeds (`webseed/http.ts`) and future Phase 4 (`webseed/nzb.ts`) |
+| `anesa` (private) | `2c1e763` master | Tauri 2 + Rust port; Phases 0–3, Discord RPC, and Phase 5 polish merged |
+| `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; identical commit to the vendored `anesa/interface` |
+| `electron` | `9bdd15b` | Backend behavior reference (`BACKEND_PARITY_PLAN.md`) |
+| `torrent-client` | `main` | Reference for HTTP webseeds and future Phase 4 NZB (`webseed/nzb.ts`) |
 
 Anesa is **not** a GitHub fork of Hayase — it is an independent Tauri port that vendors
-`interface/`. Upstream UI updates must be ported manually, and `electron` / `torrent-client`
-are behavior references rather than merge sources.
+`interface/`. Upstream UI updates must be ported manually; `electron` and
+`torrent-client` are behavior references, not merge sources.
 
-## Completed in PR `#11` (`feat/anesa-parity-webseed-discord`)
+## State check — 2026-12-05
 
-- **Interface `6.5.68` sync:** ported `42d4ea76` (`defaultPlaybackRate`), `d212c903` (setup modals/layout), and `58ddd88a` (tablet OAuth login check).
-- **Phase 3 — HTTP webseeds:** implemented `FileSource`, `SourceRegistry`, `SourceReader` (4 MiB chunk cache + boundary tail serving), `HttpSource` (Range/206/200/416, `Authorization`, retries, 429 `Retry-After`, rate limiting), `create_http_webseed`, `open_seekable_file_stream` overlay, registry cleanup, and `init-bridge.js` wiring.
-- **Discord Rich Presence:** implemented `src-tauri/src/discord.rs` (dedicated IPC thread, 2 s coalescing, reconnect backoff, privacy toggle) wired to `toggleDiscordDetails`, `setMediaSession`, `setPositionState`, and `setPlayBackState`; enabled the Settings toggle.
-- **Player small wins:** `2x` volume boost (MediaBunny `AudioOutput` + HTML5 `<video>` Web Audio `GainNode` with `[0, 1]` media element clamping) and per-series subtitle track memory (`localStorage` per `mediaId`).
-- **Verification:** `pnpm install --frozen-lockfile`, `pnpm run sync`, `pnpm run lint`, `pnpm run gql:check`, `pnpm run check`, `pnpm run build`, `node src-tauri/tests/bridge-shim.mjs`, `cargo fmt --check`, and `cargo test --lib` (61 passed, 0 failed, 5 live-network ignored) all passed.
+- PR `#11` (Phase 3 webseeds, Discord RPC, player wins) and PR `#12` (accent color,
+  `anesa://` alias, updater cleanup) are merged. No open PRs or issues; CI is green on
+  `master`.
+- Vendored interface `6.5.68` is at upstream `58ddd88a`, so there is no pending UI
+  delta to port right now.
+- **Release is partially broken:** the last `Release` dispatch built Linux and Windows
+  but both macOS jobs failed with `No artifacts were found`. `tauri.conf.json` sets
+  `bundle.targets` to `["deb", "appimage", "nsis"]`, so no `.dmg`/`.app` is produced.
+  The published `v6.5.65` release therefore has Linux/Windows assets only.
+- **Version drift:** root `package.json`, `src-tauri/Cargo.toml`, and
+  `src-tauri/tauri.conf.json` are all `6.5.65`, while `interface/package.json` is
+  `6.5.68`. The next release would reuse tag `v6.5.65` unless the app version is
+  bumped.
+- **Dependabot is blocked:** the `cross-spawn` security update fails because the
+  lockfile resolves `7.0.6` and the fixed version is `>=7.1.1` (`7.1.2` is on npm).
+  `.github/dependabot.yml` does not exist yet.
+- **Clippy/audit/tests:** 11 dead-code warnings, no `cargo clippy`, `cargo audit`, or
+  `pnpm audit` gate, and no frontend unit tests.
+- **Dead contract methods remain:** `transparency`, `setExperimentalGPU`, and
+  `updateToNewEndpoint` are logged stubs; `unsafeUseInternalALAPI` rejects. They are
+  dead in Electron's preload too.
 
-## Move 1 — Phase 5 desktop polish & protocol alias (current branch)
+## Move 1 — Fix release pipeline and versioning (S, do first)
 
-1. **OS accent color:** implemented native `accentColor` detection (`ColorizationColor` on Windows, `AppleAccentColor` on macOS, `org.freedesktop.portal.Settings` `accent-color` on Linux via `zbus`, `#ffffff` fallback).
-2. **Protocol alias (`hayase://` + `anesa://`):** registered `anesa://` alongside `hayase://` in `tauri.conf.json`, `lib.rs`, and `protocol.rs` (keeping `hayase://` for existing OAuth redirect URIs).
-3. **Updater cleanup:** removed unused `tauri-plugin-updater` from `Cargo.toml`, `lib.rs`, `tauri.conf.json`, and `tray.rs`; updated the update page button to `Open Release Page`.
-4. **Remaining Phase 5 cleanup:** decide on `transparency`, `setExperimentalGPU`, `updateToNewEndpoint`, and `unsafeUseInternalALAPI` (`documentation/BACKEND_PARITY_PLAN.md` §4 Phase 5).
+The current release cannot ship macOS artifacts, and the app version is stale. Fix
+this before adding features so every subsequent PR is releaseable.
 
-## Move 2 — CI, supply-chain & tech-debt hardening (S/M)
+1. Set `bundle.targets` to `"all"` (or an explicit cross-platform list including
+   `dmg`/`app`) so macOS produces a `.dmg` and `.app`; Linux can also emit `rpm`.
+2. Bump the app version in `package.json`, `src-tauri/Cargo.toml`, and
+   `src-tauri/tauri.conf.json` to `6.5.68` (matching the vendored interface), then
+   bump it once per release. Document the release checklist in `DEV_GUIDE.md`.
+3. Gate `release.yml` on the same checks as CI (reusable workflow or an internal
+   `verify` job), pin Node to `22.19.0` instead of `lts/*`, and upload build
+   artifacts. Keep the draft release until all four platforms succeed.
+4. Verify with a manual dispatch: a draft release with `.deb`, AppImage, `.rpm`,
+   `.exe`, `.dmg`, and `.app.tar.gz`; the tag matches `tauri.conf.json`.
 
-From `documentation/CI_IMPROVEMENTS.md` and `documentation/ROADMAP.md` §2.D–E:
+Acceptance: one manual dispatch produces a complete draft release on all platforms.
 
-1. Clean up existing `cargo clippy` warnings and add `clippy`, `cargo audit`, and `pnpm audit` jobs to `.github/workflows/ci.yml`.
-2. Add `.github/dependabot.yml` and triage the 11 Dependabot alerts reported on `master`.
-3. Add initial Vitest frontend unit tests (`images.ts`, bridge shim, settings stores) and gate `.github/workflows/release.yml` on CI.
-4. Tackle high-value security/debt items: OS keychain token storage (replacing `localStorage`), Kitsu auth TODO, and AniDB episode mapping offset.
+## Move 2 — CI, supply-chain and test hardening (S/M)
 
-## Move 3 — Shiru UX differentiators design spike (M)
+From `CI_IMPROVEMENTS.md` and `ROADMAP.md` §2.D–E.
 
-From `documentation/ROADMAP.md` §2.A / §3 (M2):
+1. Clean the 11 dead-code warnings (unused event constants, `playback_rate`,
+   `file_disk_path`/stream accessors, `record_crash`/`clear_crashes`, `len`,
+   `sender`/`subscribe`, `reset`, `looks_like_matroska`), then add a non-blocking
+   `cargo clippy` job; make it `-D warnings` once clean.
+2. Add `cargo audit` and `pnpm audit` jobs, plus `.github/dependabot.yml` for Cargo
+   and npm (weekly) and the dependency-review action.
+3. Fix `cross-spawn` with a pnpm override to `>=7.1.2` (or a parent dependency bump),
+   regenerate `interface/pnpm-lock.yaml`, and confirm `pnpm test`/`pnpm build` still
+   pass. Triage the remaining Dependabot alerts (1 critical, 2 high, 8 moderate per
+   `CI_IMPROVEMENTS.md`).
+4. Add the first Vitest suite (`images.ts`, bridge shim, settings stores) and run it in
+   `ci.yml`.
 
-1. Design a provider-neutral **dub/sub independent tracking** + **Prefer Dubs** model across AniList, MAL, Kitsu, and SIMKL (and decide the dub/release feed source vs. MAL-Dubs/AniSchedule).
-2. Design **release notifications** (in-app tray, OS notifications, dedupe, sub/dub/hentai filters).
-3. Follow-ups after M2: multiple profiles, custom home sections + RSS, generalized file manager / manual re-identify.
+Acceptance: CI blocks on lint/type/build, tests, clippy, and audits; Dependabot PRs
+can open and pass.
 
-## Move 4 — Product decision gate & heavy backend parity (L/XL)
+## Move 3 — Native contract cleanup and AniList API decision (S)
 
-1. **Phase 4 — NZB/NNTP (3–5 weeks):** decide whether Usenet is in scope before building the NZB XML/gzip parser, pooled TLS NNTP client, and yEnc decoder on top of `FileSource` (`documentation/BACKEND_PARITY_PLAN.md` §4 Phase 4).
-2. **Phase 6 — Remote access (4–6 weeks, in scope):** HTTP/2 TLS server + per-install CA, mDNS, NAT-PMP/UPnP, and `abslink` protocol matching `interface/src/lib/modules/remote.ts`.
-3. **Phase 7 — Casting (4–6 weeks, in scope after Phase 6):** Chromecast (mDNS/CASTV2) + DLNA (SSDP/SOAP).
-4. **Phase 8 — Plugins:** remains deferred.
+From `BACKEND_PARITY_PLAN.md` §4 Phase 5 and `ROADMAP.md` §2.E.
+
+1. Remove `transparency`, `setExperimentalGPU`, and `updateToNewEndpoint` from the
+   `native` contract and `init-bridge.js` (keeping the bridge-shim contract test
+   honest), or keep explicit unsupported stubs with a tracking issue. Do not leave
+   silent no-ops.
+2. Decide `unsafeUseInternalALAPI`: implement it as a validated Rust proxy route
+   (Electron relaunches with `--use-internal-al-api`), or remove the setting. If the
+   setting is removed, record it as a carried interface patch for future upstream
+   syncs.
+3. Keep the `hayase://` alias for OAuth; `anesa://` is already registered.
+
+Acceptance: no dead contract entries remain without an explicit decision.
+
+## Move 4 — Dub/sub + notifications design spike (M, product)
+
+The highest UX differentiator and the next milestone after M1 (`ROADMAP.md` §2.A and
+§3 M2).
+
+1. Define a provider-neutral progress model for AniList, MAL, Kitsu, and SIMKL:
+   separate sub/dub progress, `Prefer Dubs`, and audio-track labels.
+2. Choose the dub/release feed source (mirror MAL-Dubs/AniSchedule vs. first-party)
+   and document licensing/maintenance constraints.
+3. Design release notifications: in-app tray, OS notifications, batching, dedupe,
+   read state, and sub/dub/hentai filters.
+4. Deliver a design doc plus an implementation breakdown; follow with profiles,
+   custom home sections/RSS, and the generalized file manager.
+
+Acceptance: a reviewed design doc with schema and open questions, ready to implement.
+
+## Move 5 — Phase 4 NZB/NNTP decision gate (XL)
+
+Usenet remains a product decision, not an implementation gap. If in scope, port
+`torrent-client/webseed/nzb.ts` behavior behind the existing `FileSource` overlay:
+NZB XML/gzip parser, pooled TLS NNTP client, yEnc decode, segment index, and
+`create_nzb` (3–5 weeks). If not in scope, remove or keep labeling the NZB settings
+and close the gate.
+
+Do not start Phase 6 remote access before this decision if Usenet is expected soon,
+because both are XL and share the source/network layers.
+
+## Move 6 — Phase 6 remote access (L, 4–6 weeks)
+
+If NZB is declined or deferred, start the confirmed in-scope remote-access work:
+HTTP/2 TLS server with per-install CA, mDNS, NAT-PMP/UPnP, and the `abslink` channel
+matching `interface/src/lib/modules/remote.ts`. Phase 7 casting follows.
+
+## Move 7 — Desktop verification and rebrand tail (S, ongoing)
+
+1. Manual checks on Windows first, then macOS/Linux: peerless HTTP webseed play/seek,
+   bad-URL/auth errors, Discord IPC against a running client, OS accent color,
+   `anesa://` OAuth redirect, tray, and the release-page updater flow. These cannot be
+   verified in this Linux/no-GUI environment.
+2. Finish the rebrand in a separate PR: `productName`, window titles, IRC channel
+   naming, user agent, and remaining `Hayase` strings; keep `hayase://` registered.
+3. Decide whether volume boost should stay at 2× (current docs) or return to 3× (the
+   earlier plan); align `ROADMAP.md` and the implementation.
 
 ## Recommended order
 
-1. Verify & merge the Phase 5 polish + `anesa://` alias PR (plus desktop smoke checks for peerless webseed, Discord IPC, and accent color).
-2. CI hardening (clippy, audits, Dependabot) + remaining dead-method decisions in parallel with the dub/sub + notifications design spike.
-3. Decide Phase 4 (NZB) vs. moving directly to Phase 6 (Remote access) and Shiru M2 features.
+1. Move 1 this week — unblock complete releases and correct versioning.
+2. Move 2 in parallel — CI/security gates make every later PR cheaper.
+3. Move 3 — small contract cleanup before touching more native surface.
+4. Move 4 design spike while Move 2 is in review.
+5. Decide Move 5 (NZB). If no, start Move 6 (remote access); keep Move 7 checks running
+   alongside.
