@@ -123,7 +123,7 @@
             {/if}
           </div>
           <div class='md:block hidden relative pb-6 md:pt-2 md:pb-0'>
-            <div class='line-clamp-4 md:text-start text-center text-sm md:text-md leading-2 font-light antialiased whitespace-pre-wrap text-muted-foreground'>{desc(media)}</div>
+            <div class='line-clamp-4 md:text-start text-center text-sm md:text-md font-light antialiased whitespace-pre-wrap text-muted-foreground'>{desc(media)}</div>
           </div>
         </div>
       </div>
@@ -206,7 +206,7 @@
             'select:!text-custom h-7 text-nowrap bg-secondary/40 text-muted-foreground shadow-xs border-2 border-dashed border-secondary',
             underPoweredSpoiler && 'text-transparent select:text-muted-foreground'
           )} on:click={() => goto('/#/app/search', { state: { search: { tag: [tag.name] } } })}>
-            <span class={cn(spoiler && !underPoweredSpoiler && 'blur-[6px] select:blur-0 transition-[filter]')}>
+            <span class={cn(spoiler && !underPoweredSpoiler && 'blur-[6px] select:blur-none transition-[filter]')}>
               {tag.name}
             </span>
           </Button>

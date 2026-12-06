@@ -33,13 +33,25 @@
   view-transition-name: app;
 }
 
-@layer base {
+/* Registered as utilities so variants such as desktop:select:paused-show and
+   data-[state=active]:text-contrast still get generated under Tailwind v4. */
+@utility paused-show {
+  --padding-right: unset !important;
+  --padding-left: unset !important;
+}
 
-  /* miniplayer thing, required to work with :hover */
-  .paused-show {
-    --padding-right: unset !important;
-    --padding-left: unset !important;
-  }
+@utility text-contrast {
+  --accessible-color: calc(((((var(--red) * 299) + (var(--green) * 587) + (var(--blue) * 114)) / 1000) - 128) * -1000);
+
+  color: rgb(var(--accessible-color),
+      var(--accessible-color),
+      var(--accessible-color));
+  fill: rgb(var(--accessible-color),
+      var(--accessible-color),
+      var(--accessible-color));
+}
+
+@layer base {
 
   .custom-draggable {
     -webkit-app-region: drag;
@@ -73,17 +85,6 @@
     .overflow-y-clip {
       overflow-y: hidden;
     }
-  }
-
-  .text-contrast {
-    --accessible-color: calc(((((var(--red) * 299) + (var(--green) * 587) + (var(--blue) * 114)) / 1000) - 128) * -1000);
-
-    color: rgb(var(--accessible-color),
-        var(--accessible-color),
-        var(--accessible-color));
-    fill: rgb(var(--accessible-color),
-        var(--accessible-color),
-        var(--accessible-color));
   }
 
   :root {
@@ -428,11 +429,11 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 
 @keyframes hearbeat {
   from {
-    transform: translate3d(var(--tw-translate-x), var(--tw-translate-y), 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(1) scaleY(1);
+    transform: scale(1);
   }
 
   to {
-    transform: translate3d(var(--tw-translate-x), var(--tw-translate-y), 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(0.85) scaleY(0.85);
+    transform: scale(0.85);
   }
 }
 

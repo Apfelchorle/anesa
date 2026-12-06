@@ -75,7 +75,9 @@
   <div
     transition:flyAndScale={{
       duration: 200,
-      base: 'translate(-50%, -50%)'
+      // Tailwind v4 centers this element with the `translate` property. The
+      // transition must not add another translate on top of it.
+      base: ''
     }}
     class={cn(
       'bg-popover absolute left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border p-6 shadow-lg sm:rounded-lg md:w-full',
