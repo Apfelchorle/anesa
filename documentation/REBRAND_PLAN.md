@@ -72,7 +72,8 @@ it the only redirect.
   upstream author, not this project).
 - AniList/MAL/Kitsu/SIMKL OAuth app names and redirect URIs.
 - Tray/notification app name on each OS.
-- Installer/package names (`Hayase-6.5.68-*` assets) for the next release.
+- Installer/package names (`Hayase_6.5.68_*` and `Hayase-6.5.68-*` assets) for the
+  next release.
 - Translations (`README.ar.md`, `README.ja.md`) and docs screenshots.
 - Error messages, log prefixes, and crash-report labels.
 - Debug export filenames (`hayase-*` → `anesa-*`); no compatibility requirement.

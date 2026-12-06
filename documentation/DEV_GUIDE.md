@@ -119,7 +119,8 @@ player reads bytes ──► stream_server TapReader ──► SubtitleTapRegist
   5. Smoke-test on Windows, then publish the draft.
 - `v6.5.68` has been published with the full asset matrix; use it as the reference
   release for artifact names. The product name is being rebranded to **Anesa**; future
-  artifacts will use `Anesa-<version>-*`.
+  artifacts will use the `Anesa` product prefix (`Anesa_<version>_*` or
+  `Anesa-<version>-*` depending on the bundle format).
 - Use `[skip ci]` for doc-only commits to avoid redundant builds.
 
 ### Debugging
