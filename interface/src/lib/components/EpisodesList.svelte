@@ -69,7 +69,7 @@
         <div class={!target ? 'px-3 w-full' : 'contents'}>
           <div use:click={() => play(episode)}
             class={cn(
-              'select:scale-[1.05] select:shadow-lg scale-100 transition-[transform,box-shadow] duration-200 shrink-0 ease-out focus-visible:ring-ring focus-visible:ring-1 rounded-md bg-muted text-secondary-foreground select:bg-accent flex w-full max-h-28 cursor-pointer relative overflow-hidden group',
+              'select:scale-[1.05] select:shadow-lg scale-100 transition-[scale,box-shadow] duration-200 shrink-0 ease-out focus-visible:ring-ring focus-visible:ring-1 rounded-md bg-muted text-secondary-foreground select:bg-accent flex w-full max-h-28 cursor-pointer relative overflow-hidden group',
               target && 'ring-custom ring-1',
               filler && '!ring-yellow-400 ring-1'
             )}>
@@ -95,7 +95,7 @@
                   </div>
                 {/if}
                 <div class='absolute flex items-center justify-center size-full bg-background/0 group-select:bg-background/50 duration-200 text-foreground transition-[background] ease-out top-0'>
-                  <Play class='size-6 scale-75 opacity-0 group-select:opacity-100 group-select:scale-100 duration-200 transition-[transform,opacity] ease-out' fill='currentColor' />
+                  <Play class='size-6 scale-75 opacity-0 group-select:opacity-100 group-select:scale-100 duration-200 transition-[scale,opacity] ease-out' fill='currentColor' />
                 </div>
               </div>
             {/if}

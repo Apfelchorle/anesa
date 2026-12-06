@@ -545,7 +545,12 @@ details,
 /* animated SVG icons */
 .animated-icon:not(:hover):not(:focus-visible):not(:active) .target-animated-icon {
   animation: none !important;
-  transform: translateX(0) translateX(0) translateZ(0) translate(0, 0) rotate(0) !important;
+  /* Tailwind v4 uses standalone transform properties, which a `transform`
+     reset does not affect. Keep these separate: the minifier folds them into
+     `transform` when both are present, which would break the reset. */
+  translate: 0 0 !important;
+  rotate: 0deg !important;
+  scale: 1 !important;
 }
 
 /* Backplate related things */
