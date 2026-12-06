@@ -18,7 +18,7 @@
 
 <SelectPrimitive.Trigger
   class={cn(
-    'border-input ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring aria-[invalid]:border-destructive data-[placeholder]:[&>span]:text-muted-foreground flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border bg-muted px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50 select:bg-accent [&>span]:line-clamp-1',
+    'border-input ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring aria-[invalid]:border-destructive data-[placeholder]:[&>span]:text-muted-foreground flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border bg-muted px-3 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50 select:bg-accent [&>span]:line-clamp-1',
     className
   )}
   {...$$restProps}
