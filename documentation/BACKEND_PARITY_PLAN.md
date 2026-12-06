@@ -1,6 +1,7 @@
 # Backend parity plan: Tauri/Rust vs Electron
 
-> Status: Phases 0–3 + Discord RPC implemented · 2026-12-04
+> Status: Phases 0–3, Discord RPC, Phase 5 polish, remote-access core, and
+> Chromecast discovery/playback implemented · 2026-12-06
 >
 > Frontend reference: `hayase-app/interface@58ddd88a` (v6.5.68)
 > Backend reference: `hayase-app/electron@9bdd15b` + `hayase-app/torrent-client@f6d0e38`
@@ -13,14 +14,14 @@
 > Frontend status: the missing upstream navigation fix (`c2c6a54b`) is ported on
 > `fix/navigation-in-forms`; the backend plan is independent of that PR.
 
-## Confirmed scope (updated 2026-12-03)
+## Confirmed scope (updated 2026-12-06)
 
 | Decision | Choice |
 |---|---|
 | Platform priority | **Windows first**, macOS/Linux kept buildable |
-| Remote access | **In scope** (after the correctness and webseed phases) |
-| Casting | **In scope** (after remote access) |
-| Plugins | **Deferred** until the rest of the app is finished |
+| Remote access | **In scope** — protocol/TLS/discovery/server core landed; CA UX and remote casting callbacks remain |
+| Casting | **In scope** — Chromecast discovery/playback landed; controls, metadata/tracks, and DLNA remain |
+| Plugins (Phase 8) | **Deferred** until the rest of the app is finished; Phase 9 comes first |
 | Updater | **Open the release page**; no signed in-app updater for now |
 | Usenet/NZB | **Deferred** until after Phase 3; settings stay visible but labeled (see §7) |
 | DoH scope | Rust HTTP clients only; the webview network stack is not configurable |
@@ -32,13 +33,17 @@ The `window.native` contract is **complete on paper**: all 72 methods in
 happens behind them.
 
 - **1 method hard-fails**: `createNZB`.
-- **~10 methods are stubs**: casting, plugins, GPU/transparency, endpoint
-  switching, debug/profile. User-triggered stubs reject with a clear error;
-  startup-safe ones log once. Dynamic CORS, HTTP webseeds, and Discord RPC are implemented.
-- **Several methods are partial**: accent color is hard-coded, and media-session
-  calls only reach the browser API.
-- **Two features have no backend at all**: remote access (`ClientSettings.remoteAccess`
-  is only stored) and the Chrome-extension/plugin host.
+- **Stubs that remain**: plugins, GPU/transparency, endpoint switching, debug/profile.
+  User-triggered stubs reject with a clear error; startup-safe ones log once.
+- **Casting is partial, not a stub**: discovery, CASTV2 launch/load/close, commands,
+  bridge, and player UI are wired. Pause/seek/status, metadata/tracks/subtitles, and
+  DLNA remain.
+- **Remote access is partial, not absent**: protocol, TLS, mDNS/NAT, server, API
+  surface, and remote subtitle callbacks exist. CA install UX and remote casting
+  callbacks remain.
+- **Several methods are partial**: accent color is hard-coded on unsupported Linux
+  portal versions, and media-session calls only reach the browser API plus Discord.
+- **Plugins have no backend**: Phase 8 stays deferred behind Phase 9.
 
 Recommended order:
 
@@ -47,8 +52,10 @@ Recommended order:
    implemented.
 3. **HTTP webseeds** (overlay reader) — implemented; **NZB/NNTP** deferred to Phase 4 decision gate.
 4. **Discord RPC** (implemented) **+ desktop polish** (accent color, dead method cleanup).
-5. **Remote access**, then **casting** (both confirmed in scope).
-6. **Plugins** only after the rest of the app is finished.
+5. **Remote access core** (implemented) and **Chromecast playback** (implemented);
+   finish remote UX/callbacks and cast controls/metadata/DLNA.
+6. **Phase 9 cleanup and security first**, then **M2 dub/sub + notifications**.
+7. **Phase 8 plugins** only after the rest of the app is finished.
 
 ### Upstream delta since the fork
 
@@ -122,7 +129,7 @@ Legend: **OK** = functional; **PARTIAL** = works but differs from Electron;
 |---|---|---|
 | `toggleDiscordDetails` | OK | Backed by `src-tauri/src/discord.rs`; UI toggle enabled. |
 | `setMediaSession`, `setPositionState`, `setPlayBackState`, `setActionHandler` | OK / PARTIAL | Browser `navigator.mediaSession` plus Discord RPC forwarding via `DiscordState`. OS media controls via webview; verify per platform. |
-| `getDisplays`, `castPlay`, `castClose` | STUB | No Chromecast/DLNA backend; `getDisplays` returns `[]`, cast rejects, and the player shows a notice. |
+| `getDisplays`, `castPlay`, `castClose` | PARTIAL | Chromecast mDNS discovery, CASTV2 launch/load/close, Tauri commands, bridge event/snapshot delivery, and player wiring exist. No pause/seek/status/volume, media metadata/tracks/subtitles, DLNA, or remote-access callbacks. |
 | `pluginList`, `pluginImport`, `pluginDelete`, `pluginPopup` | STUB | No extension host. `pluginList` returns `[]`; import/delete/popup reject; the settings page is labeled. |
 | `authAL`, `authMAL` | OK | Implemented via `hayase://authorize` deep links in `init-bridge.js`. |
 | `share` | OK | `navigator.share` fallback. |
@@ -225,16 +232,17 @@ Implemented:
    request. Clippy and dependency audits remain follow-ups; do not use
    `clippy -- -D warnings` until the existing warnings are cleaned up.
 2. `warn_once!` (`src-tauri/src/macros.rs`) logs intentionally unsupported commands
-   once per call site. User-triggered stubs (`pluginImport`, `castPlay`,
-   `toggleDiscordDetails`, `unsafeUseInternalALAPI`, `updateToNewEndpoint`) now reject
-   with a clear message; startup-safe stubs log once and resolve.
+   once per call site. User-triggered stubs (`pluginImport`, `unsafeUseInternalALAPI`,
+   `updateToNewEndpoint`) now reject with a clear message; startup-safe stubs log once
+   and resolve. Casting and Discord RPC are implemented and no longer stubs.
 3. `bridge/native-bridge.ts`, the root Vite scaffold (`index.html`, `src/main.js`),
    and the inert vendored `interface/.github/workflows/check.yml` were removed.
    `src-tauri/init-bridge.js` is the only bridge.
 4. `Cargo.lock` is committed. Releases now run on `v*` tags (or manual dispatch)
    instead of every `master` push.
-5. Unsupported UI is labeled rather than hidden: remote access, NZB, plugins,
-   Discord RPC, ANGLE, and casting.
+5. Unsupported UI is labeled rather than hidden: remote access is functional but has a
+   partial CA UX; NZB, plugins, and ANGLE remain labeled. Discord RPC and Chromecast
+   playback are implemented; cast controls and DLNA are not.
 6. `ROADMAP.md`, `FEATURE_MAP.md`, and `FILES.md` were refreshed against `6.5.65`.
 
 Acceptance: CI fails when a native method is missing; no user-triggered stub resolves
@@ -515,21 +523,33 @@ nothing.
 - Tests: protobuf round-trips, a real TLS echo, and a mock cast device that exercises
   launch + load.
 
-Remaining: `castPlay`/`castClose` command wiring, media metadata/tracks, DLNA
-(SSDP + SOAP), and the interface integration. Note that the vendored
-`interface/src/lib/modules/chromecast.ts` currently uses the browser Presentation
-API, which Tauri webviews do not provide; using native discovery needs an
-interface-level decision (carried patch) rather than only a bridge change.
+**Interface wiring:** `cast_discover`, `cast_play`, and `cast_close` are registered in
+`lib.rs`; `init-bridge.js` forwards discovery events and now also delivers the current
+device snapshot to late subscribers. The bridge maps the UI's `media.contentId` to a
+`cast_play` URL, so the existing player cast button/session screen reaches the native
+backend. The vendored `chromecast.ts` PresentationRequest code remains only as a
+browser/Electron fallback; the Tauri bridge overrides it.
 
-Confirmed in scope after remote access. The upstream implementation is
-`torrent-client/chromecast/` and `torrent-client/dlna/`; both are substantial and
-platform-sensitive, so keep the cast UI disabled until discovery and playback work
-on Windows.
+**Remaining:** pause/seek/stop/status/volume (CASTV2 media namespace), device-reported
+`currentTime`/`duration`/`playerState`, media metadata, audio/subtitle track transport
+(or a documented native-rendering decision), DLNA (SSDP + SOAP), and remote-access
+cast callbacks.
 
-### Phase 8 — Plugins (deferred, 4–8 weeks)
+**Hayase port assessment:** a direct port is not plausible. Hayase’s sender uses the
+browser Presentation API (`interface/src/lib/modules/chromecast.ts`) plus Node
+`torrent-client/chromecast`/`dlna`; Tauri webviews do not provide
+`PresentationRequest`, and Anesa’s backend is Rust. The native CASTV2 slice is the
+correct port path. The upstream custom receiver’s `tracks`/`subtitle` messages are
+also Chromecast-app-specific, so subtitle transport needs a deliberate receiver
+decision.
 
-Deferred until the rest of the app is finished. See §3.4. Upstream reference:
-`electron/src/main/plugins.ts`. If the decision is "custom runtime":
+Keep the cast UI disabled on platforms where discovery does not work, and verify LAN
+playback on Windows before advertising casting as complete.
+
+### Phase 8 — Plugins (deferred, after Phase 9, 4–8 weeks)
+
+Deferred until Phase 9 and the remaining M2 work are done. See §3.4. Upstream
+reference: `electron/src/main/plugins.ts`. If the decision is "custom runtime":
 
 - Rust: `plugin_list/import/delete/popup` manage a plugins directory, validate
   manifests, extract `.zip`/`.crx` safely (path traversal checks), and open a popup
@@ -542,14 +562,25 @@ Deferred until the rest of the app is finished. See §3.4. Upstream reference:
 If the decision is "no third-party plugins": remove the plugin settings UI on desktop
 and keep the existing first-party extension worker.
 
-### Phase 9 — Cleanup and security (ongoing)
+### Phase 9 — Cleanup and security (next backend priority)
+
+**Status: in progress.** Done: `cargo audit`/`pnpm audit`/clippy/dependency-review CI
+gates, bridge contract test, strict external/player URL validation, download/player
+path traversal checks, remote-fetch SSRF guard, infohash validation, and tests for
+each.
+
+Remaining:
 
 - Introduce an `AppError` enum with stable codes; map to `native://error` payloads.
+- Add a DNS-rebinding check in the actual webseed/NZB fetcher (the literal-IP guard
+  exists; hostname resolution checks do not).
+- Move auth tokens from `localStorage` to the OS keychain (`keyring` or Stronghold)
+  with a one-time migration.
 - Add path-traversal and SSRF tests for every command that takes a path or URL.
-- Move auth tokens from `localStorage` to the OS keychain (`keyring` or Stronghold).
-- Add `cargo audit` / `pnpm audit` to CI.
 - Update `documentation/FEATURE_MAP.md`, `FILES.md`, and `DEV_GUIDE.md` when modules
   land.
+
+Phase 8 does not start until these items are closed.
 
 ## 5. Priority matrix
 
@@ -563,9 +594,10 @@ and keep the existing first-party extension worker.
 | Discord RPC | Visible desktop integration | M | Low | P1 (done) |
 | Accent color / updater decision | Polish / trust | S–M | Low | P1 (done) |
 | NZB/NNTP | Usenet playback | XL | High | P2 (scope decision) |
-| Remote access | Mobile/TV playback | XL | High | P2 (in scope) |
-| Casting | TV playback | XL | High | P3 (in scope, after remote access) |
-| Plugins | Extension ecosystem | XL | High | P3 (deferred) |
+| Remote access | Mobile/TV playback | XL | High | P2 (core landed; finish UX/callbacks) |
+| Casting | TV playback | XL | High | P2 (Chromecast core landed; finish controls/metadata/DLNA) |
+| Phase 9 cleanup/security | Trust, maintainability | M | Medium | P1 (next) |
+| Plugins (Phase 8) | Extension ecosystem | XL | High | P3 (deferred until Phase 9/M2) |
 
 ## 6. Next sprint (after Phase 0)
 
@@ -601,6 +633,9 @@ fail clearly.
    removed from the UI in `chore/contract-cleanup`; `unsafeUseInternalALAPI` stays as
    an explicit rejecting stub in `init-bridge.js`. Revisit only if cookie/CSRF access
    becomes available or a validated proxy route is designed.
-8. **Casting**: Chromecast remains in scope (Phase 7), ported from the Hayase
-   `electron`/`interface` implementation. Do not remove casting-related contract
-   entries as "dead" without checking this phase.
+8. **Casting**: Chromecast remains in scope (Phase 7). A direct Hayase port is not
+   plausible because the UI sender uses the browser Presentation API and the backend
+   lives in Node `torrent-client`; continue the native Rust CASTV2 implementation,
+   then decide on DLNA. Do not remove casting-related contract entries as "dead".
+9. **Phase ordering (2026-12-06)**: Phase 9 cleanup/security is prioritized before
+   Phase 8 plugins. Remaining M2 dub/sub and notification work sits between them.

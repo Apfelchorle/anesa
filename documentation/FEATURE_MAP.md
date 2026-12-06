@@ -1,7 +1,7 @@
 # Anesa Feature Map
 
 Reference map of the codebase: features, key files, and current status.
-Last verified: 2026-12-04 against interface `6.5.68` (`feat/anesa-parity-webseed-discord`, Phase 3 + Discord RPC + player small wins).
+Last verified: 2026-12-06 against PR #37 and the published `v6.5.68` release.
 
 Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
@@ -28,13 +28,13 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Auth shared | `auth/client.ts`, `auth/index.ts`, `auth/local.ts`, `auth/util.ts` | |
 | Search modal | `interface/src/lib/components/SearchModal.svelte` | |
 | Anime detail page | `routes/app/anime/[id]/*` | cover, banner, episodes, threads |
-| Schedule | `routes/app/schedule/+page.svelte` | seasonal schedule only; no sub/dub feeds |
+| Schedule | `routes/app/schedule/+page.svelte` | seasonal schedule only; no dub dates |
 | Home | `routes/app/home/+page.svelte` | hardcoded sections |
 | Tracking lists | via AniList client | list editor, auto-mark completed (partial) |
 | Image search | `routes/app/search/+page.svelte`, `lib/utils.ts` | trace.moe wired into search |
-| Dub/sub tracking | not implemented | Shiru parity gap; provider-neutral design required |
-| Prefer Dubs | not implemented | Shiru parity gap |
-| Notifications / release feeds | not implemented | no notification subsystem |
+| Dub/sub tracking | not implemented | provider-neutral design in `DUB_SUB_NOTIFICATIONS.md` |
+| Prefer Dubs | not implemented | M2 slice B |
+| Release notifications | ⚠️ sub-only in-app feed | `modules/notifications.ts`, `NotificationCenter.svelte`; 15-minute foreground poll, read state, dedupe, no OS/batching/filters/dub |
 
 ## 3. Torrent client
 
@@ -72,7 +72,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Keybinds | `player/keybinds.svelte`, `player/maps.ts` | drag-and-drop, in-player only |
 | Volume | `player/volume.svelte`, `player/player.svelte`, `bunny/audioOutput.ts` | Web Audio boost up to 200% |
 | External player | `player/externalplayer.svelte`, `commands.rs` (`spawn_player`) | mpv/VLC |
-| Cast | `player/castplayer.svelte`, `chromecast.ts` | frontend UI only; backend stub |
+| Cast | `player/castplayer.svelte`, `chromecast.ts`, `src-tauri/src/cast/*` | ⚠️ Chromecast mDNS + CASTV2 play/stop; no pause/seek/status/metadata/DLNA; PresentationRequest is fallback only |
 | Stats | `player/statsfornerds.svelte` | |
 | Resolver | `player/resolver.ts` | AniDB episode mapping TODO |
 
@@ -106,8 +106,8 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Layout/nav | `settings/+layout.svelte`, `SettingsNav.svelte` | |
 | Main | `settings/+page.svelte` | redirects to player on md |
 | Player | `settings/player/+page.svelte` | autoplay, skip filler, subtitles, volume |
-| Client | `settings/client/+page.svelte` | download dir, speed limits; remote access and NZB labeled unsupported |
-| Interface | `settings/interface/+page.svelte` | themes, Discord RPC enabled; ANGLE labeled unsupported |
+| Client | `settings/client/+page.svelte` | download dir, speed limits, remote access, NZB; remote host core landed (CA UX/callbacks remain), NZB unsupported |
+| Interface | `settings/interface/+page.svelte` | themes, Discord RPC, release-notification toggle; ANGLE labeled unsupported |
 | Extensions | `settings/extensions/+page.svelte` | |
 | Plugins | `settings/plugins/+page.svelte` | labeled unsupported |
 | Accounts | `settings/accounts/+page.svelte` | AniList/MAL/Kitsu/SIMKL |
@@ -147,9 +147,10 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Navigate | `navigate.ts` | dragScroll, keywrap |
 | Idle | `idle.ts` | IdleDetector (non-standard API) |
 | Online | `online.ts` | |
-| Remote | `remote.ts` | frontend client for remote hosts; host backend missing |
+| Remote | `remote.ts` | frontend client; host core in `src-tauri/src/remote/*` (CA UX/callbacks remain) |
 | Gamepad | `gamepad.ts` | |
-| Chromecast | `chromecast.ts` | browser presentation API only |
+| Chromecast | `chromecast.ts` | PresentationRequest fallback; Tauri bridge/native CASTV2 is primary |
+| Notifications | `notifications.ts` | AniList sub release feed, persisted read state, dedupe, foreground poll |
 | GeoIP | `geoip/*` | |
 | Update | `update.ts` | checkUpdate |
 | Watch progress | `watchProgress.ts` | |
@@ -159,14 +160,16 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 
 | Module | File | Notes |
 |---|---|---|
-| Commands | `commands.rs` | Tauri command surface (includes Discord RPC + HTTP webseed commands) |
+| Commands | `commands.rs` | Tauri command surface (includes Discord RPC, HTTP webseed, and cast commands) |
+| Cast | `cast/*` | mDNS discovery, CASTV2 transport/session, `cast_discover`/`cast_play`/`cast_close` |
 | Discord RPC | `discord.rs` | dedicated IPC thread, 2 s debounce, reconnect/backoff |
 | Events | `events.rs` | |
 | Macros | `macros.rs` | `warn_once!` for intentionally unsupported commands |
 | Player state | `player.rs` | |
 | Protocol | `protocol.rs` | deep links |
 | Proxy | `proxy.rs` | CORS proxy + AniList session |
-| Security | `security.rs` | URL validation, host allowlist |
+| Remote | `remote/*` | abslink protocol, TLS/CA, mDNS/NAT, HTTPS server, torrent API |
+| Security | `security.rs` | URL validation, host allowlist, path/SSRF guards |
 | Settings | `settings.rs` | `AppSettings`, migration |
 | Net | `net/*` | DoH, dynamic CORS, NAT, incoming probe |
 | Torrent | `torrent/*` | rqbit, source overlay (`source/*`), library, media, stream_server, subtitles, ebml, scrape |
@@ -176,12 +179,12 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 ## 13. Remaining gaps vs Shiru
 
 - Dub/sub tracking + Prefer Dubs + audio labels
-- Release notifications + sub/dub feeds
+- Notification polish: OS notifications, batching, filters, dub dates, tray badge
 - Multiple profiles
 - Custom home sections + RSS
 - File manager / manual re-identify
 - Offline media mode
-- NZB, remote access, casting, plugins
+- NZB; remote-access CA UX/callbacks; cast controls/metadata/DLNA; plugins (Phase 8, deferred)
 - Mobile/TV
 
 ## 14. Tech debt / TODOs
@@ -191,8 +194,8 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 - `anilist/urql-client.ts` custom lists
 - `extensions/storage.ts` storage flag
 - `player/mediahandler.svelte` full-file read is inefficient but safe
-- Frontend unit tests are missing
-- Clippy and dependency audits are not CI gates yet
+- Unit tests cover images, watch progress, and release notifications; expand around M2/casting
+- `AppError` and keychain-backed auth tokens remain Phase 9 work
 
 ---
 

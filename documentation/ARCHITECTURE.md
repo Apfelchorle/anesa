@@ -27,6 +27,8 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | `protocol.rs` | Deep-link protocol (`hayase://` + `anesa://` alias; `hayase://` kept for OAuth redirects). |
 | `security.rs` | Path/URL/hash validation + host allowlist. |
 | `settings.rs` | App settings persistence. |
+| `cast/` | `chromecast.rs`, `castv2.rs`, `session.rs`: mDNS discovery, CASTV2 transport, receiver launch/load/close, device sessions. |
+| `remote/` | `crypto.rs`, `channel.rs`, `dispatch.rs`, `auth.rs`, `tls.rs`, `server.rs`, `mdns.rs`, `advertise.rs`, `api.rs`, `host.rs`, `ratelimit.rs`: remote-access host protocol, TLS/CA, discovery, torrent API. |
 | `torrent/mod.rs` | `TorrentBackend` trait, shared types, `StubTorrentBackend` fallback. |
 | `torrent/rqbit.rs` | librqbit engine implementation. |
 | `torrent/scrape.rs` | HTTP (BEP 48) + UDP (BEP 15) tracker scrape. |
@@ -55,7 +57,9 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | `lib/modules/irc` | Global IRC chat. |
 | `lib/modules/w2g` | Watch Together P2P. |
 | `lib/modules/settings` | Settings store. |
-| `lib/components/ui/player` | Player + subtitles (JASSUB). |
+| `lib/modules/notifications` | AniList release feed, persisted notifications, read state, dedupe. |
+| `lib/components/ui/sidebar/NotificationCenter.svelte` | Notification panel, unread badge, read/clear actions. |
+| `lib/components/ui/player` | Player + subtitles (JASSUB) and cast session UI. |
 | `lib/components/ui/torrentclient` | Torrent client UI. |
 
 ## Key data flows
@@ -78,7 +82,26 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 
 ### Global chat
 1. Frontend connects to `irc.hybridirc.com:7002` (TLS) via `@thaunknown/web-irc`.
-2. Channel `#hayase-4e63ad915`. AniList-linked identity. (`productName` is still `Hayase`; rebrand to Anesa deferred.)
+2. Channel `#hayase-4e63ad915`. AniList-linked identity. The channel name is retained
+   until a replacement community channel exists; the product name is now `Anesa`.
+
+### Release notifications
+1. `startReleaseFeed()` subscribes to the AniList `UserLists` cache and polls
+   `network-only` every 15 minutes while the app is visible and online.
+2. `buildReleaseNotifications()` derives the latest aired, unwatched weekly episode
+   from `nextAiringEpisode`; `mergeNotifications()` dedupes by
+   `mediaId:episode:sub` and preserves read state.
+3. `NotificationCenter.svelte` renders the persisted list and exposes mark-one/all-read
+   and clear actions; the sidebar bell shows the unread count.
+
+### Casting
+1. `native.getDisplays()` invokes `cast_discover`; the backend browses
+   `_googlecast._tcp.local.` and emits `native://displays` plus a current snapshot.
+2. Selecting a display calls `native.castPlay(host, hash, id, media)`; the bridge maps
+   `media.contentId` to `cast_play`, and `Sessions::play` launches `CC1AD845` and sends
+   a CASTV2 `LOAD`.
+3. `cast_close` stops the receiver and forgets the session. Status/pause/seek and
+   DLNA are not implemented yet.
 
 ## File index
 

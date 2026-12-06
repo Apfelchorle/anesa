@@ -1,139 +1,154 @@
 # Anesa — next moves
 
-Updated 2026-12-05 against `master` (`d963615`). Detailed work breakdowns, file
+Updated 2026-12-06 against PR #37 (`fix/issue-36-tailwind-v4-ui`), `master`
+(`970250e`), and the published `v6.5.68` release. Detailed work breakdowns, file
 references, PR sequencing, and acceptance checks are in
 [`documentation/IMPLEMENTATION_PLAN.md`](documentation/IMPLEMENTATION_PLAN.md).
 
 | Repo | HEAD | Role |
 |---|---|---|
-| `anesa` (private) | `d963615` master | Tauri 2 + Rust port; Phases 0–3, Discord RPC, casting, and Phase 5 polish merged |
-| `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; identical commit to the vendored `anesa/interface` |
+| `anesa` (private) | `master` `970250e`; PR #37 branch | Tauri 2 + Rust port; Phases 0–3, Discord RPC, casting core, remote-access core, Phase 5 polish |
+| `interface` | `58ddd88a` (`6.5.68`) | Upstream SvelteKit UI; vendored into `anesa/interface` |
 | `electron` | `9bdd15b` | Backend behavior reference (`BACKEND_PARITY_PLAN.md`) |
-| `torrent-client` | `main` | Reference for HTTP webseeds and future Phase 4 NZB (`webseed/nzb.ts`) |
+| `torrent-client` | `main` | Reference for HTTP webseeds, Chromecast/DLNA, and future Phase 4 NZB |
 
 Anesa is **not** a GitHub fork of Hayase — it is an independent Tauri port that vendors
 `interface/`. Upstream UI updates must be ported manually; `electron` and
 `torrent-client` are behavior references, not merge sources.
 
-## State check — 2026-12-05
+## State check — 2026-12-06
 
-- **The 2026-12-05 Dependabot batch is cleared.** Merged: `checkout` 7,
-  `upload-artifact` 7, `tauri-action` 1, `base64` 0.23, `tower-http` 0.7,
-  `sysinfo` 0.40, `zbus` 6, `tailwind-variants` 4, `jsdom` 31,
-  `bittorrent-tracker` 11, the `interface` minor/patch group, and the Tailwind CSS 4
-  migration (#34; Dependabot #32 closed as superseded). Node is pinned to `22.23.5`
-  in `ci.yml` and `release.yml` because jsdom 31 requires ≥ 22.22.2.
-- **`bittorrent-tracker` 11 risk accepted:** it keeps `ip@2.0.1`
-  (GHSA-2p57-rm9w-gvfp) transitively. Only the client WebSocket tracker is bundled;
-  the advisory is in the tracker-server UDP parser's `isPublic()`, which is never
-  imported. Rationale recorded on #31.
-- **Release verification is deferred by request.** `#13` set `bundle.targets` to
-  `"all"`, added `scripts/version.mjs`, and gated releases on CI, but no `v6.5.68`
-  tag or draft release has been produced yet. When resumed: dispatch `Release`,
-  confirm `.deb`/AppImage/`.rpm`, NSIS/`.msi`, and `.dmg`/`.app.tar.gz` in the draft,
-  smoke-test Windows, then publish.
-- **Versioning is now single-source:** app version `6.5.68` lives in `package.json`,
-  `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `Cargo.lock`;
-  `interface/package.json` tracks the upstream interface version independently.
-- **CI is fully gated:** clippy, `cargo audit`, `pnpm audit`, dependency review,
-  frontend unit tests, and Dependabot are all in place; no open CI gaps.
-- **Dead contract methods remain:** `transparency`, `setExperimentalGPU`, and
-  `updateToNewEndpoint` are logged stubs; `unsafeUseInternalALAPI` rejects. They are
-  dead in Electron's preload too.
+- **Release `v6.5.68` is published.** GitHub lists Linux (`.deb`, AppImage, `.rpm`),
+  Windows (NSIS, `.msi`), and macOS x64/arm64 (`.dmg`, `.app.tar.gz`) assets. The
+  earlier “verification deferred” note is obsolete.
+- **Tailwind v4 regressions are fixed on PR #37.** All seven issue #36 regressions,
+  the three transform regressions, and the v3 parity follow-up are on
+  `fix/issue-36-tailwind-v4-ui`. Verification after the final slice:
+  `pnpm run check` 0 errors / 141 warnings, lint clean, 17/17 unit tests, production
+  build succeeds. The PR is intentionally **unmerged**.
+- **Branch cleanup is done.** Nine stale remote branches were deleted
+  (`chore/*`, `dependabot/*`, `docs/dub-sub-notifications`, `feat/casting-chromecast`,
+  `feat/remote-access-protocol`). Only `master` and the PR branch remain.
+- **Notification center first slice is implemented.** AniList sub-only release feed,
+  persisted read state, dedupe key `mediaId:episode:sub`, 15-minute foreground poll,
+  bell + unread badge in the sidebar, and a `releaseNotifications` setting. No OS
+  notifications, batching, list-status filters, dub dates, or tray badge yet.
+- **Casting is partial, not a stub.** Native mDNS discovery, CASTV2 transport,
+  receiver launch, media `LOAD`, session close, Tauri commands, bridge wiring, and the
+  player UI exist. Pause/seek/status, metadata/tracks/subtitles, and DLNA remain.
+- **Phase 9 is the next backend priority; Phase 8 plugins stay deferred.**
+- **Docs were re-verified** against code and the release. Stale claims (casting stub,
+  release deferred, missing tests/audits) were corrected.
 
-## Move 1 — Release pipeline and versioning (done; verification deferred)
+## Move 1 — Finish and review PR #37 (in progress, do not merge yet)
 
-PR `#13` set `bundle.targets` to `"all"`, aligned the app version to `6.5.68`, added
-`scripts/version.mjs` (`version:check` / `version:set`), made `ci.yml` reusable,
-gated `release.yml` on CI, pinned Node `22.19.0`, verified tag/version matches, and
-uploaded bundle artifacts. The release checklist is in `DEV_GUIDE.md`.
+PR [#37](https://github.com/Apfelchorle/anesa/pull/37) is the single delivery vehicle
+for the Tailwind parity work and the notification-center slice.
 
-Verification (dispatch a release, inspect the draft, smoke-test Windows, publish) is
-explicitly deferred. Do not tag `v6.5.68` until that check is resumed.
+1. Keep the branch green: `sync`, lint, `gql:check`, `check`, unit tests, build, and
+   `node src-tauri/tests/bridge-shim.mjs`.
+2. Review the diff for accidental v3/v4 spacing or transition overrides. Do not add a
+   custom `space-x/y` utility: Tailwind still emits its own rule and flex-column
+   spacing doubles.
+3. Update the PR body with the final verification block and the notification/casting
+   scope.
+4. **Do not merge** until the user explicitly asks. Platform/GUI smoke tests remain
+   unverified in this environment.
 
-## Move 2 — CI, supply-chain and test hardening (done)
+## Move 2 — Phase 9 cleanup and security first (M, next backend track)
 
-From `CI_IMPROVEMENTS.md` and `ROADMAP.md` §2.D–E. All four items are in place:
+Phase 9 now precedes Phase 8. Phase 8 (plugins) stays deferred.
 
-1. Clippy gate and dead-code cleanup (PR `#14`).
-2. `cargo audit` and `pnpm audit` jobs, `.github/dependabot.yml` for Cargo, npm, and
-   GitHub Actions, and the dependency-review action on PRs.
-3. `cross-spawn` override plus the 2026-12-05 Dependabot batch (see State check).
-4. Vitest suites (`images.ts`, `watchProgress.ts`) run in `ci.yml`.
+1. Introduce an `AppError` enum with stable codes and map it to `native://error`
+   payloads; replace ad-hoc `String` errors incrementally.
+2. Move provider auth tokens from `localStorage` to the OS keychain (`keyring` or
+   Stronghold), with a one-time migration.
+3. Add path-traversal and SSRF tests for every command that accepts a path or URL;
+   add a DNS-rebinding check to the webseed/NZB fetcher.
+4. Keep `cargo audit`, `pnpm audit`, clippy, dependency review, and the bridge-shim
+   contract test required in CI.
+5. Update `FEATURE_MAP.md`, `FILES.md`, and `DEV_GUIDE.md` as modules land.
 
-Acceptance met: CI blocks on lint/type/build, tests, clippy, and audits; Dependabot
-PRs open and pass.
+Acceptance: no unclassified user-facing native errors, no plaintext tokens at rest,
+and security tests cover the command surface.
 
-## Move 3 — Native contract cleanup and AniList API decision (S)
+## Move 3 — Finish M2: dub/sub + notifications (M/L)
 
-From `BACKEND_PARITY_PLAN.md` §4 Phase 5 and `ROADMAP.md` §2.E.
+The design is in [`documentation/DUB_SUB_NOTIFICATIONS.md`](documentation/DUB_SUB_NOTIFICATIONS.md).
 
-1. Remove `transparency`, `setExperimentalGPU`, and `updateToNewEndpoint` from the
-   `native` contract and `init-bridge.js` (keeping the bridge-shim contract test
-   honest), or keep explicit unsupported stubs with a tracking issue. Do not leave
-   silent no-ops.
-2. Decide `unsafeUseInternalALAPI`: implement it as a validated Rust proxy route
-   (Electron relaunches with `--use-internal-al-api`), or remove the setting. If the
-   setting is removed, record it as a carried interface patch for future upstream
-   syncs.
-3. Keep the `hayase://` alias for OAuth; `anesa://` is already registered.
+1. **Audio progress (A):** add `audioProgress` store with migration from
+   `watchProgress`; tests for per-audio updates and monotonic progress.
+2. **Classification + Prefer Dubs (B):** classify `native.tracks()` output, label
+   Japanese/English/etc., add `preferDubs`, persist a per-series audio preference,
+   and update the player precedence.
+3. **Provider adapters (C):** AniList first, then MAL/Kitsu/SIMKL; never regress a
+   provider entry; `effectiveEpisode = max(sub, dub)`; offline write queue.
+4. **Feed adapter (D):** replace the `nextAiringEpisode` heuristic with a cached
+   per-media airing schedule if rate limits allow; keep the licensed dub adapter
+   disabled until a source is confirmed.
+5. **Notification polish (E/F):** OS notifications via `tauri-plugin-notification`,
+   batching per media, list-status/sub-dub/hentai filters, tray badge, and tests.
 
-Acceptance: no dead contract entries remain without an explicit decision.
+Acceptance: independent sub/dub progress round-trips through AniList, Prefer Dubs
+selects the right track, and notifications dedupe against watched episodes.
 
-## Move 4 — Dub/sub + notifications design spike (M, product)
+## Move 4 — Casting completion (L)
 
-The highest UX differentiator and the next milestone after M1 (`ROADMAP.md` §2.A and
-§3 M2).
+Directly porting Hayase’s casting is **not plausible**: Hayase uses the browser
+Presentation API plus Node `torrent-client/chromecast`/`dlna`. Tauri webviews do not
+provide PresentationRequest, and Anesa’s backend is Rust. The native CASTV2 slice is
+the correct port path.
 
-1. Define a provider-neutral progress model for AniList, MAL, Kitsu, and SIMKL:
-   separate sub/dub progress, `Prefer Dubs`, and audio-track labels.
-2. Choose the dub/release feed source (mirror MAL-Dubs/AniSchedule vs. first-party)
-   and document licensing/maintenance constraints.
-3. Design release notifications: in-app tray, OS notifications, batching, dedupe,
-   read state, and sub/dub/hentai filters.
-4. Deliver a design doc plus an implementation breakdown; follow with profiles,
-   custom home sections/RSS, and the generalized file manager.
+1. Add CASTV2 media commands and status: `PAUSE`, `PLAY`, `SEEK`, `STOP`,
+   `GET_STATUS`; parse `currentTime`, `duration`, `playerState`, and volume.
+2. Emit session status to the UI and replace the local elapsed timer with device
+   state; add pause/seek controls to `castplayer.svelte`.
+3. Send media metadata (title, poster, episode) in `LOAD`; decide whether to port the
+   custom tracks/subtitles namespace or keep native rendering only.
+4. Re-test discovery snapshots, session reuse, close/teardown, and LAN URLs on
+   Windows. Keep DLNA separate; it is SSDP + SOAP and not a direct CASTV2 extension.
+5. Leave the cast UI disabled on platforms where discovery does not work.
 
-Acceptance: a reviewed design doc with schema and open questions, ready to implement.
+Acceptance: a Chromecast on the LAN plays an episode from the Anesa stream URL and
+the UI reflects real playback state; DLNA is either implemented or clearly marked
+unsupported.
 
 ## Move 5 — Phase 4 NZB/NNTP decision gate (XL)
 
 Usenet remains a product decision, not an implementation gap. If in scope, port
-`torrent-client/webseed/nzb.ts` behavior behind the existing `FileSource` overlay:
-NZB XML/gzip parser, pooled TLS NNTP client, yEnc decode, segment index, and
-`create_nzb` (3–5 weeks). If not in scope, remove or keep labeling the NZB settings
-and close the gate.
+`torrent-client/webseed/nzb.ts` behind the existing `FileSource` overlay (parser,
+pooled TLS NNTP, yEnc, segment index, `create_nzb`). If not, remove or keep labeling
+the NZB settings and close the gate.
 
-Do not start Phase 6 remote access before this decision if Usenet is expected soon,
-because both are XL and share the source/network layers.
+## Move 6 — Phase 6 remote access completion (L)
 
-## Move 6 — Phase 6 remote access (L, 4–6 weeks)
+The protocol core, TLS, mDNS/NAT, server, API surface, and remote subtitle callbacks
+have landed. Remaining: CA installation UX, error subscriptions, casting callbacks
+over the remote channel, and Windows firewall testing.
 
-If NZB is declined or deferred, start the confirmed in-scope remote-access work:
-HTTP/2 TLS server with per-install CA, mDNS, NAT-PMP/UPnP, and the `abslink` channel
-matching `interface/src/lib/modules/remote.ts`. Phase 7 casting follows.
+## Move 7 — Rebrand tail (S, ongoing)
 
-## Move 7 — Desktop verification and rebrand tail (S, ongoing)
+See [`documentation/REBRAND_PLAN.md`](documentation/REBRAND_PLAN.md).
 
-1. Manual checks on Windows first, then macOS/Linux: peerless HTTP webseed play/seek,
-   bad-URL/auth errors, Discord IPC against a running client, OS accent color,
-   `anesa://` OAuth redirect, tray, and the release-page updater flow. These cannot be
-   verified in this Linux/no-GUI environment.
-2. Finish the rebrand in a separate PR: `productName`, window titles, IRC channel
-   naming, user agent, and remaining `Hayase` strings; keep `hayase://` registered.
-3. Decide whether volume boost should stay at 2× (current docs) or return to 3× (the
-   earlier plan); align `ROADMAP.md` and the implementation.
+1. Interim user-facing name is **Anesa**: `productName`, window title, tray, app
+   `<title>`, user agent, tracker client name, package descriptions, and release name.
+2. Keep `hayase://` registered for OAuth compatibility; keep the bundle identifier
+   `com.github.apfelchorle.anesa`.
+3. Keep `hayase.ani.zip` referer and `hayase.local` mDNS names — they are external
+   protocol/service requirements, not branding.
+4. Defer the IRC channel rename until a replacement channel exists.
+5. Pick a final name from the candidate list before changing package/artifact names
+   again.
 
-## Recommended order (release verification skipped)
+## Recommended order
 
-1. **Move 3** (`chore/contract-cleanup`): small, removes a dead user-facing setting,
-   and settles the internal-AniList question before more native surface is touched.
-2. **Move 4** (`docs/dub-sub-notifications`) as a design spike, in parallel with
-   Move 3. It needs no release artifacts.
-3. **Move 5** NZB go/no-go decision. If declined or deferred, start **Move 6** remote
-   access.
-4. **Move 7** manual platform checks and rebrand tail continue alongside; the release
-   checks wait until release verification is resumed.
+1. **PR #37** — keep green, update body, await explicit merge approval.
+2. **Move 2 (Phase 9)** — small, reduces risk before more feature surface.
+3. **Move 3 (M2)** — highest user-facing differentiator.
+4. **Move 4 (casting)** and **Move 6 (remote access)** in parallel where platform
+   testing is available.
+5. **Move 5 (NZB)** decision before committing to either XL track.
+6. **Move 7 (rebrand)** alongside; do not block feature work on the final name.
 
-Parallel tracks: 3 and 4 can run together; 5/6 are the large feature tracks. Keep each
-PR single-purpose.
+Parallel tracks: docs/rebrand can run anytime; Phase 9 and M2 should not touch the
+same Rust modules. Keep each PR single-purpose.
