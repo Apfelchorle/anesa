@@ -518,18 +518,23 @@ fixture server is added.
 
 See [`REBRAND_PLAN.md`](REBRAND_PLAN.md) for candidates, inventory, and phasing. The
 interim user-facing name is **Anesa**; keep `hayase://` registered for OAuth and keep
-the bundle identifier `com.github.apfelchorle.anesa`. In the rebrand PR, update:
+the bundle identifier `com.github.apfelchorle.anesa`.
 
-- `productName` and bundle descriptions (done in the first tail slice: Anesa)
-- window title, tray menu/tooltip, app `<title>`
-- user-agent, tracker client name, network labels
-- release name in `release.yml`
-- README/feature text and screenshots
-- IRC channel `#hayase-4e63ad915` — **defer** until a replacement channel exists
-- `localStorage` keys — **do not rename without a migration**
+Applied on PR #37: `productName`, bundle descriptions, window title, tray
+menu/tooltip, app `<title>`, user agent, tracker client name, NAT label, release name,
+safe settings/error strings, and the rebrand plan itself.
 
-Do not bundle this with webseed, casting, or remote-access work. Keep the
-`hayase.ani.zip` referer and `hayase.local` mDNS name: they are external protocol
+Remaining in the rebrand track:
+
+- README/feature prose and screenshots that still show Hayase branding.
+- OAuth app names and redirect URIs; add `anesa://` as the preferred alias while
+  keeping `hayase://`.
+- IRC channel `#hayase-4e63ad915` — **defer** until a replacement channel exists.
+- `localStorage` keys — **do not rename without a migration**.
+- Final name choice, icon/wordmark, installer/package names, and download pages.
+
+Do not bundle future rebrand work with webseed, casting, or remote-access work. Keep
+the `hayase.ani.zip` referer and `hayase.local` mDNS name: they are external protocol
 requirements, not branding.
 
 ### 7.3 Volume-boost decision
@@ -541,7 +546,7 @@ implementation agree. Revisit only if clipping tests justify a change.
 
 | Order | Branch | Scope | Est. | Depends on |
 |---|---|---|---|---|
-| — | `fix/issue-36-tailwind-v4-ui` (PR #37) | Tailwind v4 parity + notification-center slice | done, unmerged | — |
+| — | `fix/issue-36-tailwind-v4-ui` (PR #37) | Tailwind v4 parity + notification center + interim Anesa branding + docs refresh | done, unmerged | — |
 | 1 | `chore/phase-9-*` | AppError, keychain, hardening tests | 2–4 d | PR #37 |
 | 2 | `feat/audio-progress` | M2 A/B: audioProgress, classification, Prefer Dubs | 2–4 d | PR #37 |
 | 3 | `feat/provider-progress` | M2 C: provider adapters/conflict policy | 2–3 d | audio-progress |
@@ -551,7 +556,7 @@ implementation agree. Revisit only if clipping tests justify a change.
 | 7 | `feat/casting-dlna` | DLNA discovery/transport (or explicitly unsupported) | 1–2 w | casting-controls |
 | 8 | `feat/remote-*` | CA UX, error/casting callbacks, firewall testing | 1–2 w | Phase 9 |
 | 9 | `feat/nzb-*` **or** close gate | Phase 4 only if the product decision is yes | 3–5 w | decision |
-| 10 | `chore/rebrand-tail` | interim Anesa name + final-name switch later | 1–2 d | name choice |
+| 10 | `chore/rebrand-tail` | final-name decision, brand assets, artifact rename (interim Anesa already on PR #37) | 1–2 d | name choice |
 
 Parallel tracks: Phase 9 and M2 should not touch the same Rust modules; casting and
 remote-access callbacks overlap and should be sequenced. Keep each PR single-purpose.
