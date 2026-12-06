@@ -5,6 +5,7 @@
   import { BannerImage } from '../banner'
   import { Button } from '../button'
 
+  import NotificationCenter from './NotificationCenter.svelte'
   import SidebarButton from './SidebarButton.svelte'
 
   import { page } from '#lib/app-state'
@@ -69,21 +70,7 @@
 <SidebarButton href='/#/app/client' class='animated-icon' {size}>
   <Download size={18} />
 </SidebarButton>
-
-<!-- <Dialog.Root portal='#root' >
-  <Dialog.Trigger asChild let:builder>
-    <Button variant='ghost' class='animated-icon px-2 w-10 relative md:pl-4 md:w-12 md:rounded-l-none hidden md:flex' builders={[builder]}>
-      <Newspaper size={18} />
-      <span class='inline-flex size-2 top-1 right-1 absolute rounded-full bg-red-500' />
-    </Button>
-  </Dialog.Trigger>
-  <Dialog.Content class='max-w-5xl flex flex-col !w-[500px]'>
-    <Dialog.Title class='font-bold text-2xl'>News</Dialog.Title>
-    <Dialog.Description>
-      Hayase's Discord server is now publicly available!<br /><br />If you want to recieve news and updates about the app you can join via the invite link on the official website.
-    </Dialog.Description>
-  </Dialog.Content>
-</Dialog.Root> -->
+<NotificationCenter {size} />
 <Button variant='ghost' {size} on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} class='contain-strict px-2 w-full relative mt-auto select:!bg-transparent text-[#fa68b6] select:text-[#fa68b6] md:pl-4 md:w-12 md:rounded-l-none'>
   <Heart size={18} fill='currentColor' class={cn('drop-shadow-[0_0_0.55rem_#fa68b6aa]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />
 </Button>
