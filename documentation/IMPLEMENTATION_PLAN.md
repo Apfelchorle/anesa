@@ -109,9 +109,10 @@ passes; a tag-triggered run creates a release whose tag matches the app version.
 
 ## 2. CI, supply chain, and tests
 
-**Status (2026-12-06): done.** Clippy, `cargo audit`, `pnpm audit`, dependency review,
-the `cross-spawn` override, and Vitest are wired; the cleanup branches were merged and
-deleted. Remaining test expansion is tracked under M2/casting.
+**Status (2026-12-06): done.** Clippy, dependency review, the `cross-spawn` override,
+and Vitest are wired; dependency audits are wired but still non-blocking. The cleanup
+branches were merged and deleted. Remaining test expansion is tracked under
+M2/casting.
 
 **Historical branches:** `chore/clippy-cleanup`, `chore/ci-hardening`, `chore/vitest` ·
 **Size:** S/M (2–4 days)
@@ -487,8 +488,8 @@ Phase 9 runs before Phase 8 plugins.
 2. OS-keychain auth-token storage with migration from `localStorage`.
 3. DNS-rebinding defense in the webseed/NZB fetcher; path/SSRF tests for every
    path/URL command.
-4. Keep clippy, `cargo audit`, `pnpm audit`, dependency review, and the bridge-shim
-   contract test required.
+4. Keep clippy, dependency review, and the bridge-shim contract test required; keep
+   the audit jobs green and make them blocking once advisories are triaged.
 5. Docs updates as modules land.
 
 Acceptance: classified errors, no plaintext tokens at rest, and security tests cover

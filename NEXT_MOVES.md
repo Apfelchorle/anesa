@@ -65,8 +65,9 @@ Phase 9 now precedes Phase 8. Phase 8 (plugins) stays deferred.
    Stronghold), with a one-time migration.
 3. Add path-traversal and SSRF tests for every command that accepts a path or URL;
    add a DNS-rebinding check to the webseed/NZB fetcher.
-4. Keep `cargo audit`, `pnpm audit`, clippy, dependency review, and the bridge-shim
-   contract test required in CI.
+4. Keep clippy, dependency review, and the bridge-shim contract test required; keep
+   the `cargo audit`/`pnpm audit` jobs green, then make them blocking after advisory
+   triage.
 5. Update `FEATURE_MAP.md`, `FILES.md`, and `DEV_GUIDE.md` as modules land.
 
 Acceptance: no unclassified user-facing native errors, no plaintext tokens at rest,

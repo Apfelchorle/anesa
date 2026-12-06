@@ -229,8 +229,8 @@ Implemented:
 
 1. `.github/workflows/ci.yml` runs frontend `lint`, `gql:check`, `check`, and `build`,
    the bridge-shim test, `cargo fmt --check`, and `cargo test --lib` on every pull
-   request. Clippy and dependency audits remain follow-ups; do not use
-   `clippy -- -D warnings` until the existing warnings are cleaned up.
+   request. Clippy has since landed as a blocking gate; dependency audits are wired
+   but remain non-blocking until the existing advisories are triaged.
 2. `warn_once!` (`src-tauri/src/macros.rs`) logs intentionally unsupported commands
    once per call site. User-triggered stubs (`pluginImport`, `unsafeUseInternalALAPI`,
    `updateToNewEndpoint`) now reject with a clear message; startup-safe stubs log once
@@ -564,10 +564,11 @@ and keep the existing first-party extension worker.
 
 ### Phase 9 — Cleanup and security (next backend priority)
 
-**Status: in progress.** Done: `cargo audit`/`pnpm audit`/clippy/dependency-review CI
-gates, bridge contract test, strict external/player URL validation, download/player
-path traversal checks, remote-fetch SSRF guard, infohash validation, and tests for
-each.
+**Status: in progress.** Done: clippy and dependency-review CI gates, bridge contract
+test, strict external/player URL validation, download/player path traversal checks,
+remote-fetch SSRF guard, infohash validation, and tests for each. The `cargo audit` and
+`pnpm audit` jobs are wired but non-blocking until the existing advisories are
+triaged.
 
 Remaining:
 

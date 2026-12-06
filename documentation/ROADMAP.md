@@ -105,7 +105,8 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 - **D3. Command surface:** keep validating every user-controlled path/hash/URL.
 - **D4. Extension security:** manifest validation, sandboxing, permission model.
 - **D5. Auth tokens:** move from localStorage to the OS keychain.
-- **D6. Dependency audit:** `cargo audit` + `pnpm audit` in CI.
+- **D6. Dependency audit:** `cargo audit` + `pnpm audit` in CI (non-blocking until the
+  existing advisories are triaged).
 - **D7. Updates:** keep "open release page" until a signed updater is implemented.
 - **D8. Navigation guard:** already strict; keep deep links validated.
 
@@ -122,7 +123,8 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 - `mediahandler.svelte` full-file read is inefficient but safe.
 - Frontend unit tests exist but cover only images, watch progress, and release
   notifications; expand around M2 and casting.
-- Clippy and dependency audits are CI gates; keep them required.
+- Clippy is a blocking CI gate; `cargo audit`/`pnpm audit` run non-blocking until the
+  existing advisories are triaged.
 - `AppError` and keychain-backed auth tokens remain open Phase 9 items.
 
 ## 3. Suggested milestones
