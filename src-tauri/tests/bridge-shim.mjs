@@ -17,6 +17,7 @@ const nativeFetch = async () => {
 const invoke = async (cmd, args) => {
   calls.push({ cmd, args })
   if (cmd === 'enable_cors') return ['cdn.example.com']
+  if (cmd === 'cast_discover') return [{ friendlyName: 'Living Room TV', host: 'cast://192.168.1.20' }]
   if (cmd !== 'proxy_fetch') return null
   const body = Buffer.from(JSON.stringify({ ok: true, url: args.request.url })).toString('base64')
   return {
@@ -161,5 +162,10 @@ assert.deepEqual(calls.find(c => c.cmd === 'set_position_state').args, {
 
 await window.native.setPlayBackState('paused')
 assert.deepEqual(calls.find(c => c.cmd === 'set_play_back_state').args, { state: 'paused' })
+
+// Cast discovery delivers the current device snapshot to late subscribers.
+const discovered = []
+await window.native.getDisplays(devices => discovered.push(devices))
+assert.deepEqual(discovered, [[{ friendlyName: 'Living Room TV', host: 'cast://192.168.1.20' }]])
 
 console.log('bridge shim tests passed')
