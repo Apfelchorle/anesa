@@ -92,7 +92,7 @@
 </SettingCard>
 
 <div class='font-weight-bold text-xl font-bold'>Debug Settings</div>
-<SettingCard title='Logging Levels' description='Enable logging of specific parts of the app. These logs are saved to %appdata$/Hayase/logs/main.log or ~/config/Hayase/logs/main.log.'>
+<SettingCard title='Logging Levels' description='Enable logging of specific parts of the app. These logs are saved in the app log directory under %LOCALAPPDATA% on Windows or ~/.local/share on Linux.'>
   <SingleCombo bind:value={$debug} items={debugOpts} class='w-32 shrink-0 border-input border' />
 </SettingCard>
 

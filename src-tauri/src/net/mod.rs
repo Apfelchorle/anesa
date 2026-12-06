@@ -101,7 +101,7 @@ impl HttpClients {
             .connect_timeout(Duration::from_secs(10))
             // Redirects are followed manually so every hop is revalidated.
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent("Hayase/0.1 (+https://github.com/Apfelchorle/anesa)")
+            .user_agent("Anesa/0.1 (+https://github.com/Apfelchorle/anesa)")
             .dns_resolver(resolver.clone())
             .build()
             .map_err(|error| format!("Failed to build proxy HTTP client: {error}"))?;

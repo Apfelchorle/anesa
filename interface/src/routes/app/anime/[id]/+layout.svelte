@@ -45,7 +45,7 @@
 
   function share () {
     native.share({
-      title: `Watch on Hayase - ${media.title?.romaji ?? ''}`,
+      title: `Watch on Anesa - ${media.title?.romaji ?? ''}`,
       text: desc(media),
       url: `https://hayase.watch/anime/${media.id}`
     })

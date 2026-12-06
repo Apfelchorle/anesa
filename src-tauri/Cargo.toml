@@ -1,7 +1,7 @@
 [package]
 name = "hayase-tauri"
 version = "6.5.68"
-description = "Hayase desktop shell (Tauri + Rust)"
+description = "Anesa desktop shell (Tauri + Rust)"
 authors = ["ThaUnknown_"]
 edition = "2021"
 license = "BUSL-1.1"

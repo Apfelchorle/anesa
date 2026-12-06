@@ -14,8 +14,8 @@
   <Logo class='w-52 h-52 object-contain mb-14 shrink-0' />
   <div class='font-bold text-5xl text-center w-full overflow-x-clip flex justify-center'>
     <div class='relative'>
-      Welcome to Hayase
-      <div class='animate-[hearbeat_1.5s_ease-in-out_infinite_alternate] absolute text-lg text-theme right-0 -top-5 xs:-right-20 xs:-top-2 rotate-12'>Previously known as Miru!</div>
+      Welcome to Anesa
+      <div class='animate-[hearbeat_1.5s_ease-in-out_infinite_alternate] absolute text-lg text-theme right-0 -top-5 xs:-right-20 xs:-top-2 rotate-12'>A native anime client</div>
     </div>
   </div>
   <div class='text-muted-foreground pt-3 text-center px-3'>Let's set up your perfect streaming environment.</div>
