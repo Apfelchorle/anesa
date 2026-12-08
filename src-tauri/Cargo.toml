@@ -2,7 +2,7 @@
 name = "hayase-tauri"
 version = "6.5.68"
 description = "Anesa desktop shell (Tauri + Rust)"
-authors = ["ThaUnknown_"]
+authors = ["anes"]
 edition = "2021"
 license = "BUSL-1.1"
 

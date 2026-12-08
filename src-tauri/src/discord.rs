@@ -230,7 +230,7 @@ fn build_activity<'a>(
     };
     let media_url = match media_id {
         Some(id) if details_enabled => format!("https://anilist.co/anime/{id}"),
-        _ => "https://hayase.watch".to_string(),
+        _ => "https://anilist.co/user/unbreaking/".to_string(),
     };
 
     let mut activity = Activity::new()
@@ -244,7 +244,7 @@ fn build_activity<'a>(
                 .large_image(image)
                 .large_text(title)
                 .small_image("logo")
-                .small_text("Watching on Anesa"),
+                .small_text("Watching on anesa"),
         );
 
     if details_enabled {
@@ -262,8 +262,8 @@ fn build_activity<'a>(
     if details_enabled {
         if let Some(id) = media_id {
             activity = activity.buttons(vec![
-                Button::new("Download app", "https://hayase.watch/download"),
-                Button::new("Watch on Hayase", format!("hayase://anime/{id}")),
+                Button::new("Download app", "https://anesa.apfelchorle.workers.dev/#download"),
+                Button::new("Watch on anesa", format!("anesa://anime/{id}")),
             ]);
         }
     }

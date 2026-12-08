@@ -92,7 +92,7 @@ pub fn handle_deep_link<R: Runtime>(app: &AppHandle<R>, raw: &str) {
         "donate" => {
             let _ = app
                 .opener()
-                .open_url("https://github.com/sponsors/ThaUnknown/", None::<String>);
+                .open_url("https://github.com/Apfelchorle", None::<String>);
         }
         "devtools" => {
             if let Some(window) = app.get_webview_window("main") {
