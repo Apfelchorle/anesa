@@ -33,7 +33,7 @@
 		"autoprefixer": "^10.6.2",
 		"bits-ui": "^0.22.0",
 		"cmdk-sv": "^0.0.19",
-		"eslint": "^9.39.5",
+		"eslint": "^10.16.0",
 		"eslint-config-standard-universal": "^1.0.10",
 		"globals": "^17.15.0",
 		"gql.tada": "^1.11.6",
