@@ -31,7 +31,7 @@
 		"@types/semver": "^7.8.0",
 		"@urql/introspection": "^1.2.1",
 		"autoprefixer": "^10.6.2",
-		"bits-ui": "^0.22.0",
+		"bits-ui": "^2.24.0",
 		"cmdk-sv": "^0.0.19",
 		"eslint": "^9.39.5",
 		"eslint-config-standard-universal": "^1.0.10",
