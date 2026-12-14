@@ -9,6 +9,6 @@
   export { className as class }
 </script>
 
-<div class={cn('relative w-64 bg-background text-popover-foreground rounded-md z-50 border p-1 shadow-md focus:outline-none has-[>[data-open=true]]:bg-background/30', className)} {...$$restProps}>
+<div class={cn('relative w-64 bg-background text-popover-foreground rounded-md z-50 border p-1 shadow-md focus:outline-hidden has-[>[data-open=true]]:bg-background/30', className)} {...$$restProps}>
   <slot />
 </div>

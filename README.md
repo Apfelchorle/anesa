@@ -26,6 +26,8 @@ Anesa is a desktop anime media client built on **Tauri 2 + Rust** (backend) and 
 - **Anime tracking**: AniList, Kitsu, MyAnimeList, SIMKL. Search, lists, seasonal schedule, relations, threads.
 - **Torrent client**: add magnets/torrents, file listing, HTTP Range streaming, peer/tracker stats, library persistence, speed limits, download directory management.
 - **Media player**: native HTML5 + MediaBunny fallback, ASS/SSA subtitle rendering via JASSUB, fonts, chapters, PiP, screenshots.
+- **Release notifications**: AniList sub-only release feed with an in-app notification center, read state, and dedupe.
+- **Casting**: Chromecast discovery and play/stop over native CASTV2 (no DLNA or playback controls yet).
 - **Embedded subtitles**: live EBML extraction from the torrent stream (tracks, zlib-compressed, TimestampScale-correct). Works while downloading.
 - **Watch Together (W2G)**: P2P lobby over WebRTC, playback sync, shared chat, invite links.
 - **Global chat**: IRC (`#hayase-4e63ad915` on hybridirc.com), AniList-linked avatars.
@@ -47,7 +49,7 @@ Anesa is a desktop anime media client built on **Tauri 2 + Rust** (backend) and 
 ### Prerequisites
 
 - **Rust** (stable) + `cargo`
-- **Node.js** ≥ 18 + **pnpm**
+- **Node.js** ≥ 22.17 + **pnpm** 10.28
 - **Tauri 2** system dependencies (see [Tauri prerequisites](https://tauri.app/start/prerequisites/))
 
 ### Install & run (dev)
@@ -75,7 +77,8 @@ pnpm tauri build
 
 ```bash
 cd src-tauri && cargo fmt --check && cargo test --lib
-cd interface && pnpm test
+cd interface && pnpm run test          # sync, lint, GraphQL, svelte-check
+cd interface && pnpm run test:unit     # Vitest
 node src-tauri/tests/bridge-shim.mjs
 ```
 

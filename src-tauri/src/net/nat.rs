@@ -74,7 +74,7 @@ impl MappingOptions {
     pub const TORRENT: Self = Self {
         tcp: true,
         udp: true,
-        label: "Hayase torrent",
+        label: "Anesa torrent",
     };
     pub const REMOTE_ACCESS: Self = Self {
         tcp: true,

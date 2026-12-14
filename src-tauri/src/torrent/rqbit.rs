@@ -1474,7 +1474,7 @@ pub async fn start_rqbit(
             ipv4_only: true,
             ..Default::default()
         }),
-        client_name_and_version: Some(format!("Hayase/{} (Tauri)", env!("CARGO_PKG_VERSION"))),
+        client_name_and_version: Some(format!("Anesa/{} (Tauri)", env!("CARGO_PKG_VERSION"))),
         ..Default::default()
     };
 

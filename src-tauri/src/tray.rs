@@ -7,7 +7,7 @@ use tauri_plugin_opener::OpenerExt;
 
 /// System tray with show/hide, release page link, and quit.
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Show Hayase", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Show Anesa", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "Hide to tray", true, None::<&str>)?;
     let check_updates = MenuItem::with_id(
         app,
@@ -23,7 +23,7 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let _tray = TrayIconBuilder::new()
         .icon(app.default_window_icon().cloned().unwrap())
         .menu(&menu)
-        .tooltip("Hayase")
+        .tooltip("Anesa")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 if let Some(window) = app.get_webview_window("main") {

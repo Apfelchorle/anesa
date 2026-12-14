@@ -2,6 +2,29 @@
 
 @config '../tailwind.config.ts';
 
+/* Tailwind v4 only applies `hover:` on devices that support hover. v3 applied
+   it everywhere, so restore the v3 behavior to keep touch interactions the same. */
+@custom-variant hover (&:hover);
+
+/* Tailwind v4's text utilities use unitless line-heights, which are inherited
+   and recomputed for nested text. v3 used fixed lengths; pin them back so the
+   layout matches the pre-migration output. */
+@theme {
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl--line-height: 1;
+  --text-6xl--line-height: 1;
+  --text-7xl--line-height: 1;
+  --text-8xl--line-height: 1;
+  --text-9xl--line-height: 1;
+}
+
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
@@ -18,6 +41,28 @@
   ::file-selector-button {
     border-color: var(--color-gray-200, currentcolor);
   }
+
+  /* Restore the v3 placeholder and button defaults. */
+  input::-moz-placeholder,
+  textarea::-moz-placeholder {
+    opacity: 1;
+    color: #9ca3af;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 1;
+    color: #9ca3af;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: default;
+  }
 }
 
 :root {
@@ -33,13 +78,25 @@
   view-transition-name: app;
 }
 
-@layer base {
+/* Registered as utilities so variants such as desktop:select:paused-show and
+   data-[state=active]:text-contrast still get generated under Tailwind v4. */
+@utility paused-show {
+  --padding-right: unset !important;
+  --padding-left: unset !important;
+}
 
-  /* miniplayer thing, required to work with :hover */
-  .paused-show {
-    --padding-right: unset !important;
-    --padding-left: unset !important;
-  }
+@utility text-contrast {
+  --accessible-color: calc(((((var(--red) * 299) + (var(--green) * 587) + (var(--blue) * 114)) / 1000) - 128) * -1000);
+
+  color: rgb(var(--accessible-color),
+      var(--accessible-color),
+      var(--accessible-color));
+  fill: rgb(var(--accessible-color),
+      var(--accessible-color),
+      var(--accessible-color));
+}
+
+@layer base {
 
   .custom-draggable {
     -webkit-app-region: drag;
@@ -73,17 +130,6 @@
     .overflow-y-clip {
       overflow-y: hidden;
     }
-  }
-
-  .text-contrast {
-    --accessible-color: calc(((((var(--red) * 299) + (var(--green) * 587) + (var(--blue) * 114)) / 1000) - 128) * -1000);
-
-    color: rgb(var(--accessible-color),
-        var(--accessible-color),
-        var(--accessible-color));
-    fill: rgb(var(--accessible-color),
-        var(--accessible-color),
-        var(--accessible-color));
   }
 
   :root {
@@ -428,11 +474,11 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 
 @keyframes hearbeat {
   from {
-    transform: translate3d(var(--tw-translate-x), var(--tw-translate-y), 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(1) scaleY(1);
+    transform: scale(1);
   }
 
   to {
-    transform: translate3d(var(--tw-translate-x), var(--tw-translate-y), 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(0.85) scaleY(0.85);
+    transform: scale(0.85);
   }
 }
 
@@ -544,7 +590,12 @@ details,
 /* animated SVG icons */
 .animated-icon:not(:hover):not(:focus-visible):not(:active) .target-animated-icon {
   animation: none !important;
-  transform: translateX(0) translateX(0) translateZ(0) translate(0, 0) rotate(0) !important;
+  /* Tailwind v4 uses standalone transform properties, which a `transform`
+     reset does not affect. Keep these separate: the minifier folds them into
+     `transform` when both are present, which would break the reset. */
+  translate: 0 0 !important;
+  rotate: 0deg !important;
+  scale: 1 !important;
 }
 
 /* Backplate related things */

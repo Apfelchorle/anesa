@@ -459,7 +459,14 @@
           try { cb(e.payload) } catch (err) {}
         })
       }
-      return invoke('cast_discover').catch(function (e) {
+      return invoke('cast_discover').then(function (devices) {
+        // The discovery task emits only changes. Deliver the current snapshot to
+        // late subscribers (for example after the player remounts).
+        if (isFn(cb) && Array.isArray(devices)) {
+          try { cb(devices) } catch (err) {}
+        }
+        return devices
+      }).catch(function (e) {
         warnOnce('getDisplays', 'native.getDisplays: ' + e)
         return []
       })

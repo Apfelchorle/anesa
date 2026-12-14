@@ -19,8 +19,14 @@ export const UserListMedia = gql(`
     },
     id,
     status,
+    coverImage {
+      extraLarge,
+      color
+    },
     nextAiringEpisode {
-      episode
+      episode,
+      airingAt,
+      timeUntilAiring
     },
     relations {
       edges {

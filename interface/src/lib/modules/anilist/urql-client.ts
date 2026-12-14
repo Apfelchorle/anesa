@@ -154,6 +154,8 @@ export default new class URQLClient extends Client {
     debug('Anilist viewer data', this.viewer.value.viewer)
 
     const lists = viewerRes.data.Viewer.mediaListOptions?.animeList?.customLists ?? []
+    // Compatibility: existing accounts already have this list; do not rebrand it
+    // without a migration. See documentation/REBRAND_PLAN.md.
     if (!lists.includes('Watched using Hayase')) {
       this.viewer.value = { viewer: (await this.mutation(UpdateUser, { lists: [...lists, 'Watched using Hayase'] })).data!.UpdateUser!, token, expires }
     }

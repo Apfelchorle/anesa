@@ -90,13 +90,13 @@
   .absolute-container {
     will-change: transform;
     animation: 0.3s ease 0s 1 load-in;
-    transform: translate3d(-50%, 0, 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(1) scaleY(1);
+    transform: translate3d(-50%, 0, 0);
     opacity: 1;
   }
   @keyframes load-in {
     from {
       opacity: 0;
-      transform: translate3d(-50%, 1.2rem, 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(0.95) scaleY(0.95);
+      transform: translate3d(-50%, 1.2rem, 0) scale(0.95);
     }
   }
 </style>

@@ -1,8 +1,9 @@
 # Dub/sub tracking, release feeds, and notifications
 
-> Design spike for Move 4 in [`../NEXT_MOVES.md`](../NEXT_MOVES.md). No production
-> code is delivered by this document. Prepared 2026-12-05 against `master`
-> (`36037c1`).
+> Design spike for Move 4 in [`../NEXT_MOVES.md`](../NEXT_MOVES.md). The design is
+> unchanged, and the first implementation slice (sub-only in-app release
+> notifications) is now live. Prepared 2026-12-05; implementation status updated
+> 2026-12-06 against PR #37.
 >
 > Related: `ROADMAP.md` §2.A (Shiru parity), `BACKEND_PARITY_PLAN.md` §7,
 > `interface/src/lib/modules/watchProgress.ts`,
@@ -31,8 +32,8 @@ implementation breakdown.
 | Audio selection | `player.svelte` `checkAudio`/`selectAudio`: match `settings.audioLanguage`, fall back to `jpn` | No `Prefer Dubs`; raw track labels |
 | Track metadata | `native.tracks()` returns `{ number, language, type, name, default, forced }`; webview `video.audioTracks` adds `id`/`label` | No sub/dub classification |
 | Providers | AniList (urql), MAL, Kitsu, SIMKL, local; each stores one progress integer | No per-audio storage anywhere |
-| Air dates | AniList `airingSchedule` queries on the home page | No per-series feed, no dub dates, no cache |
-| Notifications | None | No in-app center, no OS notifications, no `tauri-plugin-notification` |
+| Air dates | AniList `airingSchedule` queries on the home page | Feed derives the latest weekly episode from `nextAiringEpisode`; no per-media cache |
+| Notifications | Sub-only in-app center: persisted read state, dedupe, 15-minute foreground poll, bell badge | No OS notifications, batching, filters, tray badge, or dub feed |
 | Extensions | Manifest already declares `media: 'sub' | 'dub' | 'both'` | Not connected to tracking |
 
 ## 2. Data model
@@ -242,12 +243,23 @@ adapter interface means adding one later is a single implementation.
 - Batch per media per poll: "3 new episodes" instead of three separate entries.
 - Filters: list status, sub/dub, hentai visibility (respects `showHentai`), unread.
 
-### 6.2 In-app center
+### 6.2 In-app center (first slice shipped)
 
-- Bell with unread count in the header; panel with read/all-read and click-through to
-  the media page.
-- Persisted read state; bounded history (500 entries).
-- Tray tooltip/unread count where the platform supports it.
+Implemented in `interface/src/lib/modules/notifications.ts` and
+`interface/src/lib/components/ui/sidebar/NotificationCenter.svelte`:
+
+- Bell + unread count in the sidebar; panel with mark-one-read, mark-all-read, clear.
+- Persisted read state; history bounded to 200 entries.
+- Dedupe key `mediaId:episode:sub`; merging keeps the original `createdAt` and
+  `readAt`.
+- Latest weekly episode derived from `nextAiringEpisode` (previous episode while the
+  next is upcoming; the announced episode when its air time has passed).
+- 15-minute foreground poll, visibility refresh, offline guard, and
+  `settings.releaseNotifications` toggle.
+- Unit tests for generation, skips, dedupe/read-state merge, and read/clear actions.
+
+Still missing: list-status/sub-dub/hentai filters, batching, tray badge, and a
+per-media airing-schedule cache for irregular schedules.
 
 ### 6.3 OS notifications
 
@@ -265,14 +277,14 @@ from a hidden webview.
 
 ## 7. Implementation breakdown
 
-| PR | Scope | Est. | Depends on |
+| PR | Scope | Est. | Status |
 |---|---|---|---|
-| A | `audioProgress` store, migration, tests | 1–2 d | — |
-| B | Track classification, labels, `preferDubs`, per-series preference | 1–2 d | A |
-| C | `TrackingProvider` adapters + conflict/sync policy | 2–3 d | A, B |
-| D | Release-feed adapter, AniList sub feed, cache | 2–3 d | A |
-| E | Notification center + OS notifications | 3–4 d | D |
-| F | Filters, tray badge, dedupe/batching polish, tests | 1–2 d | E |
+| A | `audioProgress` store, migration, tests | 1–2 d | Not started |
+| B | Track classification, labels, `preferDubs`, per-series preference | 1–2 d | Not started |
+| C | `TrackingProvider` adapters + conflict/sync policy | 2–3 d | Not started |
+| D | Release-feed adapter, AniList sub feed, cache | 2–3 d | Partial: direct list-cache feed shipped; no adapter/cache |
+| E | Notification center + OS notifications | 3–4 d | Partial: in-app center shipped; OS notifications missing |
+| F | Filters, tray badge, dedupe/batching polish, tests | 1–2 d | Partial: dedupe/read-state tests shipped; filters/tray/batching missing |
 
 File touchpoints:
 
@@ -282,7 +294,11 @@ File touchpoints:
 - `interface/src/lib/modules/auth/*`
 - `interface/src/lib/modules/anilist/queries.ts`
 - `src-tauri/Cargo.toml` (notification plugin)
-- new `interface/src/lib/modules/notifications/*`
+- `interface/src/lib/modules/notifications.ts`
+- `interface/src/lib/modules/notifications.test.ts`
+- `interface/src/lib/components/ui/sidebar/NotificationCenter.svelte`
+- `interface/src/lib/components/ui/sidebar/sidebarlist.svelte`
+- `interface/src/routes/app/+layout.svelte`
 
 ## 8. Testing
 
@@ -290,7 +306,9 @@ File touchpoints:
   (provider higher/lower/equal), dedupe, migration.
 - Provider mocks for read/write/regression/offline retry.
 - Feed fixtures: upcoming, past, duplicate, rate-limited, offline.
-- Vitest is already wired (`chore/vitest`), so these land as normal unit tests.
+- Shipped tests: `notifications.test.ts` covers aired/upcoming derivation, watched
+  skips, dedupe with preserved read state, and mark-one/all/clear.
+- Vitest is already wired, so the remaining tests land as normal unit tests.
 - Manual: multi-audio MKV, dub-only series, provider round-trip, permission denied,
   offline → online.
 
@@ -300,7 +318,10 @@ File touchpoints:
   The UI must explain that providers store one combined number.
 - **Dub data licensing**: the main blocker for dub notifications.
 - **Track metadata quality**: missing languages make classification heuristic.
-- **Storage growth**: bound notifications; move to IndexedDB if needed.
+- **Storage growth**: bound notifications; the shipped store is capped at 200. Move to
+  IndexedDB if the limit grows.
+- **Feed accuracy**: deriving the previous weekly episode from `nextAiringEpisode`
+  misses irregular multi-episode schedules; add a cached per-media airing schedule.
 - **Rate limits**: AniList and provider APIs; cache aggressively.
 - **Platform notification differences**: Windows/macOS/Linux permission and click
   behavior vary; test all three.
@@ -309,7 +330,9 @@ File touchpoints:
 
 1. **Dub feed source** — blocked on licensing; sub-only v1 is the recommendation.
 2. **Provider write policy** — `max(sub, dub)` (recommended) vs active audio only.
-3. **OS notifications default** — off (recommended) vs on.
+3. **OS notifications default** — in-app notifications default on
+   (`releaseNotifications: true`); request OS permission only when the user enables OS
+   delivery (recommended).
 4. **Background notifications in v1** — no (recommended).
 5. **Subtitles when dub is active** — keep the user's subtitle setting (recommended)
    rather than forcing them off.

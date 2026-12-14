@@ -23,7 +23,7 @@ const ALLOWED_EXTERNAL_HOSTS: &[&str] = &[
 /// Subpaths that are explicitly allowed on multi-purpose hosts (e.g. GitHub sponsors only).
 fn is_allowed_path(host: &str, path: &str) -> bool {
     match host {
-        "github.com" => path.starts_with("/sponsors/ThaUnknown"),
+        "github.com" => path.starts_with("/Apfelchorle"),
         // AniList/MAL/Kitsu links are intentionally broad for auth/profile flows.
         "anilist.co" | "myanimelist.net" | "kitsu.app" => true,
         // Project sites: allow any path, but only over https.

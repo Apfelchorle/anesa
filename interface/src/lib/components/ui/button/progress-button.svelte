@@ -52,8 +52,10 @@
 
 <style>
   @keyframes progressBar {
-    from { transform: translateX(0%); }
-    to { transform: translateX(100%); }
+    /* Animate `translate` so the keyframes override the translate-x-full
+       utility instead of composing with it under Tailwind v4. */
+    from { translate: 0%; }
+    to { translate: 100%; }
   }
   .animate-progress {
     animation: progressBar linear forwards;

@@ -192,6 +192,8 @@ export default new class AuthAggregator {
   entry (variables: VariablesOf<typeof Entry>) {
     const sync = get(this.syncSettings)
     variables.lists ??= []
+    // Keep the legacy list name: existing AniList entries use it, and renaming it
+    // would create a duplicate custom list. See documentation/REBRAND_PLAN.md.
     if (!variables.lists.includes('Watched using Hayase')) {
       variables.lists.push('Watched using Hayase')
     }

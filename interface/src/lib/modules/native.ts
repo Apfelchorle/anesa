@@ -203,7 +203,7 @@ export default Object.assign<Native, Partial<Native>>({
   updateToNewEndpoint: async () => undefined,
   accentColor: async () => 'AccentColor',
   pluginDelete: async () => undefined,
-  pluginImport: async () => { throw new Error('Plugins are not supported in this version of Hayase!') },
+  pluginImport: async () => { throw new Error('Plugins are not supported in this version of Anesa!') },
   pluginList: async () => [],
   pluginPopup: async () => undefined
   // @ts-expect-error idk

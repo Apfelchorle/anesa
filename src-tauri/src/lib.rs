@@ -161,7 +161,7 @@ pub fn run() {
             let app_handle = app.handle().clone();
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title("Hayase")
+                    .title("Anesa")
                     .inner_size(1600.0, 900.0)
                     .min_inner_size(480.0, 360.0)
                     .decorations(false)

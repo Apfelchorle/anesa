@@ -11,6 +11,7 @@
 | File | Purpose |
 |------|---------|
 | `.gitignore` | Git ignore rules |
+| `NEXT_MOVES.md` | Current repository state, move order, and PR sequencing |
 | `README.md` | Project README (English) |
 
 ### `documentation/`
@@ -23,6 +24,9 @@
 | `DEV_GUIDE.md` | Developer onboarding, invariants, release |
 | `FEATURE_MAP.md` | Feature → file → status map |
 | `FILES.md` | Complete per-file listing |
+| `DUB_SUB_NOTIFICATIONS.md` | Dub/sub tracking + release-feed/notification design and status |
+| `IMPLEMENTATION_PLAN.md` | Detailed next-move breakdowns and verification commands |
+| `REBRAND_PLAN.md` | Name candidates, inventory, and rebrand phases |
 | `ROADMAP.md` | Shiru parity + phased roadmap |
 | `screenshots/` | Documentation screenshots |
 
@@ -519,6 +523,7 @@
 | File | Purpose |
 |------|---------|
 | `SidebarButton.svelte` | UI component (shadcn-svelte primitive or feature) |
+| `NotificationCenter.svelte` | Release-notification dialog, unread badge, read/clear actions |
 | `index.ts` | UI component (shadcn-svelte primitive or feature) |
 | `sidebar.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `sidebarlist.svelte` | UI component (shadcn-svelte primitive or feature) |
@@ -767,7 +772,9 @@
 
 | File | Purpose |
 |------|---------|
-| `chromecast.ts` | Frontend module |
+| `chromecast.ts` | PresentationRequest fallback; Tauri bridge uses native CASTV2 |
+| `notifications.ts` | Release-notification store, AniList feed, dedupe, read state |
+| `notifications.test.ts` | Unit tests for notification generation/dedupe/read state |
 
 ### `interface/src/lib/modules/extensions/`
 
@@ -1322,6 +1329,15 @@
 | `security.rs` | Rust source |
 | `settings.rs` | Rust source |
 
+### `src-tauri/src/cast/`
+
+| File | Purpose |
+|------|---------|
+| `castv2.rs` | CASTV2 protobuf/TLS transport |
+| `chromecast.rs` | mDNS Chromecast discovery + device state |
+| `mod.rs` | Cast module exports |
+| `session.rs` | Receiver launch, media load, sessions, host validation |
+
 ### `src-tauri/src/net/`
 
 | File | Purpose |
@@ -1330,6 +1346,23 @@
 | `mod.rs` | Shared HTTP clients + dynamic CORS allowlist |
 | `nat.rs` | NAT-PMP/UPnP port mapping |
 | `probe.rs` | Incoming-connection probe |
+
+### `src-tauri/src/remote/`
+
+| File | Purpose |
+|------|---------|
+| `advertise.rs` | NAT-PMP/UPnP advertisement lifecycle |
+| `api.rs` | Torrent API exposed over the abslink channel |
+| `auth.rs` | Pairing key + peer classification |
+| `channel.rs` | SSE channel framing + HKDF/AES-GCM |
+| `crypto.rs` | Remote protocol crypto primitives |
+| `dispatch.rs` | APPLY/GET/RELEASE request dispatch |
+| `host.rs` | Remote host lifecycle from `remoteAccess` |
+| `mdns.rs` | `hayase.local` mDNS advertisement |
+| `mod.rs` | Remote module exports |
+| `ratelimit.rs` | Per-peer rate limiting |
+| `server.rs` | HTTPS axum server + stream/attachment proxy |
+| `tls.rs` | Per-install CA and server certificates |
 
 ### `src-tauri/src/torrent/`
 
