@@ -14,6 +14,7 @@
 </script> -->
 
 <script lang='ts'>
+  import Check from '@lucide/svelte/icons/check'
   import { toast } from 'svelte-sonner'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
@@ -153,7 +154,7 @@
 
 <div class='font-weight-bold text-xl font-bold'>Display Preferences</div>
 <SettingCard title='Title Language' description='What language should anime titles be displayed in.'>
-  <SingleCombo bind:value={$settings.titleType} items={titleTypes} class='w-60 shrink-0 border-input border' />
+  <SingleCombo bind:value={$settings.titleType} items={titleTypes} class='w-60 shrink-0' />
 </SettingCard>
 <SettingCard let:id title='Show Hentai' description={'Shows hentai content throughout the app. If disabled all hentai content will be hidden and not shown in search results, but shown if present in your list.\n\nThis is also an AniList account setting, so make sure it is enabled in account settings as well to avoid inconsistencies.'}>
   <Switch {id} bind:checked={$settings.showHentai} />
@@ -170,21 +171,21 @@
   <ToggleGroup.Root type='single' bind:value={$settings.theme} asChild let:builder variant='ghost'>
     <div class='grid sm:grid-cols-2 gap-3 w-full' use:builder.action {...builder} on:keydown|capture|stopPropagation={navigate}>
       {#each themes as { value, label } (value)}
-        <ToggleGroup.Item {value} class='{value === 'default' ? 'theme-default' : 'theme-' + value} h-auto py-8 relative bg-background/40 select:bg-background/50'>
-          <div class='absolute top-4 left-4 text-xl font-bold text-foreground'>{label}</div>
-          <div class='flex flex-col items-center gap-1 px-6 max-w-[260px] pt-4'>
-            <div class='text-xs text-foreground/85'>The quick brown fox</div>
-            <div class='text-[10px] text-muted-foreground'>Muted description text</div>
-            <div class='flex items-center gap-1.5 mt-0.5'>
-              <Button variant='default' size='xs'>Primary</Button>
-              <Button variant='secondary' size='xs'>Secondary</Button>
-              <Button variant='ghost' size='xs'>Ghost</Button>
-            </div>
-            <Input readonly value='Sample' class='h-6 text-[10px] mt-0.5' />
-            <div class='flex items-center gap-1.5 mt-0.5'>
-              <Switch checked={false} hideState />
-            </div>
-            <Slider value={[40]} class='w-full mt-0.5' />
+        <ToggleGroup.Item {value} class='{value === 'default' ? 'theme-default' : 'theme-' + value} relative h-32 w-full overflow-hidden rounded-2xl border border-border/70 bg-background p-4 text-left text-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255_/_0.08),0_8px_24px_-16px_rgb(0_0_0_/_0.6)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-foreground/25 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/50'>
+          <div class='flex items-center justify-between gap-2'>
+            <div class='text-base font-bold'>{label}</div>
+            {#if $settings.theme === value}
+              <div class='flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground'>
+                <Check size={12} strokeWidth={3} />
+              </div>
+            {/if}
+          </div>
+          <div class='mt-4 flex items-center gap-1.5'>
+            <div class='h-6 w-12 rounded-lg border border-border/60' style='background: var(--background)' />
+            <div class='h-6 w-6 rounded-full border border-border/60' style='background: var(--foreground)' />
+            <div class='h-6 w-6 rounded-full border border-border/60' style='background: var(--primary)' />
+            <div class='h-6 w-6 rounded-full border border-border/60' style='background: var(--accent)' />
+            <div class='h-6 w-6 rounded-full border border-border/60' style='background: var(--muted)' />
           </div>
         </ToggleGroup.Item>
       {/each}
@@ -222,7 +223,7 @@
     <Switch {id} bind:checked={$settings.showDetailsInRPC} />
   </SettingCard>
   <SettingCard title='ANGLE Backend' description="What ANGLE backend to use for rendering. DON'T CHANGE WITHOUT REASON! On some Windows machines D3D9 might help with flicker. Changing this setting to something your device doesn't support might prevent Anesa from opening which will require a full reinstall. While Vulkan is an available option it might not be fully supported on Linux." unsupported>
-    <SingleCombo bind:value={$settings.angle} items={angle} disabled class='w-40 shrink-0 border-input border' />
+    <SingleCombo bind:value={$settings.angle} items={angle} disabled class='w-40 shrink-0' />
   </SettingCard>
   <!--
     <SettingItem title='Idle Animation' description='Enable/Disable the 3d idle animation. Changing this setting will restart the app.' let:id>

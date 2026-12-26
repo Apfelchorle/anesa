@@ -52,7 +52,7 @@
 
 <div class='font-weight-bold text-xl font-bold'>Remote Access</div>
 <SettingCard title='Remote Access' description='Lets other devices control this torrent client. This network works only on your LAN. Any network also works over the internet and could be insecure.'>
-  <SingleCombo bind:value={$settings.remoteAccess} items={remoteAccessOptions} class='w-48 shrink-0 border-input border' />
+  <SingleCombo bind:value={$settings.remoteAccess} items={remoteAccessOptions} class='w-48 shrink-0' />
 </SettingCard>
 
 <div class='font-weight-bold text-xl font-bold'>Torrent Client Settings</div>
@@ -63,7 +63,7 @@
     {#if !SUPPORTS.isAndroid && !SUPPORTS.isIOS}
       <Button class='rounded-l-none font-bold' on:click={() => selectDownloadFolder()} variant='secondary'>Select Folder</Button>
     {:else}
-      <SingleCombo bind:value={$settings.androidStorageType} items={androidDirectories} class='w-32 shrink-0 border-input border rounded-l-none' onSelected={selectDownloadFolder} />
+      <SingleCombo bind:value={$settings.androidStorageType} items={androidDirectories} class='w-32 shrink-0 rounded-l-none' onSelected={selectDownloadFolder} />
     {/if}
   </div>
 </SettingCard>
@@ -74,8 +74,8 @@
   <Switch {id} bind:checked={$settings.torrentStreamedDownload} />
 </SettingCard>
 <SettingCard let:id title='Transfer Speed Limit' description='Download/Upload speed limit for torrents, higher values increase CPU usage, and values higher than your storage write speeds will quickly fill up RAM.'>
-  <div class='flex items-center relative scale-parent border border-input rounded-md self-baseline'>
-    <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' min='1' max='50' step='0.1' bind:value={$settings.torrentSpeed} {id} class='w-32 shrink-0 pr-12 border-0 no-scale' />
+  <div class='flex items-center relative self-baseline'>
+    <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' min='1' max='50' step='0.1' bind:value={$settings.torrentSpeed} {id} class='w-32 shrink-0 pr-12' />
     <div class='shrink-0 absolute right-3 z-10 pointer-events-none text-sm leading-5'>Mb/s</div>
   </div>
 </SettingCard>

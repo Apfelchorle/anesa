@@ -67,11 +67,12 @@
   <Separator class='my-3 md:my-6 max-w-[1440px] mx-auto' />
   <div class='flex flex-col lg:flex-row gap-x-12 grow min-h-0 overflow-y-auto lg:justify-center pb-10 md:pb-0' use:dragScroll>
     <aside class={cn('lg:grow lg:max-w-60 flex flex-col sticky top-0 w-full md:bg-background z-20 h-full', !current && 'hidden md:flex')}>
-      <div class='py-4 px-6 rounded bg-fuchsia-400 flex flex-col gap-1 sm:gap-2 text-base bg-center bg-cover mb-4 text-secondary' style:background-image='url("/flowers.png")'>
-        <div class='font-bold'>Support the Project</div>
-        <div class='text-xs'>Please consider supporting the upstream project by donating!</div>
-        <Button on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} size='sm' class='contain-strict font-bold gap-2 max-w-40 lg:max-w-full w-full leading-none shaow-none'>
-          <Heart size={18} fill='currentColor' class={cn('drop-shadow-[0_0_1rem_#fa68b6] text-[#fa68b6]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />
+      <div class='glass relative mb-4 flex flex-col gap-1 sm:gap-2 overflow-hidden rounded-2xl p-4 text-secondary'>
+        <div class='pointer-events-none absolute inset-0 bg-linear-to-br from-primary/15 via-transparent to-transparent' />
+        <div class='relative font-bold text-foreground'>Support the Project</div>
+        <div class='relative text-xs text-muted-foreground'>Please consider supporting the upstream project by donating!</div>
+        <Button on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} size='sm' variant='secondary' class='relative w-full lg:max-w-full leading-none'>
+          <Heart size={18} fill='currentColor' class={cn('text-[#fa68b6]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />
           Donate
         </Button>
       </div>

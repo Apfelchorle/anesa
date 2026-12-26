@@ -33,7 +33,7 @@
 <svelte:window use:outsideclick />
 
 {#if !$breakpoints.md}
-  <div class='shrink-0 z-50 bg-background absolute left-4 bottom-4 size-[64px] flex rounded-md items-end justify-end overflow-clip transition-[width,height] group-fullscreen/fullscreen:hidden' class:!size-[176px]={open} bind:this={container}>
+  <div class='glass-strong shrink-0 z-50 absolute left-4 bottom-4 size-[64px] flex rounded-2xl items-end justify-end overflow-clip transition-[width,height] duration-200 ease-out group-fullscreen/fullscreen:hidden' class:!size-[176px]={open} bind:this={container}>
     <div class='p-2 grid grid-cols-3 gap-2 shrink-0'>
       <slot />
       <Button variant='ghost' class='px-2 relative shrink-0' size='icon-lg' on:click={() => { open = !open }}>

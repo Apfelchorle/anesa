@@ -69,7 +69,7 @@
         <div class={!target ? 'px-3 w-full' : 'contents'}>
           <div use:click={() => play(episode)}
             class={cn(
-              'select:scale-[1.05] select:shadow-lg scale-100 transition-[scale,box-shadow] duration-200 shrink-0 ease-out focus-visible:ring-ring focus-visible:ring-1 rounded-md bg-muted text-secondary-foreground select:bg-accent flex w-full max-h-28 cursor-pointer relative overflow-hidden group',
+              'glass-soft transition-[box-shadow,background-color,border-color] duration-200 shrink-0 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background hover:bg-foreground/8 active:bg-foreground/12 text-secondary-foreground flex w-full max-h-28 cursor-pointer relative overflow-hidden group',
               target && 'ring-custom ring-1',
               filler && '!ring-yellow-400 ring-1'
             )}>
@@ -94,8 +94,8 @@
                     {spoiler ? '5.00' : rating}
                   </div>
                 {/if}
-                <div class='absolute flex items-center justify-center size-full bg-background/0 group-select:bg-background/50 duration-200 text-foreground transition-[background] ease-out top-0'>
-                  <Play class='size-6 scale-75 opacity-0 group-select:opacity-100 group-select:scale-100 duration-200 transition-[scale,opacity] ease-out' fill='currentColor' />
+                <div class='absolute flex items-center justify-center size-full bg-background/0 group-hover:bg-background/50 group-focus-visible:bg-background/50 group-active:bg-background/60 duration-200 text-foreground transition-[background] ease-out top-0'>
+                  <Play class='size-6 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 duration-200 transition-opacity ease-out' fill='currentColor' />
                 </div>
               </div>
             {/if}

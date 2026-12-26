@@ -57,7 +57,7 @@
         {#each $notifications as notification (notification.id)}
           <button
             type='button'
-            class='hover:bg-accent flex w-full gap-3 rounded-md p-2 text-left transition-colors'
+            class='hover:bg-foreground/8 focus-visible:bg-foreground/8 flex w-full gap-3 rounded-xl p-2 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60'
             class:opacity-60={notification.readAt}
             on:click={() => openNotification(notification.id, notification.mediaId)}
           >

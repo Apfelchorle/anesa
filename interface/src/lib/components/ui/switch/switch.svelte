@@ -18,7 +18,7 @@
   <SwitchPrimitive.Root
     bind:checked
     class={cn(
-      'focus-visible:ring-ring focus-visible:ring-offset-background data-[state=checked]:bg-primary data-[state=unchecked]:bg-input peer inline-flex h-[16px] w-[32px] shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+      'border-foreground/12 focus-visible:ring-ring focus-visible:ring-offset-background data-[state=checked]:border-primary/40 data-[state=checked]:bg-primary peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.35)] transition-[background-color,border-color,box-shadow,filter] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
       className
     )}
     {...$$restProps}
@@ -27,7 +27,7 @@
   >
     <SwitchPrimitive.Thumb
       class={cn(
-        'bg-background pointer-events-none block h-3 w-3 rounded-full shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
+        'bg-background pointer-events-none block size-4 rounded-full shadow-[0_1px_3px_rgb(0_0_0_/_0.45)] ring-0 transition-transform duration-200 ease-out data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
       )}
     />
   </SwitchPrimitive.Root>

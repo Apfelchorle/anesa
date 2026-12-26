@@ -5,24 +5,24 @@ import Root from './button.svelte'
 import type { Button as ButtonPrimitive } from 'bits-ui'
 
 const buttonVariants = tv({
-  base: 'bg-transparent focus-visible:ring-ring inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 disabled:pointer-events-none disabled:opacity-50',
+  base: 'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-[background-color,border-color,color,box-shadow,filter,transform] duration-200 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
   variants: {
     variant: {
-      default: 'bg-primary text-primary-foreground select:bg-primary/60 shadow',
-      destructive: 'bg-destructive text-destructive-foreground select:bg-destructive/90 shadow-xs',
-      outline: 'border-input bg-muted select:bg-accent select:text-accent-foreground border shadow-xs',
-      secondary: 'bg-secondary text-secondary-foreground select:bg-secondary/60 shadow-xs',
-      ghost: 'select:bg-secondary-foreground/20 select:text-accent-foreground',
-      link: 'text-primary underline-offset-4 select:underline'
+      default: 'glass-button-primary',
+      destructive: 'glass-button-destructive',
+      outline: 'glass-button-outline',
+      secondary: 'glass-button-secondary',
+      ghost: 'glass-button-ghost',
+      link: 'text-primary underline-offset-4 hover:underline active:opacity-70'
     },
     size: {
       default: 'h-9 px-4 py-2',
-      sm: 'h-8 rounded-md px-3 text-xs',
-      xs: 'h-[1.6rem] rounded-sm px-2 text-xs',
-      lg: 'h-10 rounded-md px-8',
+      sm: 'h-8 rounded-lg px-3 text-xs',
+      xs: 'h-7 rounded-lg px-2.5 text-xs',
+      lg: 'h-10 rounded-xl px-8',
       icon: 'size-9',
-      'icon-sm': 'size-[1.6rem] rounded-sm text-xs',
-      'icon-lg': '!size-12 rounded-md px-8'
+      'icon-sm': 'size-7 rounded-lg text-xs',
+      'icon-lg': '!size-12 rounded-xl px-8'
     }
   },
   defaultVariants: {

@@ -13,7 +13,7 @@
 
 <TabsPrimitive.Trigger
   class={cn(
-    'ring-offset-background focus-visible:ring-ring data-[state=active]:bg-foreground data-[state=active]:text-background inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow',
+    'ring-offset-background focus-visible:ring-ring data-[state=active]:bg-foreground/12 data-[state=active]:text-foreground data-[state=active]:shadow-[inset_0_1px_0_0_color-mix(in_srgb,white_12%,transparent)] inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-1 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
     className
   )}
   {value}

@@ -4,7 +4,6 @@
 
   import { DIALOG_KEY, type DialogContext } from './dialog-context.js'
 
-  import SUPPORTS from '#lib/modules/settings/supports'
   import { cn } from '#lib/utils'
 
   const api = getContext<DialogContext>(DIALOG_KEY)
@@ -23,6 +22,6 @@
     duration: 150
   }}
   on:pointerdown|self={handlePointerDown}
-  class={cn('custom-bg absolute inset-0 z-50', !SUPPORTS.isUnderPowered && 'backdrop-blur-xs', className)}
+  class={cn('custom-bg absolute inset-0 z-50', className)}
   {...$$restProps}
 />

@@ -20,7 +20,7 @@
   {transitionConfig}
   {sideOffset}
   class={cn(
-    'bg-primary text-primary-foreground z-50 overflow-hidden rounded-md px-3 py-1.5 text-xs',
+    'glass-strong text-foreground z-50 overflow-hidden rounded-xl px-3 py-1.5 text-xs',
     className
   )}
   {...$$restProps}

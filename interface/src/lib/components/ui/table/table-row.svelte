@@ -13,7 +13,7 @@
 
 <tr
   class={cn(
-    'hover:bg-accent/50 data-[state=selected]:bg-muted border-b transition-colors',
+    'hover:bg-foreground/8 data-[state=selected]:bg-foreground/10 border-b border-foreground/8 transition-colors',
     className
   )}
   {...$$restProps}

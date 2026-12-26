@@ -30,7 +30,7 @@
           // Tailwind v4 centers this element with the `translate` property.
           base: ''
         }}
-        class='bg-popover text-popover-foreground fixed left-[50%] top-[10%] z-50 flex w-full max-w-[clamp(0px,95dvw,30rem)] translate-x-[-50%] flex-col rounded-lg shadow-lg max-h-[80dvh] overflow-hidden'
+        class='glass-strong text-popover-foreground fixed left-[50%] top-[10%] z-50 flex w-full max-w-[clamp(0px,95dvw,30rem)] translate-x-[-50%] flex-col rounded-2xl max-h-[80dvh] overflow-hidden'
       >
         <slot name='content' triggerId='' isMobile={true} />
       </div>

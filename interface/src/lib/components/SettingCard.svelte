@@ -12,7 +12,7 @@
   export { className as class }
 </script>
 
-<div class={cn('flex flex-col md:flex-row md:items-center justify-between bg-muted rounded-md px-6 py-4 gap-3', className)}>
+<div class={cn('glass flex flex-col md:flex-row md:items-center justify-between rounded-2xl px-6 py-4 gap-3', className)}>
   <Label for={id} class='space-1 block leading-[unset] grow'>
     <div class='font-bold flex items-center gap-2'>
       {title}

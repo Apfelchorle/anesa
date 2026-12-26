@@ -80,14 +80,14 @@
       base: ''
     }}
     class={cn(
-      'bg-popover absolute left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border p-6 shadow-lg sm:rounded-lg md:w-full',
+      'glass-strong text-popover-foreground absolute left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl p-6 md:w-full',
       className
     )}
     {...$$restProps}
   >
     <slot />
     <Dialog.Close
-      class='ring-offset-background focus:ring-ring data-[state=open]:bg-accent/70 data-[state=open]:text-muted-foreground absolute right-4 top-4 rounded-sm transition-opacity select:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none'
+      class='ring-offset-background focus:ring-ring data-[state=open]:bg-foreground/10 data-[state=open]:text-foreground absolute right-4 top-4 flex size-8 items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none'
     >
       <Cross2 class='size-4' />
       <span class='sr-only'>Close</span>

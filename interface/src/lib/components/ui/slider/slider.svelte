@@ -26,14 +26,14 @@
     {...$$restProps}
     let:thumbs
   >
-    <span class='bg-primary/20 relative h-1.5 w-full grow overflow-hidden rounded-full'>
+    <span class='bg-foreground/15 relative h-1.5 w-full grow overflow-hidden rounded-full shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.35)]'>
       <SliderPrimitive.Range class='bg-primary absolute h-full' />
     </span>
 
     {#each thumbs as thumb (thumb)}
       <SliderPrimitive.Thumb
         {thumb}
-        class='border-primary/50 bg-background focus-visible:ring-ring block h-4 w-4 rounded-full border shadow transition-colors focus-visible:outline-hidden focus-visible:ring-1 disabled:pointer-events-none disabled:opacity-50'
+        class='border-foreground/20 bg-background focus-visible:ring-ring block size-4 rounded-full border shadow-[0_2px_6px_rgb(0_0_0_/_0.4)] transition-[transform,box-shadow] duration-150 hover:scale-110 active:scale-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50'
       />
     {/each}
   </SliderPrimitive.Root>

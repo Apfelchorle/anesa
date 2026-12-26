@@ -22,7 +22,7 @@
   let:attrs
 >
   <div {...$$restProps} on:keydown={keywrap(click)} use:action {...attrs} tabindex={0} class={cn(
-    'select:bg-accent select:text-accent-foreground relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-hidden data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+    'data-[selected=true]:bg-foreground/10 data-[selected=true]:text-foreground relative flex cursor-default select-none items-center rounded-lg px-2.5 py-2 text-sm outline-hidden transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
     className
   )}>
     <slot {action} {attrs} />

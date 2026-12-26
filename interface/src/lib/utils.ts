@@ -85,10 +85,18 @@ interface FlyAndScaleParams {
   base?: string
 }
 
+function prefersReducedMotion () {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
 export const flyAndScale = (
   node: Element,
   params: FlyAndScaleParams = { y: -8, x: 0, start: 0.95, duration: 150 }
 ): TransitionConfig => {
+  if (prefersReducedMotion()) {
+    return { duration: 0, delay: 0, css: () => '' }
+  }
+
   const transform = params.base ?? (getComputedStyle(node).transform === 'none' ? '' : getComputedStyle(node).transform)
 
   const scaleConversion = (
@@ -352,6 +360,9 @@ export function colors (hex = '#ffffff') {
 }
 
 export function scaleBlurFade (node: Element, { duration = 300 } = {}) {
+  if (prefersReducedMotion()) {
+    return { delay: 0, duration: 0, easing: cubicOut, css: () => '' }
+  }
   return {
     delay: 0,
     duration,

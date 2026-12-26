@@ -24,9 +24,9 @@
   $: isActive = $page.route.id?.startsWith(href?.slice(2) ?? '')
 </script>
 
-<Button variant={isActive ? 'default' : 'ghost'} {href} class={cn(className, 'px-2 w-10 relative md:pl-4 md:w-12 md:rounded-l-none group/sidebar duration-300 bg-transparent')} {...$$restProps}>
+<Button variant='ghost' {href} class={cn(className, 'px-2 w-10 relative md:pl-4 md:w-12 md:rounded-l-none md:rounded-r-xl duration-200 text-foreground')} {...$$restProps}>
   {#if isActive}
-    <div class='bg-primary absolute inset-0 rounded-md md:rounded-l-none group-select/sidebar:bg-primary/70 -z-[1]' in:send={{ key }} out:receive={{ key }} />
+    <div class='bg-foreground/10 border-foreground/10 absolute inset-0 rounded-xl md:rounded-l-none md:rounded-r-xl border shadow-[inset_0_1px_0_0_color-mix(in_srgb,white_12%,transparent)]' in:send={{ key }} out:receive={{ key }} />
   {/if}
   <slot />
 </Button>

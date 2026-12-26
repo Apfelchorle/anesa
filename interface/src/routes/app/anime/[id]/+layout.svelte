@@ -85,9 +85,9 @@
   <div class='gap-4 md:gap-6 w-full pt-4 md:pt-32 flex flex-col items-center justify-center max-w-[1600px] 2xs:px-3 xl:px-14'>
     <div class='flex flex-col md:flex-row w-full items-center md:items-end gap-5 pt-12'>
       <Dialog.Root portal='#root'>
-        <Dialog.Trigger class='shrink-0 w-[180px] h-[256px] rounded overflow-hidden relative group focus-visible:ring-1 focus-visible:ring-ring select:scale-[1.02] transition-transform duration-200'>
-          <div class='absolute flex-center size-full bg-background/0 group-select:bg-background/50 duration-300 text-foreground transition-all ease-out'>
-            <Maximize2 class='size-10 scale-75 opacity-0 group-select:opacity-100 group-select:scale-100 duration-300 transition-all ease-out' />
+        <Dialog.Trigger class='shrink-0 w-[180px] h-[256px] rounded-xl overflow-hidden relative group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background'>
+          <div class='absolute flex-center size-full bg-background/0 group-hover:bg-background/50 group-focus-visible:bg-background/50 group-active:bg-background/60 duration-300 text-foreground transition-colors ease-out'>
+            <Maximize2 class='size-10 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 duration-300 transition-opacity ease-out' />
           </div>
           <Load src={cover(media)} color={media.coverImage?.color} class='size-full object-cover' />
         </Dialog.Trigger>

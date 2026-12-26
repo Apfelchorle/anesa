@@ -72,6 +72,20 @@
   /* https://www.bram.us/2025/01/29/view-transitions-page-interactivity/ */
   /* Chromium can give the root capture 2 compositor effect nodes with the same ID, and the renderer then crashes on a CHECK. Capture #root instead. */
   view-transition-name: none;
+
+  /* iOS-inspired Liquid Glass material tokens. They derive from the active
+     theme variables, so every built-in and custom theme keeps working. */
+  --glass-blur: 22px;
+  --glass-saturate: 170%;
+  --glass-radius: 1rem;
+  --glass-radius-sm: 0.625rem;
+  --glass-bg: color-mix(in srgb, var(--card) 72%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--popover) 82%, transparent);
+  --glass-bg-soft: color-mix(in srgb, var(--muted) 58%, transparent);
+  --glass-border: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --glass-highlight: color-mix(in srgb, white 14%, transparent);
+  --glass-shadow: 0 20px 50px -28px rgb(0 0 0 / 0.8), 0 4px 14px -8px rgb(0 0 0 / 0.45);
+  --glass-shadow-sm: 0 8px 24px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.25);
 }
 
 #root {
@@ -397,6 +411,16 @@ canvas {
   border-radius: inherit;
 }
 
+@layer base {
+  /* Keep keyboard focus visible without the old full-bleed border-image hack.
+     Components with their own ring utilities override this in the utilities layer. */
+  *:focus-visible,
+  [data-input='dpad'] *:focus {
+    outline: 2px solid color-mix(in srgb, var(--ring) 55%, transparent);
+    outline-offset: 2px;
+  }
+}
+
 .overtype-placeholder {
   display: none !important;
 }
@@ -483,15 +507,163 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 }
 
 .custom-bg {
-  /* this is very hacky, but removes jagged edges */
-  background: repeating-linear-gradient(40deg, #1114 0, #5554 1px, #5554 5px, #1114 6px, #1114 10px);
-  /* repeating-linear-gradient(40deg, #5554 0 5px, #1114 0 10px); */
+  background: color-mix(in srgb, var(--background) 62%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
 }
 
-*:focus-visible,
-[data-input='dpad'] *:focus {
-  outline: none;
-  border-image: fill 0 linear-gradient(hsla(from var(--ring, #888) h s l / 0.3), hsla(from var(--ring, #888) h s l / 0.3));
+#root {
+  isolation: isolate;
+}
+
+#root::before {
+  content: '';
+  position: absolute;
+  inset: -25% -10% auto -10%;
+  height: 65vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 60% at 18% 0%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 72%),
+    radial-gradient(38% 55% at 84% 8%, color-mix(in srgb, var(--accent-foreground) 7%, transparent), transparent 72%);
+  filter: blur(32px);
+  opacity: 0.6;
+}
+
+@layer components {
+  .glass,
+  .glass-strong,
+  .glass-soft {
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 0 var(--glass-highlight), var(--glass-shadow);
+  }
+
+  .glass {
+    background: var(--glass-bg);
+    border-radius: var(--glass-radius);
+  }
+
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    border-radius: var(--glass-radius);
+    --glass-blur: 32px;
+  }
+
+  .glass-soft {
+    background: var(--glass-bg-soft);
+    border-radius: var(--glass-radius-sm);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 8%, transparent), var(--glass-shadow-sm);
+  }
+
+  .glass-inset {
+    background: color-mix(in srgb, var(--muted) 68%, transparent);
+    border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+    border-radius: var(--glass-radius-sm);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 -1px 0 color-mix(in srgb, white 6%, transparent);
+  }
+
+  .glass-button-primary {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 92%, white 8%), var(--primary));
+    color: var(--primary-foreground);
+    border: 1px solid color-mix(in srgb, var(--primary) 68%, white 24%);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 30%, transparent), 0 6px 18px -8px color-mix(in srgb, var(--primary) 55%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  .glass-button-primary:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+
+  .glass-button-secondary {
+    background: color-mix(in srgb, var(--secondary) 70%, transparent);
+    color: var(--secondary-foreground);
+    border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 10%, transparent), 0 2px 8px -4px rgb(0 0 0 / 0.45);
+  }
+
+  .glass-button-secondary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--secondary) 92%, transparent);
+  }
+
+  .glass-button-outline {
+    background: color-mix(in srgb, var(--background) 55%, transparent);
+    color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 8%, transparent), 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+
+  .glass-button-outline:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 75%, transparent);
+  }
+
+  .glass-button-ghost {
+    background: transparent;
+    color: var(--foreground);
+    border: 1px solid transparent;
+  }
+
+  .glass-button-ghost:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  }
+
+  .glass-button-ghost:active:not(:disabled) {
+    background: color-mix(in srgb, var(--foreground) 15%, transparent);
+  }
+
+  .glass-button-destructive {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--destructive) 88%, white 12%), var(--destructive));
+    color: var(--destructive-foreground);
+    border: 1px solid color-mix(in srgb, var(--destructive) 65%, white 20%);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 24%, transparent), 0 6px 18px -10px color-mix(in srgb, var(--destructive) 70%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  .glass-button-destructive:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong,
+  .glass-soft {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass {
+    background: var(--card);
+  }
+
+  .glass-strong {
+    background: var(--popover);
+  }
+
+  .glass-soft {
+    background: var(--muted);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong,
+  .glass-soft,
+  .custom-bg {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass {
+    background: var(--card);
+  }
+
+  .glass-strong {
+    background: var(--popover);
+  }
+
+  .glass-soft {
+    background: var(--muted);
+  }
 }
 
 *::-webkit-scrollbar {
@@ -505,28 +677,6 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
   align-self: center;
   white-space: normal;
   color: #737373 !important;
-}
-
-a[href],
-button,
-fieldset,
-input,
-optgroup,
-option,
-select,
-textarea,
-details,
-[tabindex],
-[contenteditable] {
-  &:active:not([disabled], [type='range'], .no-scale, [tabindex="-1"]) {
-    transition: all 0.1s ease-in-out;
-    transform: scale(0.98);
-  }
-}
-
-.scale-parent:has(.no-scale:active) {
-  transition: all 0.1s ease-in-out;
-  transform: scale(0.98);
 }
 
 .overflow-y-scroll,
@@ -627,14 +777,26 @@ details,
 }
 
 :root::view-transition-old(app) {
-  animation-name: fade-out 0.2 ease-in-out forwards;
+  animation: fade-out 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 :root::view-transition-new(app) {
-  animation-name: fade-in 0.2 ease-in-out forwards;
+  animation: fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto;
+  }
+
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 
   :root::view-transition-group(*),
   :root::view-transition-old(*),

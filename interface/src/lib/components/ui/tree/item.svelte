@@ -9,6 +9,7 @@
   export let id: string = crypto.randomUUID()
 
   export let active = false
+  export let disabled = false
   $: level = $levelStore
   $: isActive = $state[level] === id
   $: showSubmenu = isActive
@@ -18,6 +19,7 @@
   $: hasSub = $$slots.trigger
 
   function handleClick () {
+    if (disabled) return
     if (hasSub) {
       isActive ? setInactive(level) : setActive(id, level)
     } else {
@@ -27,7 +29,9 @@
 </script>
 
 <div class='relative'>
-  <button class='w-full hover:bg-accent hover:text-accent-foreground flex select-none items-center rounded-sm py-2.5 leading-none font-bold text-sm outline-hidden pl-4 cursor-pointer text-left my-0.5'
+  <button class='glass-soft text-foreground w-full hover:bg-foreground/8 hover:text-foreground flex select-none items-center rounded-lg px-3 py-2.5 leading-none font-bold text-sm outline-hidden cursor-pointer text-left my-0.5 transition-colors disabled:pointer-events-none disabled:opacity-40'
+    disabled={disabled}
+    aria-disabled={disabled}
     on:click={handleClick}
     on:click
     class:!bg-primary={isActive || active} class:!text-background={isActive || active}
