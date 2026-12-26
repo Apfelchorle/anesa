@@ -112,53 +112,79 @@ export default new class URQLClient extends Client {
 
   // handleRequest = this.limiter.wrap<Response, RequestInfo | URL, RequestInit | undefined>(fetch)
 
+  setSession (token: string, expires: string, viewer = this.viewer.value?.viewer ?? null, persist = false) {
+    this.viewer.value = { viewer, token, expires }
+    if (persist) localStorage.setItem('ALViewer', JSON.stringify(this.viewer.value))
+  }
+
   async token () {
     debug('Requesting Anilist token')
     const redirect = 'hayase://authorize/'
     const state = crypto.randomUUID().replaceAll('-', '')
     const verifier = (crypto.randomUUID() + crypto.randomUUID()).replaceAll('-', '')
     const challenge = verifier
-    const { code, state: returnedState } = await native.authAL(
+    const response = await native.authAL(
       `https://anilist.co/api/v2/oauth/authorize?response_type=code&client_id=${get(anilistClientID)}&state=${state}&code_challenge=${challenge}&code_challenge_method=plain&redirect_uri=${encodeURIComponent(redirect)}`
-    ) as unknown as { code: string, state: string }
+    ) as unknown as { code?: string, state?: string, access_token?: string, expires_in?: string | number, token_type?: string, error?: string, error_description?: string }
+
+    if (response?.error) throw new Error(response.error_description || response.error)
+    const returnedState = response?.state
     if (returnedState && returnedState !== state) throw new Error('AniList OAuth state mismatch')
 
-    const tokenRes = await fetch('https://anilist.co/api/v2/oauth/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        grant_type: 'authorization_code',
-        client_id: get(anilistClientID),
-        client_secret: get(anilistClientSecret) || undefined,
-        redirect_uri: redirect,
-        code,
-        code_verifier: verifier
+    let token: string | undefined
+    let expiresIn: number | undefined
+    if (response?.access_token) {
+      // Legacy implicit flow callbacks still carry the token directly.
+      token = response.access_token
+      expiresIn = Number.parseInt(String(response.expires_in ?? ''), 10)
+    } else {
+      const code = response?.code
+      if (!code) throw new Error('AniList authorization was cancelled')
+      const tokenRes = await fetch('https://anilist.co/api/v2/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          grant_type: 'authorization_code',
+          client_id: get(anilistClientID),
+          client_secret: get(anilistClientSecret) || undefined,
+          redirect_uri: redirect,
+          code,
+          code_verifier: verifier
+        })
       })
-    })
-    const data = await tokenRes.json()
-    if (data.error) throw new Error(data.error_description || data.error)
-    const token = data.access_token
-    const expires = '' + (Date.now() + (parseInt(data.expires_in) * 1000))
-    this.viewer.value = { viewer: this.viewer.value?.viewer ?? null, token, expires }
+      const data = await tokenRes.json().catch(() => ({}))
+      if (!tokenRes.ok || data.error || !data.access_token) {
+        throw new Error(data.error_description || data.error || `AniList token exchange failed (${tokenRes.status})`)
+      }
+      token = data.access_token
+      expiresIn = Number.parseInt(String(data.expires_in ?? ''), 10)
+    }
+    if (!token) throw new Error('AniList did not return an access token')
+    const expires = '' + (Date.now() + (typeof expiresIn === 'number' && Number.isFinite(expiresIn) ? expiresIn : 3600) * 1000)
+    this.setSession(token, expires)
     return { token, expires }
   }
 
   async auth (oauth = this.token()) {
     debug('Authenticating Anilist')
     const { token, expires } = await oauth
+    // Update the auth exchange before querying so this request (and any
+    // concurrent requests) use the fresh token instead of the expired one.
+    this.setSession(token, expires)
     const viewerRes = await this.query(Viewer, {}, { fetchOptions: { headers: { Authorization: `Bearer ${token}` } } })
-    if (!viewerRes.data?.Viewer) throw new Error('Failed to fetch viewer data')
+    if (!viewerRes.data?.Viewer) throw new Error(viewerRes.error?.message || 'Failed to fetch viewer data')
 
-    this.viewer.value = { viewer: viewerRes.data.Viewer, token, expires }
-    localStorage.setItem('ALViewer', JSON.stringify(this.viewer.value))
-    debug('Anilist viewer data', this.viewer.value.viewer)
+    let viewer = viewerRes.data.Viewer
+    debug('Anilist viewer data', viewer)
 
-    const lists = viewerRes.data.Viewer.mediaListOptions?.animeList?.customLists ?? []
+    const lists = viewer.mediaListOptions?.animeList?.customLists ?? []
     // Compatibility: existing accounts already have this list; do not rebrand it
     // without a migration. See documentation/REBRAND_PLAN.md.
     if (!lists.includes('Watched using Hayase')) {
-      this.viewer.value = { viewer: (await this.mutation(UpdateUser, { lists: [...lists, 'Watched using Hayase'] })).data!.UpdateUser!, token, expires }
+      const updated = await this.mutation(UpdateUser, { lists: [...lists, 'Watched using Hayase'] })
+      if (updated.data?.UpdateUser) viewer = updated.data.UpdateUser
     }
+    this.setSession(token, expires, viewer, true)
   }
 
   async logout () {
@@ -373,9 +399,8 @@ export default new class URQLClient extends Client {
               return error.graphQLErrors.some(e => e.message === 'Invalid token')
             },
             refreshAuth: async () => {
-              const oauth = this.token()
-              this.auth(oauth) // TODO: this should be awaited, but it utils doesnt expose query, only mutation, so need to wait for it to be added
-              await oauth
+              const { token, expires } = await this.token()
+              this.setSession(token, expires, this.viewer.value?.viewer ?? null, true)
             },
             willAuthError: () => {
               if (!this.viewer.value?.expires) return false

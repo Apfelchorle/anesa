@@ -55,7 +55,8 @@
   native.navigate(({ target, value }) => {
     if (target === 'authorize' && value) {
       const channel = new BroadcastChannel('hayase-auth')
-      channel.postMessage(value.replace(/^#/, '?'))
+      const normalized = value.replace(/^#/, '?')
+      channel.postMessage(normalized.startsWith('?') ? normalized : `?${normalized}`)
       channel.close()
       return
     }

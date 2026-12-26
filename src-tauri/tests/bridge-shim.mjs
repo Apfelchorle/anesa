@@ -8,6 +8,7 @@ const code = readFileSync(new URL('../init-bridge.js', import.meta.url), 'utf8')
 
 const calls = []
 let nativeFetchCalls = 0
+const eventListeners = new Map()
 
 const nativeFetch = async () => {
   nativeFetchCalls++
@@ -31,7 +32,12 @@ const invoke = async (cmd, args) => {
 globalThis.window = {
   location: { href: 'http://tauri.localhost/' },
   fetch: nativeFetch,
-  __TAURI_INTERNALS__: { invoke }
+  __TAURI__: {
+    core: { invoke },
+    event: {
+      listen: async (event, handler) => eventListeners.set(event, handler)
+    }
+  }
 }
 globalThis.document = {
   readyState: 'complete',
@@ -40,6 +46,7 @@ globalThis.document = {
 }
 
 vm.runInThisContext(code, { filename: 'init-bridge.js' })
+await new Promise(resolve => setTimeout(resolve, 0))
 
 assert.equal(typeof window.fetch, 'function')
 assert.equal(typeof window.native.addTorrent, 'function')
@@ -167,5 +174,38 @@ assert.deepEqual(calls.find(c => c.cmd === 'set_play_back_state').args, { state:
 const discovered = []
 await window.native.getDisplays(devices => discovered.push(devices))
 assert.deepEqual(discovered, [[{ friendlyName: 'Living Room TV', host: 'cast://192.168.1.20' }]])
+
+// Authorize deep links resolve pending AniList code/PKCE and legacy implicit
+// flow requests according to their OAuth state parameter.
+function emitNavigate (payload) {
+  const handler = eventListeners.get('native://navigate')
+  assert.equal(typeof handler, 'function')
+  handler({ payload })
+}
+const navigations = []
+await window.native.navigate(payload => navigations.push(payload))
+
+const codeAuth = window.native.authAL('https://anilist.co/api/v2/oauth/authorize?response_type=code&state=al-state')
+emitNavigate({ target: 'authorize', value: '?code=al-code&state=al-state' })
+assert.deepEqual(await codeAuth, { code: 'al-code', state: 'al-state' })
+assert.equal(navigations.at(-1).value, '?code=al-code&state=al-state')
+
+const implicitAuth = window.native.authAL('https://anilist.co/api/v2/oauth/authorize?response_type=token&state=token-state')
+emitNavigate({ target: 'authorize', value: '#access_token=tok&expires_in=3600&token_type=Bearer' })
+assert.deepEqual(await implicitAuth, {
+  access_token: 'tok',
+  expires_in: '3600',
+  token_type: 'Bearer',
+  state: ''
+})
+
+const deniedAuth = window.native.authAL('https://anilist.co/api/v2/oauth/authorize?response_type=code&state=deny-state')
+emitNavigate({ target: 'authorize', value: '?error=access_denied&error_description=Denied&state=deny-state' })
+await assert.rejects(deniedAuth, /Denied/)
+
+const malAuth = window.native.authMAL('https://myanimelist.net/v1/oauth2/authorize?state=mal-state')
+emitNavigate({ target: 'authorize', value: '?code=mal-code&state=mal-state' })
+assert.deepEqual(await malAuth, { code: 'mal-code', state: 'mal-state' })
+assert.equal(navigations.at(-1).value, '?code=mal-code&state=mal-state')
 
 console.log('bridge shim tests passed')

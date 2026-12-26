@@ -2,7 +2,27 @@
   import { Separator } from '#lib/components/ui/separator'
   import SUPPORTS from '#lib/modules/settings/supports'
 
-  const search = new URL(location.hash.slice('#/authorize'.length), location.origin).search
+  function messageParams (input: string) {
+    const params = new URLSearchParams()
+    const value = input.replace(/^#/, '?')
+    for (const part of value.replace(/^\?/, '').split('&')) {
+      if (!part) continue
+      const [rawKey, ...rest] = part.split('=')
+      if (!rawKey) continue
+      try {
+        params.set(decodeURIComponent(rawKey), decodeURIComponent(rest.join('=')))
+      } catch {
+        params.set(rawKey, rest.join('='))
+      }
+    }
+    return params
+  }
+
+  const routeValue = location.hash.startsWith('#/authorize')
+    ? location.hash.slice('#/authorize'.length)
+    : location.search + location.hash
+  const params = messageParams(routeValue)
+  const search = params.toString() ? `?${params.toString()}` : ''
 
   const channel = new BroadcastChannel('hayase-auth')
 

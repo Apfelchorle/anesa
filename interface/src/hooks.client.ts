@@ -2,9 +2,24 @@ import type { HandleClientError } from '@sveltejs/kit/hooks'
 
 import SUPPORTS from '#lib/modules/settings/supports'
 
-// this is for MAL, for they don't support hash routing, so we auth to the root and then redirect to the authorize page with the data in search params
+// OAuth providers redirect to the root or straight to /authorize without hash
+// routing. Normalize both query and fragment callbacks into the authorize route.
 export const init = () => {
-  if (location.pathname === '/' && location.search.startsWith('?code')) history.replaceState(null, '', '/#/authorize' + location.search)
+  if (location.pathname !== '/') return
+  const hash = location.hash
+  if (hash.startsWith('#/authorize')) return
+  if (location.search) {
+    const params = new URLSearchParams(location.search)
+    if (params.has('code') || params.has('access_token') || params.has('error')) {
+      history.replaceState(null, '', '/#/authorize' + location.search)
+      return
+    }
+  }
+  if (/^#\??(code|access_token|error)=/.test(hash)) {
+    const value = hash.replace(/^#\??/, '')
+    const params = new URLSearchParams(value)
+    history.replaceState(null, '', `/#/authorize?${params.toString()}`)
+  }
 }
 
 if (SUPPORTS.isIOS || SUPPORTS.isAndroidTV) {

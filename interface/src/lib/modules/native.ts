@@ -74,22 +74,74 @@ const dummyLibrary: LibraryEntry[] = dev
 //   dummyPeerInfo.push(makeRandomPeer())
 // }
 
-function makeAuth<T> (popup: Window | null, callback: (data: string) => T | undefined) {
+function parseAuthParams (input: string) {
+  const params = new URLSearchParams()
+  const add = (value: string) => {
+    value.replace(/^\?/, '').split('&').forEach(part => {
+      if (!part) return
+      const [key, ...rest] = part.split('=')
+      if (!key) return
+      try {
+        params.set(decodeURIComponent(key), decodeURIComponent(rest.join('=')))
+      } catch {
+        params.set(key, rest.join('='))
+      }
+    })
+  }
+  const value = String(input ?? '').trim()
+  if (!value) return params
+  const hashIndex = value.indexOf('#')
+  const beforeHash = hashIndex >= 0 ? value.slice(0, hashIndex) : value
+  const hash = hashIndex >= 0 ? value.slice(hashIndex + 1) : ''
+  const queryIndex = beforeHash.indexOf('?')
+  add(queryIndex >= 0 ? beforeHash.slice(queryIndex + 1) : beforeHash)
+  add(hash)
+  return params
+}
+
+function urlState (url: string) {
+  return parseAuthParams(url).get('state') ?? ''
+}
+
+function makeAuth<T> (url: string, popup: Window | null, callback: (params: URLSearchParams) => T | undefined) {
   return new Promise<T>((resolve, reject) => {
     if (!popup) return reject(new Error('Failed to open popup'))
-    const destroy = (err: Error) => {
-      channel.close()
-      clearTimeout(timeout)
-      reject(err)
-      popup.close()
-    }
-    const timeout = setTimeout(() => destroy(new Error('Authentication timed out')), 5 * 60 * 1000) // 5 minutes
+    const expectedState = urlState(url)
+    let settled = false
     const channel = new BroadcastChannel('hayase-auth')
+    const destroy = () => {
+      clearTimeout(timeout)
+      channel.close()
+      try { popup.close() } catch {}
+    }
+    const succeed = (value: T) => {
+      if (settled) return
+      settled = true
+      destroy()
+      resolve(value)
+    }
+    const fail = (err: Error) => {
+      if (settled) return
+      settled = true
+      destroy()
+      reject(err)
+    }
+    const timeout = setTimeout(() => fail(new Error('Authentication timed out')), 5 * 60 * 1000) // 5 minutes
     channel.onmessage = ({ data }) => {
-      const res = callback(data)
-      if (!res) return
-      resolve(res)
-      destroy(new Error('Authentication succeeded'))
+      if (settled) return
+      const params = parseAuthParams(String(data ?? ''))
+      if (params.has('error')) {
+        fail(new Error(params.get('error_description') || params.get('error') || 'Authentication failed'))
+        return
+      }
+      const returnedState = params.get('state')
+      if (expectedState && returnedState && returnedState !== expectedState) {
+        fail(new Error('OAuth state mismatch'))
+        return
+      }
+      const res = callback(params)
+      if (res === undefined) return
+      succeed(res)
     }
   })
 }
@@ -97,21 +149,33 @@ function makeAuth<T> (popup: Window | null, callback: (data: string) => T | unde
 export default Object.assign<Native, Partial<Native>>({
   authAL: (url: string) => {
     return makeAuth(
+      url,
       open(url, 'authframe', SUPPORTS.isAndroid ? 'popup' : 'popup,width=382,height=582'),
-      search => {
-        if (search.includes('access_token=')) {
-          return Object.fromEntries(new URLSearchParams(search).entries()) as unknown as AuthResponse
+      params => {
+        const accessToken = params.get('access_token')
+        if (accessToken) {
+          return {
+            access_token: accessToken,
+            expires_in: params.get('expires_in') ?? '',
+            token_type: params.get('token_type') ?? 'Bearer',
+            state: params.get('state') ?? undefined
+          } as unknown as AuthResponse
+        }
+        const code = params.get('code')
+        if (code) {
+          return { code, state: params.get('state') ?? '' } as unknown as AuthResponse
         }
       }
     )
   },
   authMAL: (url: string) => {
     return makeAuth(
+      url,
       open(url, 'authframe', SUPPORTS.isAndroid ? 'popup' : 'popup,width=540,height=782'),
-      search => {
-        if (search.startsWith('?code=')) {
-          return Object.fromEntries(new URLSearchParams(search).entries()) as unknown as { code: string, state: string }
-        }
+      params => {
+        const code = params.get('code')
+        if (!code) return
+        return { code, state: params.get('state') ?? '' }
       }
     )
   },

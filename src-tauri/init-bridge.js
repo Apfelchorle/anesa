@@ -177,7 +177,7 @@
   }
 
   var handlers = {
-    navigate: null,
+    navigate: [],
     error: null,
     updateProgress: null,
     downloadProgress: null
@@ -190,85 +190,139 @@
   var pendingAuthAL = []
   var pendingAuthMAL = []
 
-  function parseHashParams(str) {
+  function parseAuthParams(str) {
     var out = {}
     if (!str) return out
     var s = String(str)
-    var idx = s.indexOf('#')
-    if (idx >= 0) s = s.slice(idx + 1)
-    idx = s.indexOf('?')
-    if (idx >= 0 && s.indexOf('=') > idx) s = s.slice(idx + 1)
-    s.replace(/^\?/, '').split('&').forEach(function (part) {
+    // Callbacks can arrive as `?code=...`, `#access_token=...`, or a bare
+    // `code=...&state=...` after the deep link has been normalized.
+    var hashIdx = s.indexOf('#')
+    var hash = ''
+    if (hashIdx >= 0) {
+      hash = s.slice(hashIdx + 1)
+      s = s.slice(0, hashIdx)
+    }
+    var qIdx = s.indexOf('?')
+    var query = qIdx >= 0 ? s.slice(qIdx + 1) : s
+    var parse = function (part) {
       if (!part) return
-      var kv = part.split('=')
-      var k = decodeURIComponent(kv[0] || '')
-      var v = decodeURIComponent((kv.slice(1).join('=')) || '')
-      if (k) out[k] = v
-    })
+      part.split('&').forEach(function (entry) {
+        if (!entry) return
+        var kv = entry.split('=')
+        var k = decodeURIComponent(kv[0] || '')
+        var v = decodeURIComponent((kv.slice(1).join('=')) || '')
+        if (k) out[k] = v
+      })
+    }
+    parse(query)
+    parse(hash)
     return out
   }
 
-  function parseQueryParams(str) {
-    var out = {}
-    if (!str) return out
-    var s = String(str)
-    var q = s.indexOf('?')
-    if (q >= 0) s = s.slice(q + 1)
-    var h = s.indexOf('#')
-    if (h >= 0) s = s.slice(0, h)
-    s.split('&').forEach(function (part) {
-      if (!part) return
-      var kv = part.split('=')
-      var k = decodeURIComponent(kv[0] || '')
-      var v = decodeURIComponent((kv.slice(1).join('=')) || '')
-      if (k) out[k] = v
+  function authStateFromUrl(url) {
+    var params = parseAuthParams(String(url || ''))
+    return params.state || ''
+  }
+
+  function takePending(queue, state) {
+    if (!queue.length) return []
+    if (!state) return queue.splice(0)
+    var idx = queue.findIndex(function (p) { return p.state === state })
+    if (idx >= 0) return queue.splice(idx, 1)
+    // Entries whose URL did not carry a state parameter remain compatible
+    // with legacy callbacks that only return the code or token.
+    idx = queue.findIndex(function (p) { return !p.state })
+    if (idx >= 0) return queue.splice(idx, 1)
+    return []
+  }
+
+  function resolvePending(queue, state, value) {
+    var entries = takePending(queue, state)
+    if (!entries.length) return false
+    entries.forEach(function (entry) { try { entry.resolve(value) } catch (e) {} })
+    return true
+  }
+
+  function rejectPending(queue, state, error) {
+    var entries = takePending(queue, state)
+    if (!entries.length) return false
+    entries.forEach(function (entry) { try { entry.reject(error) } catch (e) {} })
+    return true
+  }
+
+  function queueAuth(queue, url) {
+    return new Promise(function (resolve, reject) {
+      var state = authStateFromUrl(url)
+      var timer = 0
+      var entry = {
+        state: state,
+        resolve: function (value) { clearTimeout(timer); resolve(value) },
+        reject: function (error) { clearTimeout(timer); reject(error) }
+      }
+      queue.push(entry)
+      timer = setTimeout(function () {
+        var idx = queue.indexOf(entry)
+        if (idx >= 0) queue.splice(idx, 1)
+        reject(new Error('Authentication timed out or was cancelled'))
+      }, 300000)
+      invoke('open_url', { url: url }).catch(function (e) {
+        try { window.open(url, '_blank') } catch (_) {}
+      })
     })
-    return out
+  }
+
+  function notifyNavigate(payload) {
+    for (var i = 0; i < handlers.navigate.length; i++) {
+      try { handlers.navigate[i](payload) } catch (e) { console.error(e) }
+    }
   }
 
   function handleNavigate(payload) {
     payload = payload || {}
     if (payload.target === 'authorize') {
       var value = payload.value || ''
-      // AniList implicit flow: token in fragment (#access_token=...)
-      if (value.indexOf('access_token') !== -1 || value.indexOf('#access_token') !== -1) {
-        var hp = parseHashParams(value)
-        if (hp.access_token) {
-          var res = {
-            access_token: hp.access_token,
-            expires_in: hp.expires_in || '',
-            token_type: hp.token_type || 'Bearer'
-          }
-          var resolvers = pendingAuthAL.splice(0)
-          if (resolvers.length) {
-            resolvers.forEach(function (r) { try { r.resolve(res) } catch (e) {} })
-            if (handlers.navigate) try { handlers.navigate(payload) } catch (e) {}
-            return
-          }
+      var params = parseAuthParams(value)
+      var state = params.state || ''
+
+      if (params.error) {
+        var err = new Error(params.error_description || params.error || 'Authentication failed')
+        var rejected = rejectPending(pendingAuthAL, state, err)
+        if (rejectPending(pendingAuthMAL, state, err)) rejected = true
+        if (rejected) return
+      }
+
+      // AniList implicit flow: token in the query or fragment.
+      if (params.access_token) {
+        var tokenRes = {
+          access_token: params.access_token,
+          expires_in: params.expires_in || '',
+          token_type: params.token_type || 'Bearer',
+          state: state
+        }
+        if (resolvePending(pendingAuthAL, state, tokenRes)) {
+          notifyNavigate(payload)
+          return
         }
       }
-      // MAL / code flow: code & state in query (?code=...&state=...)
-      if (value.indexOf('code=') !== -1) {
-        var qp = parseQueryParams(value)
-        if (qp.code) {
-          var res2 = { code: qp.code, state: qp.state || '' }
-          var resolvers2 = pendingAuthMAL.splice(0)
-          if (resolvers2.length) {
-            resolvers2.forEach(function (r) { try { r.resolve(res2) } catch (e) {} })
-            if (handlers.navigate) try { handlers.navigate(payload) } catch (e) {}
-            return
-          }
-          // Fallback: if no explicit MAL pending but AL pending, try to resolve reasonably.
-          if (pendingAuthAL.length) {
-            var resolvers3 = pendingAuthAL.splice(0)
-            resolvers3.forEach(function (r) { try { r.resolve(res2) } catch (e) {} })
-            if (handlers.navigate) try { handlers.navigate(payload) } catch (e) {}
-            return
-          }
+
+      // MAL / Simkl / AniList code flow: code & state in the query or fragment.
+      if (params.code) {
+        var codeRes = { code: params.code, state: state }
+        if (resolvePending(pendingAuthAL, state, codeRes)) {
+          notifyNavigate(payload)
+          return
+        }
+        if (resolvePending(pendingAuthMAL, state, codeRes)) {
+          notifyNavigate(payload)
+          return
         }
       }
+
+      // Keep forwarding unmatched callbacks so pages can still consume them.
+      notifyNavigate(payload)
+      return
     }
-    if (handlers.navigate) try { handlers.navigate(payload) } catch (e) { console.error(e) }
+    notifyNavigate(payload)
   }
 
   function handleSubtitleEvent(payload) {
@@ -345,7 +399,10 @@
     updateReady: function () { return invoke('update_ready') },
     updateAndRestart: function () { return invoke('update_and_restart') },
 
-    navigate: function (cb) { handlers.navigate = cb; return Promise.resolve() },
+    navigate: function (cb) {
+      if (isFn(cb) && handlers.navigate.indexOf(cb) === -1) handlers.navigate.push(cb)
+      return Promise.resolve()
+    },
     errors: function (cb) { handlers.error = cb; return Promise.resolve() },
     updateProgress: function (cbOrPercent) {
       if (isFn(cbOrPercent)) { handlers.updateProgress = cbOrPercent; return Promise.resolve() }
@@ -421,36 +478,8 @@
     profile: function (seconds) { return invoke('profile', { seconds: seconds || 0 }) },
 
     // --- Auth: best-effort, compatible with hayase://authorize deep-link flow ---
-    authAL: function (url) {
-      return new Promise(function (resolve, reject) {
-        pendingAuthAL.push({ resolve: resolve, reject: reject })
-        invoke('open_url', { url: url }).catch(function (e) {
-          try { window.open(url, '_blank') } catch (_) {}
-        })
-        setTimeout(function () {
-          var idx = pendingAuthAL.findIndex(function (p) { return p.resolve === resolve })
-          if (idx >= 0) {
-            pendingAuthAL.splice(idx, 1)
-            reject(new Error('Authentication timed out or was cancelled'))
-          }
-        }, 300000)
-      })
-    },
-    authMAL: function (url) {
-      return new Promise(function (resolve, reject) {
-        pendingAuthMAL.push({ resolve: resolve, reject: reject })
-        invoke('open_url', { url: url }).catch(function (e) {
-          try { window.open(url, '_blank') } catch (_) {}
-        })
-        setTimeout(function () {
-          var idx = pendingAuthMAL.findIndex(function (p) { return p.resolve === resolve })
-          if (idx >= 0) {
-            pendingAuthMAL.splice(idx, 1)
-            reject(new Error('Authentication timed out or was cancelled'))
-          }
-        }, 300000)
-      })
-    },
+    authAL: function (url) { return queueAuth(pendingAuthAL, url) },
+    authMAL: function (url) { return queueAuth(pendingAuthMAL, url) },
 
     // --- Casting / displays ---
     getDisplays: function (cb) {
