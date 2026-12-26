@@ -119,16 +119,15 @@ export default new class URQLClient extends Client {
 
   async token () {
     debug('Requesting Anilist token')
-    const redirect = 'hayase://authorize/'
+    const redirect = 'hayase://authorize'
     const state = crypto.randomUUID().replaceAll('-', '')
     const clientID = get(anilistClientID)
     const clientSecret = (get(anilistClientSecret) ?? '').trim()
-    // AniList does not support PKCE. Desktop/mobile clients cannot keep a
-    // client secret confidential, so use the implicit grant unless the user
-    // explicitly configured a secret for the authorization code grant.
-    const responseType = clientSecret ? 'code' : 'token'
+    if (!clientSecret) throw new Error('AniList Client Secret is required. Set it in Settings > Accounts > AniList.')
+    // AniList only supports the authorization code grant with a client
+    // secret; its implicit and PKCE flows are not usable.
     const response = await native.authAL(
-      `https://anilist.co/api/v2/oauth/authorize?response_type=${responseType}&client_id=${clientID}&state=${state}&redirect_uri=${encodeURIComponent(redirect)}`
+      `https://anilist.co/api/v2/oauth/authorize?response_type=code&client_id=${clientID}&state=${state}&redirect_uri=${encodeURIComponent(redirect)}`
     ) as unknown as { code?: string, state?: string, access_token?: string, expires_in?: string | number, token_type?: string, error?: string, error_description?: string }
 
     if (response?.error) throw new Error(response.error_description || response.error)
@@ -143,7 +142,6 @@ export default new class URQLClient extends Client {
     } else {
       const code = response?.code
       if (!code) throw new Error('AniList authorization was cancelled')
-      if (!clientSecret) throw new Error('AniList authorization code received without a configured client secret')
       const tokenRes = await fetch('https://anilist.co/api/v2/oauth/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
