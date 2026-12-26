@@ -129,7 +129,7 @@
           <SettingCard title='Client ID' description='The Client ID used for AniList authentication and API access. Change this if you want to use your own, or if the default one stops working.' let:id>
             <Input type='number' class='w-32' {id} placeholder='AniList Client ID' bind:value={$anilistClientID} />
           </SettingCard>
-          <SettingCard title='Client Secret' description='Optional. Only needed if your AniList app requires a secret (leave empty when using PKCE).' let:id>
+          <SettingCard title='Client Secret' description='Optional. Login uses the implicit grant by default, which is recommended for desktop and mobile apps. Only set this to use the authorization code grant with a confidential AniList app.' let:id>
             <Input type='password' class='w-48' {id} placeholder='AniList Client Secret' bind:value={$anilistClientSecret} />
           </SettingCard>
         </Dialog.Content>

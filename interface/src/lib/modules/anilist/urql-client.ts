@@ -121,10 +121,14 @@ export default new class URQLClient extends Client {
     debug('Requesting Anilist token')
     const redirect = 'hayase://authorize/'
     const state = crypto.randomUUID().replaceAll('-', '')
-    const verifier = (crypto.randomUUID() + crypto.randomUUID()).replaceAll('-', '')
-    const challenge = verifier
+    const clientID = get(anilistClientID)
+    const clientSecret = (get(anilistClientSecret) ?? '').trim()
+    // AniList does not support PKCE. Desktop/mobile clients cannot keep a
+    // client secret confidential, so use the implicit grant unless the user
+    // explicitly configured a secret for the authorization code grant.
+    const responseType = clientSecret ? 'code' : 'token'
     const response = await native.authAL(
-      `https://anilist.co/api/v2/oauth/authorize?response_type=code&client_id=${get(anilistClientID)}&state=${state}&code_challenge=${challenge}&code_challenge_method=plain&redirect_uri=${encodeURIComponent(redirect)}`
+      `https://anilist.co/api/v2/oauth/authorize?response_type=${responseType}&client_id=${clientID}&state=${state}&redirect_uri=${encodeURIComponent(redirect)}`
     ) as unknown as { code?: string, state?: string, access_token?: string, expires_in?: string | number, token_type?: string, error?: string, error_description?: string }
 
     if (response?.error) throw new Error(response.error_description || response.error)
@@ -134,22 +138,21 @@ export default new class URQLClient extends Client {
     let token: string | undefined
     let expiresIn: number | undefined
     if (response?.access_token) {
-      // Legacy implicit flow callbacks still carry the token directly.
       token = response.access_token
       expiresIn = Number.parseInt(String(response.expires_in ?? ''), 10)
     } else {
       const code = response?.code
       if (!code) throw new Error('AniList authorization was cancelled')
+      if (!clientSecret) throw new Error('AniList authorization code received without a configured client secret')
       const tokenRes = await fetch('https://anilist.co/api/v2/oauth/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           grant_type: 'authorization_code',
-          client_id: get(anilistClientID),
-          client_secret: get(anilistClientSecret) || undefined,
+          client_id: clientID,
+          client_secret: clientSecret,
           redirect_uri: redirect,
-          code,
-          code_verifier: verifier
+          code
         })
       })
       const data = await tokenRes.json().catch(() => ({}))
