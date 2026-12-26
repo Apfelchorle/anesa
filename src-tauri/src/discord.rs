@@ -262,7 +262,10 @@ fn build_activity<'a>(
     if details_enabled {
         if let Some(id) = media_id {
             activity = activity.buttons(vec![
-                Button::new("Download app", "https://anesa.apfelchorle.workers.dev/#download"),
+                Button::new(
+                    "Download app",
+                    "https://anesa.apfelchorle.workers.dev/#download",
+                ),
                 Button::new("Watch on anesa", format!("anesa://anime/{id}")),
             ]);
         }
