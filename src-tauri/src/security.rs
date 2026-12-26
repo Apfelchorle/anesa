@@ -20,10 +20,15 @@ const ALLOWED_EXTERNAL_HOSTS: &[&str] = &[
     "kitsu.app",
 ];
 
-/// Subpaths that are explicitly allowed on multi-purpose hosts (e.g. GitHub sponsors only).
+/// Subpaths that are explicitly allowed on multi-purpose hosts (e.g. GitHub project owner and sponsor only).
 fn is_allowed_path(host: &str, path: &str) -> bool {
     match host {
-        "github.com" => path.starts_with("/Apfelchorle"),
+        "github.com" => {
+            path == "/Apfelchorle"
+                || path.starts_with("/Apfelchorle/")
+                || path == "/sponsors/ThaUnknown"
+                || path.starts_with("/sponsors/ThaUnknown/")
+        }
         // AniList/MAL/Kitsu links are intentionally broad for auth/profile flows.
         "anilist.co" | "myanimelist.net" | "kitsu.app" => true,
         // Project sites: allow any path, but only over https.
@@ -242,9 +247,11 @@ mod tests {
     }
 
     #[test]
-    fn github_only_sponsors_path() {
+    fn github_only_owner_or_sponsor_paths() {
         assert!(validate_external_url("https://github.com/sponsors/ThaUnknown/").is_ok());
+        assert!(validate_external_url("https://github.com/Apfelchorle/anesa").is_ok());
         assert!(validate_external_url("https://github.com/evil/repo").is_err());
+        assert!(validate_external_url("https://github.com/Apfelchorle-evil/repo").is_err());
     }
 
     #[test]

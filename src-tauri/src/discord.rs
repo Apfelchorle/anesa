@@ -323,7 +323,10 @@ mod tests {
         .unwrap();
         assert_eq!(private_json["details"], "Anime");
         assert_eq!(private_json["state"], "Streaming anime torrents! 🍿");
-        assert_eq!(private_json["details_url"], "https://hayase.watch");
+        assert_eq!(
+            private_json["details_url"],
+            "https://anilist.co/user/unbreaking/"
+        );
         assert!(private_json.get("timestamps").is_none());
         assert!(private_json.get("buttons").is_none());
     }
@@ -344,7 +347,7 @@ mod tests {
             true,
         ))
         .unwrap();
-        assert_eq!(json["details_url"], "https://hayase.watch");
+        assert_eq!(json["details_url"], "https://anilist.co/user/unbreaking/");
         assert!(json["timestamps"]["start"].is_i64());
         assert!(json["timestamps"].get("end").is_none());
         assert!(json.get("buttons").is_none());
