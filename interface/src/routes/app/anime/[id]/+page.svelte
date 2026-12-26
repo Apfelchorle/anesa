@@ -1,5 +1,8 @@
 <script lang='ts'>
   import { SvelteFlowProvider } from '@xyflow/svelte'
+  import { cubicInOut } from 'svelte/easing'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { crossfade } from 'svelte/transition'
 
   import type { PageData } from './$types'
 
@@ -27,52 +30,88 @@
 
   $: eps = data.eps
 
-  let value: string
+  const tabs = [
+    { value: 'episodes', label: 'Episodes' },
+    { value: 'relations', label: 'Relations' },
+    { value: 'threads', label: 'Threads' },
+    { value: 'themes', label: 'Themes' },
+    { value: 'recommendations', label: 'Recommendations' }
+  ]
+
+  let value = 'episodes'
+
+  const [send, receive] = crossfade({
+    duration: () => (prefersReducedMotion.current ? 0 : 220),
+    easing: cubicInOut
+  })
 </script>
 
 <Tabs.Root bind:value class='w-full' activateOnFocus={false} orientation='horizontal'>
   <div class='flex justify-start overflow-x-auto' use:dragScroll>
     <Tabs.List orientation='horizontal'>
-      <Tabs.Trigger value='episodes' tabindex={0} class='px-8 data-[state=active]:bg-custom data-[state=active]:text-contrast data-[state=active]:font-bold'>Episodes</Tabs.Trigger>
-      <Tabs.Trigger value='relations' tabindex={0} class='px-8 data-[state=active]:bg-custom data-[state=active]:text-contrast data-[state=active]:font-bold'>Relations</Tabs.Trigger>
-      <Tabs.Trigger value='threads' tabindex={0} class='px-8 data-[state=active]:bg-custom data-[state=active]:text-contrast data-[state=active]:font-bold'>Threads</Tabs.Trigger>
-      <Tabs.Trigger value='themes' tabindex={0} class='px-8 data-[state=active]:bg-custom data-[state=active]:text-contrast data-[state=active]:font-bold'>Themes</Tabs.Trigger>
-      <Tabs.Trigger value='recommendations' tabindex={0} class='px-8 data-[state=active]:bg-custom data-[state=active]:text-contrast data-[state=active]:font-bold'>Recommendations</Tabs.Trigger>
+      {#each tabs as tab (tab.value)}
+        <Tabs.Trigger value={tab.value} tabindex={0} indicator class='px-8 data-[state=active]:text-contrast data-[state=active]:font-bold'>
+          {#if value === tab.value}
+            <span class='absolute inset-0 rounded-lg bg-custom' aria-hidden='true' in:send={{ key: 'anime-tab' }} out:receive={{ key: 'anime-tab' }} />
+          {/if}
+          <span class='relative z-[1]'>{tab.label}</span>
+        </Tabs.Trigger>
+      {/each}
     </Tabs.List>
   </div>
   <Tabs.Content value='episodes' tabindex={-1}>
-    <EpisodesList {media} {eps} following={info} class='overflow-y-visible' />
+    {#key value}
+      <div class='tab-panel-in'>
+        <EpisodesList {media} {eps} following={info} class='overflow-y-visible' />
+      </div>
+    {/key}
   </Tabs.Content>
   <Tabs.Content value='relations' tabindex={-1}>
-    {#if value === 'relations'}
-      <div class={cn('border border-border rounded overflow-clip mt-3 transition-[height]', expanded ? 'h-[80vh]' : 'h-72')}>
-        <SvelteFlowProvider>
-          <Relations {media} bind:expanded />
-        </SvelteFlowProvider>
+    {#key value}
+      <div class='tab-panel-in'>
+        {#if value === 'relations'}
+          <div class={cn('border border-border rounded overflow-clip mt-3 transition-[height]', expanded ? 'h-[80vh]' : 'h-72')}>
+            <SvelteFlowProvider>
+              <Relations {media} bind:expanded />
+            </SvelteFlowProvider>
+          </div>
+        {/if}
       </div>
-    {/if}
+    {/key}
   </Tabs.Content>
   <Tabs.Content value='threads' tabindex={-1}>
-    {#key mediaId}
-      {#if value === 'threads'}
-        <Threads {media} initial={info} />
-      {/if}
+    {#key value}
+      <div class='tab-panel-in'>
+        {#if value === 'threads'}
+          {#key mediaId}
+            <Threads {media} initial={info} />
+          {/key}
+        {/if}
+      </div>
     {/key}
   </Tabs.Content>
   <Tabs.Content value='themes' tabindex={-1}>
-    {#key mediaId}
-      {#if value === 'themes'}
-        <Themes {media} />
-      {/if}
+    {#key value}
+      <div class='tab-panel-in'>
+        {#if value === 'themes'}
+          {#key mediaId}
+            <Themes {media} />
+          {/key}
+        {/if}
+      </div>
     {/key}
   </Tabs.Content>
   <Tabs.Content value='recommendations' tabindex={-1}>
-    {#key mediaId}
-      {#if value === 'recommendations'}
-        <div class='pointer-events-auto grid justify-center grid-cols-[repeat(auto-fill,minmax(184px,max-content))]'>
-          <Recommendation query={info} />
-        </div>
-      {/if}
+    {#key value}
+      <div class='tab-panel-in'>
+        {#if value === 'recommendations'}
+          {#key mediaId}
+            <div class='pointer-events-auto grid justify-center grid-cols-[repeat(auto-fill,minmax(184px,max-content))]'>
+              <Recommendation query={info} />
+            </div>
+          {/key}
+        {/if}
+      </div>
     {/key}
   </Tabs.Content>
 </Tabs.Root>

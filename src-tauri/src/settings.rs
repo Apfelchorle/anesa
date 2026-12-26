@@ -33,10 +33,16 @@ pub struct AppSettings {
     pub zoom: f64,
     #[serde(default)]
     pub torrent_settings: ClientSettings,
+    #[serde(default = "default_true")]
+    pub torrent_security_scan: bool,
 }
 
 fn default_zoom() -> f64 {
     1.0
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for AppSettings {
@@ -49,6 +55,7 @@ impl Default for AppSettings {
             doh: None,
             zoom: 1.0,
             torrent_settings: ClientSettings::default(),
+            torrent_security_scan: true,
         }
     }
 }
@@ -157,11 +164,19 @@ mod tests {
         let updated = state.update(|s| {
             s.player_path = Some("/usr/bin/mpv".into());
             s.zoom = 1.25;
+            s.torrent_security_scan = false;
         });
         assert_eq!(updated.player_path.as_deref(), Some("/usr/bin/mpv"));
 
         let reloaded = SettingsState::load(path);
         assert_eq!(reloaded.get().zoom, 1.25);
+        assert!(!reloaded.get().torrent_security_scan);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn torrent_security_scan_defaults_to_enabled_for_old_settings() {
+        let parsed: AppSettings = serde_json::from_str("{}").unwrap();
+        assert!(parsed.torrent_security_scan);
     }
 }

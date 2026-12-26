@@ -77,6 +77,7 @@ const torrentSettings = derivedDeep(settings, ($settings) => ({
 }))
 
 const hideToTray = derived(settings, $settings => $settings.hideToTray)
+const torrentSecurityScan = derived(settings, $settings => $settings.torrentSecurityScan)
 // const idleAnimation = derived(settings, $settings => $settings.idleAnimation)
 const uiScale = derived(settings, $settings => $settings.uiScale)
 const showDetailsInRPC = derived(settings, $settings => $settings.showDetailsInRPC)
@@ -89,6 +90,11 @@ const dohSettings = derivedDeep(settings, $settings => ({
 
 skipFirst(torrentSettings).subscribe(native.updateSettings)
 hideToTray.subscribe(native.setHideToTray)
+torrentSecurityScan.subscribe(enabled => {
+  native.setTorrentSecurityScan(enabled).catch(e => {
+    _debug('failed to set torrent security scan ' + e.message)
+  })
+})
 // idleAnimation.subscribe(native.transparency)
 uiScale.subscribe(native.setZoom)
 showDetailsInRPC.subscribe(enabled => {

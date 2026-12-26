@@ -11,13 +11,13 @@
 //! probing lives in `crate::net`.)
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
 #[cfg(test)]
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::SubtitleSubscription;
 
@@ -44,7 +44,7 @@ use super::stream_server;
 use super::{
     Attachment, Chapter, ClientSettings, FileInfo, LibraryEntry, PeerCountScrape, PeerCounts,
     PeerInfo, PieceStats, ProtocolStatus, SizeStats, SpeedStats, SubtitleTrack, TimeStats,
-    TorrentBackend, TorrentFile, TorrentInfo, TorrentSource, TrackerStats,
+    TorrentBackend, TorrentFile, TorrentInfo, TorrentSecurityReport, TorrentSource, TrackerStats,
 };
 
 const METADATA_TIMEOUT: Duration = Duration::from_secs(120);
@@ -207,6 +207,8 @@ pub struct RqbitBackend {
     nat_state: NatState,
     /// Serialize reachability probes; each one binds a public test port.
     probe_lock: tokio::sync::Mutex<()>,
+    /// In-memory public-IP cache for the security scan (never persisted).
+    public_ip_cache: std::sync::Mutex<Option<(IpAddr, Instant)>>,
 }
 
 impl RqbitBackend {
@@ -461,6 +463,48 @@ impl RqbitBackend {
         }
 
         Ok(())
+    }
+
+    async fn cached_public_ip(&self, clients: &crate::net::HttpClients) -> Result<IpAddr, String> {
+        if let Ok(cache) = self.public_ip_cache.lock() {
+            if let Some((ip, fetched_at)) = *cache {
+                if fetched_at.elapsed() < super::security::PUBLIC_IP_TTL {
+                    return Ok(ip);
+                }
+            }
+        }
+
+        async fn query(
+            clients: &crate::net::HttpClients,
+            url: &'static str,
+        ) -> Result<IpAddr, String> {
+            let response = clients
+                .updater
+                .get(url)
+                .timeout(super::security::PUBLIC_IP_TIMEOUT)
+                .send()
+                .await
+                .map_err(|error| error.to_string())?;
+            if !response.status().is_success() {
+                return Err(format!("HTTP {}", response.status()));
+            }
+            let body = response.text().await.map_err(|error| error.to_string())?;
+            body.trim()
+                .parse::<IpAddr>()
+                .map_err(|_| "invalid IP response".to_string())
+        }
+
+        let (primary, fallback) = tokio::join!(
+            query(clients, "https://api.ipify.org"),
+            query(clients, "https://icanhazip.com")
+        );
+        let ip = primary
+            .or(fallback)
+            .map_err(|error| format!("public IP lookup failed ({error})"))?;
+        if let Ok(mut cache) = self.public_ip_cache.lock() {
+            *cache = Some((ip, Instant::now()));
+        }
+        Ok(ip)
     }
 
     fn handle(&self, hash: &str) -> Result<Arc<librqbit::ManagedTorrent>, String> {
@@ -1018,6 +1062,54 @@ impl TorrentBackend for RqbitBackend {
         })
     }
 
+    async fn security_report(
+        &self,
+        remote_mode: &str,
+        remote_running: bool,
+    ) -> Result<TorrentSecurityReport, String> {
+        let settings = self.settings.read().await.clone();
+        let nat = self.nat_state.snapshot().await;
+        let clients = self.net.clients();
+        let dht_enabled = self.session.get_dht().is_some();
+        let listen_port = self.session.listen_addr().map(|address| address.port());
+        let active_torrents = self.session.with_torrents(|torrents| torrents.count());
+        let probe_port = listen_port.unwrap_or(settings.torrent_port);
+
+        let (public_ip, probe) = tokio::join!(self.cached_public_ip(&clients), async {
+            let _guard = self.probe_lock.lock().await;
+            let outcome = crate::net::probe::check_incoming_connections(
+                &clients,
+                probe_port,
+                super::security::SECURITY_PROBE_TIMEOUT,
+            )
+            .await;
+            Ok::<_, String>(outcome)
+        });
+
+        Ok(super::security::build_report(
+            super::security::SecurityScanInput {
+                active_torrents,
+                dht_enabled,
+                // librqbit starts an LSD server for every session; there is no
+                // public toggle to turn it off.
+                lsd_enabled: true,
+                // librqbit unconditionally enables PEX for public torrents; its
+                // per-session configuration cannot disable it.
+                pex_enabled: true,
+                listen_port,
+                configured_port: settings.torrent_port,
+                configured_dht_disabled: settings.torrent_dht,
+                configured_pex_disabled: settings.torrent_pex,
+                doh_enabled: clients.doh_enabled(),
+                nat,
+                public_ip,
+                probe,
+                remote_mode: remote_mode.to_string(),
+                remote_running,
+            },
+        ))
+    }
+
     async fn library(&self) -> Result<Vec<LibraryEntry>, String> {
         let mut entries = self.library.list();
         for entry in &mut entries {
@@ -1515,6 +1607,7 @@ pub async fn start_rqbit(
         net,
         nat_state,
         probe_lock: tokio::sync::Mutex::new(()),
+        public_ip_cache: std::sync::Mutex::new(None),
     });
 
     let app = stream_server::router(Arc::clone(&backend), token);

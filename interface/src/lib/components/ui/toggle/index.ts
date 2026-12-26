@@ -3,7 +3,7 @@ import { type VariantProps, tv } from 'tailwind-variants'
 import Root from './toggle.svelte'
 
 export const toggleVariants = tv({
-  base: 'relative inline-flex items-center justify-center rounded-xl text-sm font-medium transition-[background-color,border-color,color,box-shadow,filter,transform] duration-200 ease-out hover:bg-foreground/8 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
+  base: 'relative inline-flex items-center justify-center rounded-xl text-sm font-medium transition-[background-color,border-color,color,box-shadow,filter,translate,scale] duration-200 ease-out hover:bg-foreground/8 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
   variants: {
     variant: {
       default: 'glass-button-primary',

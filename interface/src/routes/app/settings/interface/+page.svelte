@@ -171,7 +171,7 @@
   <ToggleGroup.Root type='single' bind:value={$settings.theme} asChild let:builder variant='ghost'>
     <div class='grid sm:grid-cols-2 gap-3 w-full' use:builder.action {...builder} on:keydown|capture|stopPropagation={navigate}>
       {#each themes as { value, label } (value)}
-        <ToggleGroup.Item {value} class='{value === 'default' ? 'theme-default' : 'theme-' + value} relative h-32 w-full overflow-hidden rounded-2xl border border-border/70 bg-background p-4 text-left text-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255_/_0.08),0_8px_24px_-16px_rgb(0_0_0_/_0.6)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-foreground/25 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/50'>
+        <ToggleGroup.Item {value} class='{value === 'default' ? 'theme-default' : 'theme-' + value} relative flex h-32 w-full flex-col items-stretch justify-start overflow-hidden rounded-2xl border border-border/70 bg-background p-4 text-left text-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255_/_0.08),0_8px_24px_-16px_rgb(0_0_0_/_0.6)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-foreground/25 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/50'>
           <div class='flex items-center justify-between gap-2'>
             <div class='text-base font-bold'>{label}</div>
             {#if $settings.theme === value}

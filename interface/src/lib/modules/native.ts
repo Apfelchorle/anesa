@@ -222,6 +222,19 @@ export default Object.assign<Native, Partial<Native>>({
   ],
   version: async () => 'v6.5.0',
   updateSettings: async () => undefined,
+  torrentSecurityReport: async () => ({
+    scannedAt: Date.now(),
+    overall: 'unknown' as const,
+    summary: 'Torrent security scanning is only available in the desktop app.',
+    findings: [{
+      id: 'engine',
+      title: 'Torrent engine',
+      status: 'unknown' as const,
+      value: 'Unavailable',
+      explanation: 'The torrent engine is not available in this environment, so its security posture could not be inspected.'
+    }]
+  }),
+  setTorrentSecurityScan: async () => undefined,
   setDOH: async () => undefined,
   cachedTorrents: async () => [],
   spawnPlayer: async () => undefined,

@@ -27,14 +27,6 @@ export const UserListMedia = gql(`
       episode,
       airingAt,
       timeUntilAiring
-    },
-    relations {
-      edges {
-        relationType(version:3)
-        node {
-          id
-        }
-      }
     }
   }
 `)
@@ -91,6 +83,24 @@ export const MediaEdgeFrag = gql(`
   }
 `, [EdgeMedia])
 
+// AL returns at most 25 nodes per page, even if perPage is higher, so series with more than 25 episodes need a 2nd page
+export const AiredSchedule = gql(`
+  fragment AiredSchedule on Media @_unmask {
+    aired: airingSchedule(page: 1, perPage: 25, notYetAired: false) {
+      n: nodes {
+        a: airingAt,
+        e: episode
+      }
+    },
+    aired2: airingSchedule(page: 2, perPage: 25, notYetAired: false) {
+      n: nodes {
+        a: airingAt,
+        e: episode
+      }
+    }
+  }
+`)
+
 export const FullMedia = gql(`
   fragment FullMedia on Media @_unmask {
 id,
@@ -108,7 +118,7 @@ format,
 status,
 episodes,
 duration,
-averageScore,
+weightedScore,
 genres,
 isFavourite,
 coverImage {
@@ -150,12 +160,6 @@ studios(isMain: true) {
   }
 },
 notaired: airingSchedule(page: 1, perPage: 50, notYetAired: true) {
-  n: nodes {
-    a: airingAt,
-    e: episode
-  }
-},
-aired: airingSchedule(page: 1, perPage: 50, notYetAired: false) {
   n: nodes {
     a: airingAt,
     e: episode
@@ -219,6 +223,15 @@ export const IDMedia = gql(`
   }
 `, [FullMedia])
 
+export const IDAired = gql(`
+  query IDAired($id: Int!) {
+    Media(id: $id, type: ANIME) {
+      id,
+      ...AiredSchedule
+    }
+  }
+`, [AiredSchedule])
+
 export const IDCard = gql(`
   query IDCard($id: Int!) {
       Media(id: $id, type: ANIME) {
@@ -266,12 +279,10 @@ export const Viewer = gql(`
   }
 `, [UserFrag])
 
+// only the sequel section reads relations, and it only reads the completed list
 export const UserLists = gql(`
   query UserLists($id: Int) {
-    MediaListCollection(userId: $id, type: ANIME, forceSingleCompletedList: true, sort: UPDATED_TIME_DESC) {
-      user {
-        id
-      }
+    MediaListCollection(userId: $id, type: ANIME, status_not_in: [COMPLETED], sort: UPDATED_TIME_DESC) {
       lists {
         status,
         entries {
@@ -279,6 +290,26 @@ export const UserLists = gql(`
           ...FullMediaList,
           media {
             ...UserListMedia
+          }
+        }
+      }
+    }
+    completed: MediaListCollection(userId: $id, type: ANIME, status_in: [COMPLETED], forceSingleCompletedList: true, sort: UPDATED_TIME_DESC) {
+      lists {
+        status,
+        entries {
+          id,
+          ...FullMediaList,
+          media {
+            ...UserListMedia,
+            relations {
+              edges {
+                relationType(version:3)
+                node {
+                  id
+                }
+              }
+            }
           }
         }
       }
@@ -310,12 +341,11 @@ export const ScheduleMedia = gql(`
     title {
       userPreferred
     }
-    aired: airingSchedule(page: 1, perPage: 50, notYetAired: false) {
-      n: nodes {
-        a: airingAt,
-        e: episode
-      }
-    },
+    nextAiringEpisode {
+      episode,
+      airingAt
+    }
+    ...AiredSchedule,
     notaired: airingSchedule(page: 1, perPage: 50, notYetAired: true) {
       n: nodes {
         a: airingAt,
@@ -323,7 +353,7 @@ export const ScheduleMedia = gql(`
       }
     }
   }
-`)
+`, [AiredSchedule])
 
 export const Schedule = gql(`
   query Schedule($seasonCurrent: MediaSeason, $seasonYearCurrent: Int, $seasonLast: MediaSeason, $seasonYearLast: Int, $seasonNext: MediaSeason, $seasonYearNext: Int, $onList: Boolean, $ids: [Int], $formatNot: MediaFormat, $nsfw: [String]) {
@@ -577,13 +607,13 @@ export const RecrusiveRelations = gql(`
         ...RelationMedia,
         relations {
           edges {
-            relationType,
+            relationType(version:3),
             node {
               type,
               ...RelationMedia,
               relations {
                 edges {
-                  relationType,
+                  relationType(version:3),
                   node {
                     type,
                     ...RelationMedia
@@ -602,6 +632,7 @@ export const AnimePage = gql(`
   query AnimePage($id: Int!) {
     Media(id: $id, type: ANIME) {
       ...FullMedia,
+      ...AiredSchedule,
       recommendations(sort: [RATING_DESC, ID], perPage: 24) {
         nodes {
           id,
@@ -633,4 +664,4 @@ export const AnimePage = gql(`
       }
     }
   }
-`, [FullMedia, ThreadFrag, UserFrag, EdgeMedia])
+`, [FullMedia, AiredSchedule, ThreadFrag, UserFrag, EdgeMedia])

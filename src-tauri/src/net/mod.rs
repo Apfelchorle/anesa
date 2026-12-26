@@ -33,6 +33,7 @@ pub struct HttpClients {
     pub proxy: Client,
     pub updater: Client,
     resolver: Arc<dyn Resolve>,
+    doh_enabled: bool,
 }
 
 /// Cheap, cloneable handle to the current [`HttpClients`]. Background tasks
@@ -93,7 +94,14 @@ impl NetState {
 }
 
 impl HttpClients {
+    /// Whether this client set is using a custom DoH resolver. Note that
+    /// librqbit does not use these clients; it resolves through system DNS.
+    pub fn doh_enabled(&self) -> bool {
+        self.doh_enabled
+    }
+
     pub(crate) fn build(doh: Option<&str>) -> Result<Self, String> {
+        let doh_enabled = doh.map(str::trim).is_some_and(|url| !url.is_empty());
         let resolver = build_resolver(doh)?;
 
         let proxy = Client::builder()
@@ -118,6 +126,7 @@ impl HttpClients {
             proxy,
             updater,
             resolver,
+            doh_enabled,
         })
     }
 

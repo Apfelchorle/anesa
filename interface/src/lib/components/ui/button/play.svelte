@@ -26,8 +26,8 @@
   }
 </script>
 
-<Button class={cn(className, 'font-bold flex items-center justify-center')} {size} on:click={clickwrap(play)} on:keydown={keywrap(play)}>
-  <Play fill='currentColor' class='mr-2' size={iconSizes[size]} />
+<Button class={cn(className, 'group font-bold flex items-center justify-center')} {size} on:click={clickwrap(play)} on:keydown={keywrap(play)}>
+  <Play fill='currentColor' class='mr-2 transition-[translate,scale] duration-200 ease-out motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:scale-110 motion-safe:group-active:translate-x-0 motion-safe:group-active:scale-90' size={iconSizes[size]} />
   {#if $status === 'COMPLETED'}
     Rewatch
   {:else if $status === 'CURRENT' || $status === 'REPEATING' || $status === 'PAUSED'}

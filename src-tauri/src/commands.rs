@@ -26,8 +26,8 @@ use crate::security::{
 use crate::settings::{AppSettings, SettingsState};
 use crate::torrent::{
     Attachment, Chapter, ClientSettings, FileInfo, LibraryEntry, PeerCountScrape, PeerInfo,
-    ProtocolStatus, SubtitleTrack, TorrentBackend, TorrentFile, TorrentInfo, TorrentSource,
-    TorrentState, TrackerStats,
+    ProtocolStatus, SubtitleTrack, TorrentBackend, TorrentFile, TorrentInfo, TorrentSecurityReport,
+    TorrentSource, TorrentState, TrackerStats,
 };
 
 // --- App / window / shell ---
@@ -293,6 +293,11 @@ pub fn set_doh(
     let doh = if dns.is_empty() { None } else { Some(dns) };
     net.set_doh(doh)?;
     Ok(settings.update(|s| s.doh = doh.map(str::to_string)))
+}
+
+#[tauri::command]
+pub fn set_torrent_security_scan(settings: State<'_, SettingsState>, enabled: bool) -> AppSettings {
+    settings.update(|s| s.torrent_security_scan = enabled)
 }
 
 #[tauri::command]
@@ -652,6 +657,20 @@ pub async fn torrent_protocol_status(
 ) -> Result<ProtocolStatus, String> {
     validate_infohash(&hash)?;
     torrent.backend().protocol_status(&hash).await
+}
+
+#[tauri::command]
+pub async fn torrent_security_report(
+    settings: State<'_, SettingsState>,
+    torrent: State<'_, TorrentState>,
+    remote: State<'_, RemoteHostState>,
+) -> Result<TorrentSecurityReport, String> {
+    if !settings.get().torrent_security_scan {
+        return Err("Torrent security scan is disabled".into());
+    }
+    let mode = remote.mode().await;
+    let running = remote.is_running().await;
+    torrent.backend().security_report(&mode, running).await
 }
 
 #[tauri::command]

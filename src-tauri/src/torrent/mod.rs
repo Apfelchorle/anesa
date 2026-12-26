@@ -18,11 +18,13 @@ pub mod library;
 pub mod media;
 pub mod rqbit;
 pub mod scrape;
+pub mod security;
 pub mod source;
 pub mod stream_server;
 pub mod subtitles;
 
 pub use rqbit::start_rqbit;
+pub use security::TorrentSecurityReport;
 
 // ---------------------------------------------------------------------------
 // Settings (mirrors `ClientSettings` from `native`)
@@ -358,6 +360,11 @@ pub trait TorrentBackend: Send + Sync {
     async fn peer_info(&self, hash: &str) -> Result<Vec<PeerInfo>, String>;
     async fn trackers(&self, hash: &str) -> Result<BTreeMap<String, TrackerStats>, String>;
     async fn protocol_status(&self, hash: &str) -> Result<ProtocolStatus, String>;
+    async fn security_report(
+        &self,
+        remote_mode: &str,
+        remote_running: bool,
+    ) -> Result<TorrentSecurityReport, String>;
 
     async fn library(&self) -> Result<Vec<LibraryEntry>, String>;
     async fn cached_torrents(&self) -> Result<Vec<String>, String>;
@@ -457,6 +464,14 @@ impl TorrentBackend for StubTorrentBackend {
 
     async fn protocol_status(&self, _hash: &str) -> Result<ProtocolStatus, String> {
         Ok(ProtocolStatus::default())
+    }
+
+    async fn security_report(
+        &self,
+        _remote_mode: &str,
+        _remote_running: bool,
+    ) -> Result<TorrentSecurityReport, String> {
+        Ok(security::unavailable_report())
     }
 
     async fn library(&self) -> Result<Vec<LibraryEntry>, String> {

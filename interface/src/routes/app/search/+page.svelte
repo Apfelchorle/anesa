@@ -107,7 +107,10 @@
   let pageNumber = 1
   let inputText = search.name
 
+  let traceRequest = 0
+
   function clear () {
+    traceRequest += 1
     search = {
       name: '',
       genres: [],
@@ -183,6 +186,7 @@
   let trace: TraceAnime[] | undefined
 
   async function traceReq (file: File | string) {
+    const request = ++traceRequest
     const promise = traceAnime(file)
     toast.promise(promise, {
       description: 'You can also paste an URL to an image.',
@@ -193,6 +197,7 @@
 
     try {
       const res = await promise
+      if (request !== traceRequest) return
 
       clear()
 
@@ -216,6 +221,73 @@
     if (files?.[0]) {
       traceReq(files[0])
     }
+    target.value = ''
+  }
+
+  const imageMimeTypes = new Set(['image/avif', 'image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
+  const imageExtension = /\.(avif|bmp|gif|jpe?g|png|webp)$/i
+  const maxTraceImageBytes = 10 * 1024 * 1024
+
+  function validateTraceImage (file: File) {
+    if (!imageMimeTypes.has(file.type) && !(file.type === '' && imageExtension.test(file.name))) {
+      return 'That file is not a supported image. Drop a PNG, JPEG, WebP, GIF, BMP, or AVIF image.'
+    }
+    if (file.size > maxTraceImageBytes) {
+      return 'That image is larger than 10 MB. Try a smaller screenshot or crop it.'
+    }
+    return undefined
+  }
+
+  let draggingImage = false
+  let dragDepth = 0
+
+  function hasDraggedFiles (event: DragEvent) {
+    return !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')
+  }
+
+  function resetImageDrag () {
+    draggingImage = false
+    dragDepth = 0
+  }
+
+  function onImageDragEnter (event: DragEvent) {
+    if (!hasDraggedFiles(event)) return
+    event.preventDefault()
+    dragDepth += 1
+    draggingImage = true
+  }
+
+  function onImageDragOver (event: DragEvent) {
+    if (!hasDraggedFiles(event)) return
+    event.preventDefault()
+    event.dataTransfer!.dropEffect = 'copy'
+  }
+
+  function onImageDragLeave (event: DragEvent) {
+    if (!draggingImage) return
+    event.preventDefault()
+    dragDepth = Math.max(0, dragDepth - 1)
+    if (dragDepth === 0) draggingImage = false
+  }
+
+  function onImageDrop (event: DragEvent) {
+    if (!hasDraggedFiles(event)) return
+    event.preventDefault()
+    resetImageDrag()
+    const files = event.dataTransfer?.files
+    if (!files?.length) return
+    if (files.length > 1) {
+      toast.error('Drop one image at a time to search for an anime.')
+      return
+    }
+    const file = files[0]
+    if (!file) return
+    const error = validateTraceImage(file)
+    if (error) {
+      toast.error('Could not use that image', { description: error })
+      return
+    }
+    traceReq(file)
   }
 
   function infiniteScroll (div: HTMLDivElement) {
@@ -248,7 +320,14 @@
   let pressed = false
 </script>
 
-<div class='flex flex-col h-full overflow-y-auto overflow-x-clip -ml-14 pl-14 min-w-0 grow' use:dragScroll use:infiniteScroll>
+<svelte:window on:drop={resetImageDrag} on:dragend={resetImageDrag} />
+
+<div class='flex flex-col h-full overflow-y-auto overflow-x-clip md:-ml-14 md:pl-14 min-w-0 grow supports-[anchor-scope:--card]:relative'
+  use:dragScroll use:infiniteScroll
+  on:dragenter={onImageDragEnter}
+  on:dragover={onImageDragOver}
+  on:dragleave={onImageDragLeave}
+  on:drop={onImageDrop}>
   <div class='sticky top-0 z-20 px-2 sm:px-10 pointer-events-auto shrink-0 overflow-clip bg-background pt-5'>
     <div class='flex flex-wrap'>
       {#if !$breakpoints.md}
@@ -383,4 +462,16 @@
       {/if}
     {/each}
   </div>
+
+  {#if draggingImage}
+    <div class='pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/55 p-6 backdrop-blur-sm' role='status' aria-live='polite'>
+      <div class='glass-strong flex w-full max-w-md flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-primary/50 px-8 py-10 text-center shadow-2xl'>
+        <div class='flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary'>
+          <FileImage class='size-7' />
+        </div>
+        <div class='text-lg font-bold'>Drop image to search</div>
+        <div class='text-sm text-muted-foreground'>We'll find the anime from that screenshot.</div>
+      </div>
+    </div>
+  {/if}
 </div>

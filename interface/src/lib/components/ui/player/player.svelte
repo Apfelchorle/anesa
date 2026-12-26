@@ -476,6 +476,14 @@
 
   $: seekIndex = Math.max(0, Math.floor(seekPercent * safeduration / 100 / thumbnailer.interval))
 
+  let lastThumbnail: string | undefined
+
+  async function getThumbnail (index: number) {
+    const src = await thumbnailer.getThumbnail(index)
+    if (src) lastThumbnail = src
+    return src
+  }
+
   $: playbackIndex = Math.max(0, Math.floor(currentTime / thumbnailer.interval))
 
   $: if (readyState > 1 && !seekIndex && canvasSource) thumbnailer._paintThumbnail(canvasSource, playbackIndex, videoWidth, videoHeight)
@@ -542,7 +550,11 @@
     }
   }
   function ss () {
-    screenshot(activeCanvas ?? canvasSource, videoWidth, videoHeight, subtitles)
+    if (deband) {
+      const render = Reflect.get(deband, 'render')
+      if (typeof render === 'function') render.call(deband)
+    }
+    screenshot(deband?.canvas ?? canvasSource, videoWidth, videoHeight, subtitles)
   }
   let fitWidth = false
   loadWithDefaults({
@@ -837,7 +849,7 @@
 <svelte:window on:keydown|capture={stopAnimation} />
 
 <div class='size-full relative content-center bg-background overflow-clip text-left touch-none'
-  class:fitWidth class:seeking class:pip={pictureInPictureElement} bind:this={wrapper}
+  class:fitWidth class:seeking class:pip={pictureInPictureElement} class:aspect-video={isMiniplayer && readyState === 0} bind:this={wrapper}
   on:navigate={() => resetMove(2000)}
   on:wheel={handleWheel}
   on:focusin={stopAnimation}
@@ -927,7 +939,14 @@
     <div class='absolute size-full flex items-center justify-center top-0 pointer-events-none'>
       <DownloadStats {immersed} />
       {#if seeking}
-        {#await thumbnailer.getThumbnail(seekIndex) then src}
+        {#await getThumbnail(seekIndex)}
+          {#if lastThumbnail}
+            <img src={lastThumbnail} alt='thumbnail' class='size-full bg-background absolute top-0 right-0 object-contain brightness-[0.6]' loading='lazy' decoding='async' class:!object-cover={fitWidth} />
+            <div class='size-full absolute top-0 right-0 overflow-hidden'>
+              <div class='size-full bg-gradient-to-r from-transparent via-white/[0.06] to-transparent animate-[shine_1.6s_ease-in-out_infinite]' />
+            </div>
+          {/if}
+        {:then src}
           {#if src}
             <img {src} alt='thumbnail' class='size-full bg-background absolute top-0 right-0 object-contain' loading='lazy' decoding='async' class:!object-cover={fitWidth} />
           {/if}
