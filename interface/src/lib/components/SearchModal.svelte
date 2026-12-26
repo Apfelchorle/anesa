@@ -114,16 +114,38 @@
 
   let inputText = ''
 
+  let launching = false
+  const pendingDownloads = new Set<string>()
+
   async function play ({ hash, link }: TorrentResult) {
-    if (!open) return
-    server.playHash(hash, $searchStore!.media, $searchStore!.episode, link)
-    close()
-    await sleep(300)
-    goto('/#/app/player')
+    if (!open || launching) return
+    launching = true
+    try {
+      server.playHash(hash, $searchStore!.media, $searchStore!.episode, link)
+      close()
+      await sleep(300)
+      await goto('/#/app/player')
+    } finally {
+      launching = false
+    }
+  }
+
+  async function playIdentifier (identifier: string | ArrayBufferView) {
+    if (!open || launching || !$searchStore) return
+    launching = true
+    try {
+      server.playIdentifier(identifier, $searchStore.media, $searchStore.episode).catch(() => undefined)
+      close()
+      await sleep(300)
+      await goto('/#/app/player')
+    } finally {
+      launching = false
+    }
   }
 
   async function download ({ hash, link }: TorrentResult) {
-    if (!open || !$searchStore) return
+    if (!open || !$searchStore || pendingDownloads.has(hash)) return
+    pendingDownloads.add(hash)
     try {
       await server.backgroundDownload(hash, $searchStore.media.id, $searchStore.episode, link)
       if (downloadMore) $searchStore.episode += 1
@@ -138,6 +160,8 @@
         description: error instanceof Error ? error.message : 'Unknown error',
         duration: 15_000
       })
+    } finally {
+      pendingDownloads.delete(hash)
     }
   }
 
@@ -203,13 +227,8 @@
   const torrentRx = /(^magnet:){1}|(^[A-F\d]{8,40}$){1}|(.*\.torrent$){1}/i
 
   async function findTorrentIdentifiers (identifier: string) {
-    if (!open) return
-    if (torrentRx.test(identifier) && $searchStore) {
-      server.playIdentifier(identifier, $searchStore.media, $searchStore.episode)
-      close()
-      await sleep(300)
-      goto('/#/app/player')
-    }
+    if (!open || !torrentRx.test(identifier) || !$searchStore) return
+    await playIdentifier(identifier)
   }
 
   $: findTorrentIdentifiers(inputText)
@@ -224,13 +243,10 @@
         if (!open) return
         if (file instanceof Blob) {
           if (file.type === 'application/x-bittorrent' || file.name.endsWith('.torrent')) {
-            server.playIdentifier(new Uint8Array(await file.arrayBuffer()), $searchStore.media, $searchStore.episode)
-            close()
-            await sleep(300)
-            goto('/#/app/player')
+            await playIdentifier(new Uint8Array(await file.arrayBuffer()))
           }
         } else if (file.type === 'text/plain') {
-          findTorrentIdentifiers(file.text)
+          await findTorrentIdentifiers(file.text)
         }
       }
     }
@@ -240,7 +256,7 @@
 <svelte:window on:drop={handleTransfer} on:paste={handleTransfer} />
 
 <Dialog.Root bind:open onOpenChange={close} portal='#episodeListTarget'>
-  <Dialog.Content class='bg-background h-full max-w-5xl w-full max-h-full 2xs:max-h-[calc(100%-1rem)] border-b-0 !rounded-b-none 2xs:mt-2 p-0 items-center flex-col flex lg:rounded-t-xl overflow-clip z-[100] gap-0'>
+  <Dialog.Content class='glass-strong h-full max-w-5xl w-full max-h-full 2xs:max-h-[calc(100%-1rem)] border-b-0 rounded-t-2xl 2xs:rounded-2xl 2xs:mt-2 p-0 items-center flex-col flex overflow-clip z-[100] gap-0'>
     <!-- this hacky thing is required for dialog root focus trap... pitiful -->
     <div class='size-0' tabindex='0' />
     {#if $searchStore}
@@ -262,9 +278,9 @@
               <p class='hidden 2xs:block text-xs sm:text-sm text-muted-foreground'>The selected torrent downloads in the background and does not play. Progress shows in Client &gt; Downloads.</p>
             {/if}
           </div>
-          <div class='flex items-center relative scale-parent'>
+          <div class='flex items-center relative'>
             <Input
-              class='pl-9 h-8 text-xs 2xs:h-9 2xs:text-sm select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50'
+              class='pl-9 h-8 text-xs 2xs:h-9 2xs:text-sm placeholder:opacity-50'
               placeholder='Filter by text, or paste a magnet link or torrent file here to specify a torrent manually'
               bind:value={inputText} />
             <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 text-muted-foreground z-10 pointer-events-none' />
@@ -288,7 +304,7 @@
           <ProgressButton
             onclick={playBest}
             size='default'
-            class='w-full font-bold bg-custom select:bg-custom-600 text-contrast h-8 text-xs 2xs:h-9 2xs:text-sm'
+            class='w-full font-bold bg-custom hover:bg-custom-600 active:bg-custom-600 text-contrast h-8 text-xs 2xs:h-9 2xs:text-sm'
             bind:animating>
             {downloadMode ? 'Auto Download Best' : 'Auto Select Torrent'}
           </ProgressButton>
@@ -296,7 +312,7 @@
         <div class='h-full overflow-y-auto px-4 sm:px-6 pt-2' role='menu' tabindex='-1' on:keydown={stopAnimation} on:focusin={stopAnimation} on:pointerenter={stopAnimation} on:pointermove={stopAnimation} use:dragScroll style:--custom={$searchStore.media.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
           {#if $searchStore.media}
             {#each filterAndSortResults(concatResults, inputText, $downloaded) as result (result.hash)}
-              <div class='p-3 flex cursor-pointer mb-2 relative rounded-md overflow-hidden bg-muted group/card select:ring-1 select:ring-custom select:bg-accent select:scale-[1.02] select:shadow-lg scale-100 transition-all [content-visibility:auto] [contain-intrinsic-height:auto_106px]'
+              <div class='glass-soft p-3 flex cursor-pointer mb-2 relative overflow-hidden group/card select:ring-1 select:ring-custom select:bg-foreground/10 transition-[background-color,box-shadow,border-color] duration-200 [content-visibility:auto] [contain-intrinsic-height:auto_106px]'
                 class:opacity-40={result.accuracy === 'low'}
                 use:click={() => activate(result)}
                 title={result.parseObject.file_name[0]}
@@ -374,7 +390,7 @@
           {/if}
           {#await searchResult}
             {#each Array.from({ length: 12 }) as _, i (i)}
-              <div class='p-3 h-[106px] flex cursor-pointer mb-2 relative rounded-md overflow-hidden bg-muted flex-col justify-between [content-visibility:auto] [contain-intrinsic-height:auto_106px]'>
+              <div class='glass-soft p-3 h-[106px] flex cursor-pointer mb-2 relative overflow-hidden flex-col justify-between [content-visibility:auto] [contain-intrinsic-height:auto_106px]'>
                 <div class='h-4 w-40 bg-primary/5 animate-pulse rounded mt-2' />
                 <div class='bg-primary/5 animate-pulse rounded h-2 w-28 mt-1' />
                 <div class='flex justify-between mb-1'>

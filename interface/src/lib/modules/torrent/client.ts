@@ -44,6 +44,9 @@ export const server = new class ServerClient {
   last = persisted<{ media: Media, id: string, episode: number } | null>('last-torrent', null)
   active = writable<Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] } | null>>()
   downloaded = writable(new Set<string>())
+  _inflight = new Map<string, Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] }>>()
+  _identifierInflight = new Map<string, Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] } | undefined>>()
+  _backgroundInflight = new Map<string, Promise<TorrentFile[]>>()
 
   stats = this._timedSafeStore(defaultTorrentInfo, native.torrentInfo, SUPPORTS.isUnderPowered ? 3000 : 1000)
 
@@ -98,7 +101,7 @@ export const server = new class ServerClient {
 
   constructor () {
     const last = get(this.last)
-    if (last) {
+    if (last?.id && last.media) {
       this.playHash(last.id, last.media, last.episode)
       debug('restored last torrent', last.id, last.media.title?.userPreferred, last.episode)
     }
@@ -127,28 +130,78 @@ export const server = new class ServerClient {
 
   playHash (infoHash: string, media: Media, episode: number, torrent: string | ArrayBufferView = infoHash) {
     if (!media || !infoHash) return
+    const key = `${infoHash}:${media.id}:${episode}`
+    const existing = this._inflight.get(key)
+    if (existing) {
+      debug('reusing in-flight torrent', infoHash, media.id, episode)
+      return existing
+    }
     debug('playing torrent', infoHash, media.id, episode)
     this.last.set({ id: infoHash, media, episode })
     client.setInitialState(media, episode)
-    this.active.value = this._loadTorrent(infoHash, torrent, media, episode)
-    this.active.value.catch(error => showError('Failed to load torrent', error))
+    const load = this._loadTorrent(infoHash, torrent, media, episode)
+    this._inflight.set(key, load)
+    const cleanup = () => {
+      if (this._inflight.get(key) === load) this._inflight.delete(key)
+    }
+    load.then(cleanup, cleanup)
+    load.catch(error => showError('Failed to load torrent', error))
+    this.active.value = load
     w2globby.value?.mediaChange({ episode, mediaId: media.id, torrent: infoHash })
-    return this.active.value
+    return load
   }
 
   async playIdentifier (identifier: ArrayBufferView | string, media: Media, episode: number) {
     if (!media || !identifier) return
+    const key = typeof identifier === 'string' ? `${identifier}:${media.id}:${episode}` : undefined
+    if (key) {
+      const existing = this._identifierInflight.get(key)
+      if (existing) {
+        debug('reusing in-flight torrent identifier', media.id, episode)
+        return await existing
+      }
+    }
     debug('playing torrent file', identifier, media.id, episode)
-    const { infoHash } = await (parseTorrent(identifier) as Promise<{ infoHash: string }>)
-    return await this.playHash(infoHash, media, episode, identifier)
+    const launch = (async () => {
+      let infoHash: string
+      try {
+        ({ infoHash } = await (parseTorrent(identifier) as Promise<{ infoHash: string }>))
+      } catch (error) {
+        showError('Failed to parse torrent', error)
+        throw error
+      }
+      return await this.playHash(infoHash, media, episode, identifier)
+    })()
+    if (key) {
+      this._identifierInflight.set(key, launch)
+      const cleanup = () => {
+        if (this._identifierInflight.get(key) === launch) this._identifierInflight.delete(key)
+      }
+      launch.then(cleanup, cleanup)
+    }
+    return await launch
   }
 
   async backgroundDownload (infoHash: string, mediaID: number, episode: number, torrent: string | ArrayBufferView = infoHash) {
     if (!infoHash) return
+    const key = `${infoHash}:${mediaID}:${episode}`
+    const existing = this._backgroundInflight.get(key)
+    if (existing) {
+      debug('reusing in-flight background download', infoHash, mediaID, episode)
+      return await existing
+    }
     debug('downloading torrent in background', infoHash, mediaID, episode)
-    const files = await native.addTorrent(torrent, mediaID, episode, true)
-    this.downloaded.value.add(infoHash)
-    return files
+    const task = (async () => {
+      const files = await native.addTorrent(torrent, mediaID, episode, true)
+      this.downloaded.value.add(infoHash)
+      return files
+    })()
+    this._backgroundInflight.set(key, task)
+    const cleanup = () => {
+      if (this._backgroundInflight.get(key) === task) this._backgroundInflight.delete(key)
+    }
+    task.then(cleanup, cleanup)
+    return await task
   }
 
   async removeBackgroundDownloads (hashes: string[]) {

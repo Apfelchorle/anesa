@@ -19,13 +19,25 @@
   import { cn, eta, fastPrettyBytes } from '#lib/utils'
   import { goto } from '$app/navigation'
 
+  const launchingTorrents = new Set<string>()
+
   async function playTorrent (hash: string) {
+    if (launchingTorrents.has(hash)) return
     const entry = get(server.library).find(({ hash: entryHash }) => entryHash === hash)
     if (!entry?.mediaID) return
-    const media = await client.single(entry.mediaID)
-    if (!media.data?.Media) return
-    server.playHash(hash, media.data.Media, entry.episode)
-    goto('/#/app/player')
+    launchingTorrents.add(hash)
+    try {
+      const media = await client.single(entry.mediaID)
+      if (!media.data?.Media) return
+      server.playHash(hash, media.data.Media, entry.episode)
+      await goto('/#/app/player')
+    } finally {
+      launchingTorrents.delete(hash)
+    }
+  }
+
+  function isInteractiveTarget (target: EventTarget | null) {
+    return target instanceof Element && !!target.closest('button, a, input, select, textarea, label, [role="button"], [role="checkbox"], [role="switch"]')
   }
 
   const torrents = server.activeTorrents
@@ -201,7 +213,7 @@
       {#if $pageRows.length}
         {#each $pageRows as row (row.id)}
           <Subscribe rowAttrs={row.attrs()} let:rowAttrs>
-            <Table.Row {...rowAttrs} class='h-12 cursor-pointer' on:click={() => { if (row instanceof DataBodyRow) playTorrent(row.original.hash) }}>
+            <Table.Row {...rowAttrs} class='h-12 cursor-pointer' on:click={(e) => { if (row instanceof DataBodyRow && !isInteractiveTarget(e.target)) playTorrent(row.original.hash) }}>
               {#each row.cells as cell (cell.id)}
                 <Subscribe attrs={cell.attrs()} let:attrs>
                   <Table.Cell {...attrs} class={cn(

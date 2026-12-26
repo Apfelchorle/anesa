@@ -130,12 +130,25 @@
     select: 'basis-[5.5rem] grow-0 shrink-[999] min-w-12'
   }
 
+  const launchingEntries = new Set<string>()
+
   async function playEntry ({ mediaID, episode, hash }: LibraryEntry) {
     if (!mediaID || !hash) return
-    const media = await client.single(mediaID)
-    if (!media.data?.Media) return // TODO: log this?
-    server.playHash(hash, media.data.Media, episode)
-    goto('/#/app/player')
+    const key = `${hash}:${mediaID}:${episode}`
+    if (launchingEntries.has(key)) return
+    launchingEntries.add(key)
+    try {
+      const media = await client.single(mediaID)
+      if (!media.data?.Media) return // TODO: log this?
+      server.playHash(hash, media.data.Media, episode)
+      await goto('/#/app/player')
+    } finally {
+      launchingEntries.delete(key)
+    }
+  }
+
+  function isInteractiveTarget (target: EventTarget | null) {
+    return target instanceof Element && !!target.closest('button, a, input, select, textarea, label, [role="button"], [role="checkbox"], [role="switch"]')
   }
 
   const { filterValue } = pluginStates.filter
@@ -187,9 +200,9 @@
 </script>
 
 <div class='flex gap-2'>
-  <div class='flex items-center scale-parent relative pb-2 overflow-visible grow'>
+  <div class='flex items-center relative pb-2 overflow-visible grow'>
     <Input
-      class='pl-9 bg-background select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50'
+      class='pl-9 placeholder:opacity-50'
       placeholder='Search by Torrent Name...'
       bind:value={$filterValue} />
     <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 text-muted-foreground z-10 pointer-events-none' />
@@ -275,7 +288,7 @@
               inGroup ? 'min-h-11 [contain-intrinsic-height:auto_48px]' : '[contain-intrinsic-height:auto_68px]',
               (row instanceof DataBodyRow) && row.original.mediaID ? 'cursor-pointer' : 'cursor-not-allowed',
               inGroup && group.at(-1) !== row && 'border-b-0'
-            )} on:click={() => { if (row instanceof DataBodyRow) playEntry(row.original) }}>
+            )} on:click={(e) => { if (row instanceof DataBodyRow && !isInteractiveTarget(e.target)) playEntry(row.original) }}>
               {#each row.cells as cell (cell.id)}
                 <Subscribe attrs={cell.attrs()} let:attrs>
                   <Table.Cell {...attrs} class={cn(
