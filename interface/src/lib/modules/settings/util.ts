@@ -56,3 +56,10 @@ export const lookupPreferences = {
   size: 'Size',
   seeders: 'Availability'
 } as const
+
+export const playerUpscales = {
+  off: 'Off',
+  fast: 'Fast (2x S)',
+  balanced: 'Balanced (2x M)',
+  quality: 'Quality (2x L)'
+} as const

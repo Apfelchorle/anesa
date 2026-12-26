@@ -1,6 +1,6 @@
 import SUPPORTS from './supports'
 
-import type { languageCodes, subtitleResolutions, videoResolutions } from './util'
+import type { languageCodes, playerUpscales, subtitleResolutions, videoResolutions } from './util'
 
 export default {
   volume: 1,
@@ -9,6 +9,7 @@ export default {
   playerPause: true,
   playerAutocomplete: true,
   playerDeband: false,
+  playerUpscale: 'off' as keyof typeof playerUpscales,
   playerCustom: SUPPORTS.isMobile && !(SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered),
   subtitleStyle: 'none' as 'none' | 'gandhisans' | 'notosans' | 'roboto',
   searchQuality: '1080' as keyof typeof videoResolutions,

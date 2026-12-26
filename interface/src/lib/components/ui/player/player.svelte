@@ -27,6 +27,7 @@
   import ProgressButton from '../button/progress-button.svelte'
 
   import Animations, { playAnimation } from './animations.svelte'
+  import { createUpscale, type UpscaleState, type UpscaleStatus } from './anime4k'
   import { activeDisplay, displays } from './castplayer.svelte'
   import Chapters, { findChapter, getChapterTitle, type Chapter } from './chapters'
   import DownloadStats from './downloadstats.svelte'
@@ -172,14 +173,27 @@
 
   let subtitles: Subs | undefined
   let deband: VideoDeband | undefined
+  let debandCanvas: HTMLCanvasElement | undefined
+  let upscaleCanvas: HTMLCanvasElement | undefined
+  let upscaleStatus: UpscaleStatus = 'off'
+
+  $: upscaleRequested = $settings.playerUpscale !== 'off'
+  $: upscaleActive = upscaleStatus === 'active' && !!upscaleCanvas
+  $: debandEnabled = $settings.playerDeband && !useMediaBunnyPlayback && !(upscaleRequested && upscaleStatus !== 'failed')
+  $: activeCanvas = upscaleActive ? upscaleCanvas : debandCanvas
+
+  function handleUpscaleState ({ status, canvas }: UpscaleState) {
+    upscaleStatus = status
+    upscaleCanvas = canvas
+  }
 
   const pip = new PictureInPicture()
 
-  function setPipVideo (video: HTMLVideoElement, { subtitles, deband }: { subtitles?: Subs, deband?: VideoDeband }) {
-    pip._setElements(video, subtitles, deband)
+  function setPipVideo (video: HTMLVideoElement, { subtitles, canvas }: { subtitles?: Subs, canvas?: HTMLCanvasElement }) {
+    pip._setElements(video, subtitles, canvas)
     return {
-      update ({ subtitles, deband }: { subtitles?: Subs, deband?: VideoDeband }) {
-        pip._setElements(video, subtitles, deband)
+      update ({ subtitles, canvas }: { subtitles?: Subs, canvas?: HTMLCanvasElement }) {
+        pip._setElements(video, subtitles, canvas)
       },
       destroy () {
         pip.destroy()
@@ -344,6 +358,7 @@
         deband = new VideoDeband(video, { alpha: false, powerPreference: 'high-performance' })
         deband.canvas.classList.add('deband-canvas', 'w-full', 'h-full', 'pointer-events-none', 'object-contain')
         video.before(deband.canvas)
+        debandCanvas = deband.canvas
       } catch (e) {
         console.error('Failed to create video deband:', e)
         destroy()
@@ -353,6 +368,7 @@
     const destroy = () => {
       deband?.destroy()
       deband = undefined
+      debandCanvas = undefined
     }
 
     if (playerDeband) create()
@@ -526,7 +542,7 @@
     }
   }
   function ss () {
-    screenshot(deband?.canvas ?? canvasSource, videoWidth, videoHeight, subtitles)
+    screenshot(activeCanvas ?? canvasSource, videoWidth, videoHeight, subtitles)
   }
   let fitWidth = false
   loadWithDefaults({
@@ -570,6 +586,7 @@
     },
     KeyA: {
       fn: () => {
+        if ($settings.playerUpscale !== 'off') return
         $settings.playerDeband = !$settings.playerDeband
       },
       id: 'deblur',
@@ -875,10 +892,11 @@
       />
     {/await}
   {:else}
-    <video class='size-full touch-none' preload='metadata' class:cursor-none={immersed} class:cursor-pointer={isMiniplayer} class:object-cover={fitWidth} class:opacity-0={$settings.playerDeband || seeking || pictureInPictureElement} class:absolute={$settings.playerDeband} class:top-0={$settings.playerDeband}
+    <video class='size-full touch-none' preload='metadata' class:cursor-none={immersed} class:cursor-pointer={isMiniplayer} class:object-cover={fitWidth} class:opacity-0={!!activeCanvas || seeking || pictureInPictureElement} class:absolute={!!activeCanvas} class:top-0={!!activeCanvas}
       use:setSource
-      use:setPipVideo={{ subtitles, deband }}
-      use:createDeband={$settings.playerDeband}
+      use:setPipVideo={{ subtitles, canvas: activeCanvas }}
+      use:createDeband={debandEnabled}
+      use:createUpscale={{ mode: $settings.playerUpscale, onState: handleUpscaleState }}
       use:holdToFF={'pointer'}
       crossorigin='anonymous'
       src={mediaInfo.file.url}
@@ -1072,11 +1090,16 @@
 {/if}
 
 <style>
-  .fitWidth :global(.deband-canvas) {
+  .fitWidth :global(.deband-canvas),
+  .fitWidth :global(.anime4k-canvas) {
     object-fit: cover !important;
   }
 
-  .seeking :global(.deband-canvas), .pip :global(.deband-canvas), .seeking :global(.JASSUB) {
+  .seeking :global(.deband-canvas),
+  .seeking :global(.anime4k-canvas),
+  .pip :global(.deband-canvas),
+  .pip :global(.anime4k-canvas),
+  .seeking :global(.JASSUB) {
     display: none;
   }
 

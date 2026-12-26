@@ -52,7 +52,7 @@ export async function screenshot (video: CanvasImageSource, videoWidth: number, 
   if (!context) return
   canvas.width = videoWidth
   canvas.height = videoHeight
-  context.drawImage(video, 0, 0)
+  context.drawImage(video, 0, 0, canvas.width, canvas.height)
   if (subtitles?.jassub) {
     await subtitles.jassub.resize(true, videoWidth, videoHeight)
     context.drawImage(subtitles.jassub._canvas, 0, 0, canvas.width, canvas.height)

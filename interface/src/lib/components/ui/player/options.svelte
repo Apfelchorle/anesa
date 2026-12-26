@@ -20,7 +20,7 @@
   import * as Tooltip from '#lib/components/ui/tooltip'
   import * as Tree from '#lib/components/ui/tree'
   import { dragScroll, keywrap } from '#lib/modules/navigate'
-  import { settings } from '#lib/modules/settings'
+  import { playerUpscales, settings } from '#lib/modules/settings'
   import { cn, toTS } from '#lib/utils'
 
   export let wrapper: HTMLDivElement
@@ -67,7 +67,11 @@
     }
   }
   function deband () {
+    if ($settings.playerUpscale !== 'off') return
     $settings.playerDeband = !$settings.playerDeband
+  }
+  function setUpscale (value: string) {
+    $settings.playerUpscale = value as keyof typeof playerUpscales
   }
 
   let fullscreenElement: HTMLElement | null = null
@@ -163,9 +167,9 @@
                 <Tree.Item on:click={() => { subtitles.pickFile(); close() }}>
                   <span>Add Subtitle File</span>
                 </Tree.Item>
-                <div class='flex items-center relative scale-parent font-bold'>
+                <div class='flex items-center relative font-bold'>
                   <div class='shrink-0 absolute left-4 z-10 pointer-events-none text-sm leading-5'>Delay</div>
-                  <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' step='0.1' bind:value={subtitleDelay} {id} class='w-full shrink-0 px-12 border-0 !ring-0 no-scale text-right hover:bg-accent hover:text-accent-foreground rounded-sm' />
+                  <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' step='0.1' bind:value={subtitleDelay} {id} class='w-full shrink-0 px-12 border-0 !ring-0 text-right rounded-lg' />
                   <div class='shrink-0 absolute right-3 z-10 pointer-events-none text-sm leading-5'>sec</div>
                 </div>
               </Tree.Sub>
@@ -250,7 +254,17 @@
           <Tree.Item on:click={() => { pip.pip(); close() }} active={!!$pipElement}>
             Picture in Picture
           </Tree.Item>
-          <Tree.Item on:click={deband} active={$settings.playerDeband}>
+          <Tree.Item id='upscale'>
+            <span slot='trigger'>Anime4K Upscale</span>
+            <Tree.Sub>
+              {#each Object.entries(playerUpscales) as [value, label] (value)}
+                <Tree.Item active={$settings.playerUpscale === value} on:click={() => { setUpscale(value); close() }}>
+                  <span>{label}</span>
+                </Tree.Item>
+              {/each}
+            </Tree.Sub>
+          </Tree.Item>
+          <Tree.Item on:click={deband} active={$settings.playerDeband && $settings.playerUpscale === 'off'} disabled={$settings.playerUpscale !== 'off'}>
             Deband
           </Tree.Item>
           <Tree.Item on:click={() => (showKeybinds = !showKeybinds)}>

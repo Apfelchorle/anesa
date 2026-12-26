@@ -7,7 +7,7 @@
   import * as ToggleGroup from '#lib/components/ui/toggle-group'
   import native from '#lib/modules/native'
   import { navigate } from '#lib/modules/navigate'
-  import { settings, languageCodes, subtitleResolutions, SUPPORTS } from '#lib/modules/settings'
+  import { settings, languageCodes, playerUpscales, subtitleResolutions, SUPPORTS } from '#lib/modules/settings'
   import { dev } from '$app/env'
 
   let prevSubStyle = $settings.subtitleStyle
@@ -76,8 +76,11 @@
 <SettingCard let:id title='Auto-Complete Episodes' description='Automatically marks episodes as complete when you finish watching them. Requires Account login.'>
   <Switch {id} bind:checked={$settings.playerAutocomplete} />
 </SettingCard>
-<SettingCard let:id title='Deband Video' description='Reduces banding [compression artifacts] on dark and compressed videos. High performance impact. Recommended for seasonal web releases, not recommended for high quality blu-ray videos.'>
-  <Switch {id} bind:checked={$settings.playerDeband} />
+<SettingCard let:id title='Anime4K Upscaling' description='Upscales video 2× with Anime4K WebGL shaders for cleaner line art. Fast and Balanced use lightweight CNN presets; Quality uses the largest 2× preset and is the most demanding. Falls back to the original video when WebGL or shaders are unavailable, and is unavailable during custom player playback.'>
+  <SingleCombo bind:value={$settings.playerUpscale} items={playerUpscales} class='w-44 shrink-0' />
+</SettingCard>
+<SettingCard let:id title='Deband Video' description='Reduces banding [compression artifacts] on dark and compressed videos. High performance impact. Recommended for seasonal web releases, not recommended for high quality blu-ray videos. Ignored while Anime4K upscaling is selected.'>
+  <Switch {id} bind:checked={$settings.playerDeband} disabled={$settings.playerUpscale !== 'off'} />
 </SettingCard>
 <SettingCard let:id title='Seek Duration' description='Seconds to skip forward or backward when using the seek buttons or keyboard shortcuts. Higher values might negatively impact buffering speeds.'>
   <div class='flex items-center relative self-baseline'>
