@@ -15,11 +15,13 @@
   export let size: NonNullable<$$Props['size']> = 'icon-sm'
   export let variant: NonNullable<$$Props['variant']> = 'ghost'
 
+  $: isFavourite = fav(media)
+
   async function toggleFav () {
-    await authAggregator.toggleFav(media.id)
+    await authAggregator.toggleFav(media)
   }
 </script>
 
 <Button {size} {variant} class={cn(className, 'animated-icon')} on:click={clickwrap(toggleFav)} on:keydown={keywrap(toggleFav)}>
-  <Heart fill={fav(media) ? 'currentColor' : 'transparent'} size={iconSizes[size]} />
+  <Heart fill={$isFavourite ? 'currentColor' : 'transparent'} size={iconSizes[size]} />
 </Button>

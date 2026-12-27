@@ -14,7 +14,7 @@ import { offlineExchange } from './exchanges/offline.ts'
 import { refocusExchange } from './exchanges/refocus.ts'
 import { retryExchange } from './exchanges/retry.ts'
 import gql from './gql'
-import { CommentFrag, UpdateUser, type Entry, FullMedia, ThreadFrag, type ToggleFavourite, UserLists, Viewer } from './queries'
+import { CommentFrag, type DeleteEntry, UpdateUser, type Entry, FullMedia, ThreadFrag, type ToggleFavourite, UserLists, Viewer } from './queries'
 import schema from './schema.json' with { type: 'json' }
 
 import type { CombinedError, Operation } from '@urql/core'
@@ -231,8 +231,11 @@ export default new class URQLClient extends Client {
 
                 cache.writeFragment(gql('fragment Med on Media {id, isFavourite}'), { id, isFavourite: !!exists })
               },
-              DeleteMediaListEntry: (_, { id }, cache) => {
-                debug('cache update DeleteMediaListEntry', id)
+              DeleteMediaListEntry: (result: ResultOf<typeof DeleteEntry>, { id }, cache) => {
+                debug('cache update DeleteMediaListEntry', result, id)
+                // Urql still invokes cache updates for failed mutations; only remove
+                // the entry once the server confirms the deletion.
+                if (!result.DeleteMediaListEntry?.deleted) return
                 cache.updateQuery({ query: UserLists, variables: { id: this.viewer.value?.viewer?.id } }, data => {
                   debug('cache update DeleteMediaListEntry, UserLists', data)
                   for (const collection of [data?.MediaListCollection, data?.completed]) {

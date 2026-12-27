@@ -55,7 +55,7 @@
     {#each $query.data.Media.recommendations.nodes as media, i (media?.id ?? '#' + i)}
       <div animate:flip={{ duration: 400, easing: quartInOut }}>
         {#if unsafeIsMedia(media?.mediaRecommendation)}
-          <SmallCard media={media.mediaRecommendation} hover={false} />
+          <SmallCard media={media.mediaRecommendation} />
         {/if}
       </div>
     {:else}

@@ -2,6 +2,7 @@ import { queryStore, type OperationResultState, gql as _gql } from '@urql/svelte
 import Debug from 'debug'
 import lavenshtein from 'js-levenshtein'
 import { derived, get, writable, type Writable } from 'svelte/store'
+import { toast } from 'svelte-sonner'
 
 import { nsfw } from '../settings/settings'
 
@@ -228,20 +229,32 @@ class AnilistClient {
     return queryStore({ client: this.client, query: Schedule, variables: { ids, onList, seasonCurrent: current, seasonYearCurrent: year, seasonLast: last, seasonYearLast: lastYear, seasonNext: next, seasonYearNext: nextYear, formatNot: onList ? null : 'TV_SHORT', nsfw: get(nsfw) } })
   }
 
+  _mutationError (res: { error?: { message?: string } }) {
+    if (!res.error) return
+    toast.error('AniList Error', { description: res.error.message ?? 'Request failed.', duration: 15_000 })
+    console.error(res.error)
+  }
+
   async toggleFav (id: number) {
     debug('toggleFav: toggling favourite for ID', id)
-    return await this.client.mutation(ToggleFavourite, { id })
+    const res = await this.client.mutation(ToggleFavourite, { id })
+    this._mutationError(res)
+    return !res.error && !!res.data?.ToggleFavourite
   }
 
   async deleteEntry (id?: number) {
     debug('deleteEntry: deleting entry with ID', id)
-    if (!id || (id <= 0 && navigator.onLine)) return
-    return await this.client.mutation(DeleteEntry, { id })
+    if (!id || (id <= 0 && navigator.onLine)) return false
+    const res = await this.client.mutation(DeleteEntry, { id })
+    this._mutationError(res)
+    return !res.error && !!res.data?.DeleteMediaListEntry?.deleted
   }
 
   async entry (variables: VariablesOf<typeof Entry>) {
     debug('entry: updating entry for media', variables)
-    return await this.client.mutation(Entry, variables)
+    const res = await this.client.mutation(Entry, variables)
+    this._mutationError(res)
+    return !res.error && !!res.data?.SaveMediaListEntry
   }
 
   user (id: number, pause?: boolean) {

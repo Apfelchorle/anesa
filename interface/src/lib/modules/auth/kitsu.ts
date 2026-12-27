@@ -122,6 +122,11 @@ export default new class KitsuSync {
         body: body ? JSON.stringify(body) : undefined
       })
 
+      if (!res.ok) {
+        const errorText = await res.text().catch(() => '')
+        throw new Error(`HTTP ${res.status}${errorText ? `: ${errorText}` : ''}`)
+      }
+
       if (method === 'DELETE') return undefined as T
 
       const json = await res.json() as object | KitsuError
@@ -268,7 +273,7 @@ export default new class KitsuSync {
   }
 
   _entriesToML (res: Res<KEntry | User, Anime | Mapping | KEntry | Fav>) {
-    const entryMap = this.userlist.value
+    const entryMap = new Map(this.userlist.value)
 
     debug('Kitsu entries to MediaList conversion started for', res.data.length, 'entries')
 
@@ -314,16 +319,20 @@ export default new class KitsuSync {
 
     debug('Kitsu entries to MediaList conversion finished, found', entryMap.size, 'entries')
 
+    const favorites = { ...this.favorites.value }
+
     for (const [id, fav] of relations.favorites.entries()) {
       const data = fav.relationships!.item!.data as { id: string }
       const animeId = data.id
-      this.favorites.value[animeId] = id
+      favorites[animeId] = id
       this._getAlId(+animeId)
     }
 
+    this.favorites.set(favorites)
+
     debug('Kitsu favorites loaded, found', Object.keys(this.favorites.value).length, 'favorites')
 
-    this.userlist.value = entryMap
+    this.userlist.set(entryMap)
   }
 
   isFav (alID: number) {
@@ -348,9 +357,10 @@ export default new class KitsuSync {
       }
     )
 
-    if (!('data' in data)) return
+    if (!('data' in data)) return false
 
-    this.favorites.value[kitsuAnimeId] = data.data.id
+    this.favorites.update(favorites => ({ ...favorites, [kitsuAnimeId]: data.data.id }))
+    return true
   }
 
   async _addEntry (id: string, attributes: Omit<KEntry, 'createdAt' | 'updatedAt'>, alId: number) {
@@ -370,12 +380,10 @@ export default new class KitsuSync {
       }
     )
 
-    if (!('data' in data)) return
+    if (!('data' in data)) return false
 
-    this.userlist.update(map => {
-      map.set(alId, this._kitsuEntryToAl(data.data, alId))
-      return map
-    })
+    this.userlist.update(map => new Map(map).set(alId, this._kitsuEntryToAl(data.data, alId)))
+    return true
   }
 
   async _updateEntry (id: number, attributes: Omit<KEntry, 'createdAt' | 'updatedAt'>, alId: number) {
@@ -387,12 +395,10 @@ export default new class KitsuSync {
       }
     )
 
-    if (!('data' in data)) return
+    if (!('data' in data)) return false
 
-    this.userlist.update(map => {
-      map.set(alId, this._kitsuEntryToAl(data.data, alId))
-      return map
-    })
+    this.userlist.update(map => new Map(map).set(alId, this._kitsuEntryToAl(data.data, alId)))
+    return true
   }
 
   // TODO: use kitsu's own API for this instead?
@@ -441,33 +447,40 @@ export default new class KitsuSync {
       toast.error('Kitsu Sync', {
         description: 'Could not find Kitsu ID for this media.'
       })
-      return
+      return false
     }
     const favs = this.favorites.value
     const favId = favs[kitsuId]
     if (!favId) {
-      await this._makeFavourite(kitsuId)
+      return await this._makeFavourite(kitsuId)
     } else {
       const res = await this._delete<undefined>(`${ENDPOINTS.API_FAVOURITES}/${favId}`)
 
-      if (res && 'error' in res) return
+      if (res && 'error' in res) return false
 
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-      delete this.favorites.value[kitsuId]
+      this.favorites.update(current => {
+        const next = { ...current }
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete next[kitsuId]
+        return next
+      })
+      return true
     }
   }
 
   async deleteEntry (media: Media) {
     debug('deleting Kitsu entry for media ID', media.id)
     const id = this.userlist.value.get(media.id)?.id
-    if (!id) return
+    if (!id) return true
     const res = await this._delete<undefined>(`${ENDPOINTS.API_USER_LIBRARY}/${id}`)
-    if (res && 'error' in res) return
+    if (res && 'error' in res) return false
 
     this.userlist.update(map => {
-      map.delete(media.id)
-      return map
+      const next = new Map(map)
+      next.delete(media.id)
+      return next
     })
+    return true
   }
 
   following (id: number) {
@@ -506,7 +519,7 @@ export default new class KitsuSync {
     if (variables.repeat) kitsuEntryVariables.reconsumeCount = variables.repeat
 
     if (kitsuEntry) {
-      await this._updateEntry(kitsuEntry.id, kitsuEntryVariables, targetMediaId)
+      return await this._updateEntry(kitsuEntry.id, kitsuEntryVariables, targetMediaId)
     } else {
       const kitsuAnimeId = await this._getKitsuId(targetMediaId)
 
@@ -514,10 +527,10 @@ export default new class KitsuSync {
         toast.error('Kitsu Sync', {
           description: 'Could not find Kitsu ID for this media.'
         })
-        return
+        return false
       }
 
-      await this._addEntry(kitsuAnimeId, kitsuEntryVariables, targetMediaId)
+      return await this._addEntry(kitsuAnimeId, kitsuEntryVariables, targetMediaId)
     }
   }
 }()

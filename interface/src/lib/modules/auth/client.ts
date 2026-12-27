@@ -1,5 +1,6 @@
 import { readable } from 'simple-store-svelte'
-import { derived, get, type Readable } from 'svelte/store'
+import { tick } from 'svelte'
+import { derived, get, writable, type Readable, type Writable } from 'svelte/store'
 import { persisted } from 'svelte-persisted-store'
 
 import { client, episodes, type Media } from '../anilist'
@@ -84,14 +85,23 @@ export default new class AuthAggregator {
   )
 
   _entryCache = new Map<number, Readable<ResultOf<typeof FullMediaList> | null>>()
+  _entryOverrides = writable(new Map<number, ResultOf<typeof FullMediaList> | null>())
+  _favOverrides = writable(new Map<number, boolean>())
+  _entryTokens = new Map<number, number>()
+  _favTokens = new Map<number, number>()
+
   mediaListEntry (mediaId: number) {
     const cached = this._entryCache.get(mediaId)
     if (cached) return cached
 
     const base = derivedTeardown(
-      [client.medialists, kitsu.userlist, mal.userlist, simkl.userlist],
-      ([$alMap, $kitsuList, $malList, $simklList], set: (v: ResultOf<typeof FullMediaList> | null) => void) => {
-        set($alMap.get(mediaId) ?? $kitsuList.get(mediaId) ?? $malList.get(mediaId) ?? $simklList.get(mediaId) ?? local.get(mediaId)?.mediaListEntry ?? null)
+      [this.medialists, this._entryOverrides],
+      ([$medialists, $overrides], set: (v: ResultOf<typeof FullMediaList> | null) => void) => {
+        if ($overrides.has(mediaId)) {
+          set($overrides.get(mediaId) ?? null)
+        } else {
+          set($medialists.get(mediaId) ?? null)
+        }
 
         return (teardown) => {
           if (teardown) this._entryCache.delete(mediaId)
@@ -104,10 +114,31 @@ export default new class AuthAggregator {
   }
 
   isFavourite (media: Pick<Media, 'isFavourite' | 'id'>) {
-    if (this.anilist()) return media.isFavourite
+    if (this.anilist()) return !!media.isFavourite
     if (this.kitsu()) return kitsu.isFav(media.id)
 
-    return local.get(media.id)?.isFavourite
+    return !!local.get(media.id)?.isFavourite
+  }
+
+  favourite (media: Pick<Media, 'isFavourite' | 'id'>) {
+    return derived(
+      [this._favOverrides, kitsu.favorites, local.entries],
+      ([$overrides]) => {
+        if ($overrides.has(media.id)) return $overrides.get(media.id)!
+        return this.isFavourite(media)
+      }
+    )
+  }
+
+  _clearOverride<T> (store: Writable<Map<number, T>>, tokens: Map<number, number>, id: number, token: number) {
+    if (tokens.get(id) !== token) return
+    tokens.delete(id)
+    store.update(map => {
+      if (!map.has(id)) return map
+      const next = new Map(map)
+      next.delete(id)
+      return next
+    })
   }
 
   // QUERIES/MUTATIONS
@@ -121,12 +152,22 @@ export default new class AuthAggregator {
     return local.schedule(onList, date)
   }
 
-  toggleFav (id: number) {
-    return Promise.allSettled([
-      this.anilist() && client.toggleFav(id),
-      this.kitsu() && kitsu.toggleFav(id),
-      local.toggleFav(id)
-    ])
+  async toggleFav (media: Pick<Media, 'isFavourite' | 'id'>) {
+    const id = media.id
+    const previous = get(this.favourite(media))
+    const token = (this._favTokens.get(id) ?? 0) + 1
+    this._favTokens.set(id, token)
+    this._favOverrides.update(map => new Map(map).set(id, !previous))
+
+    const tasks: Array<Promise<boolean>> = []
+    if (this.anilist()) tasks.push(client.toggleFav(id).catch(() => false))
+    if (this.kitsu()) tasks.push(kitsu.toggleFav(id).catch(() => false))
+    tasks.push(local.toggleFav(id).catch(() => false))
+
+    const results = await Promise.allSettled(tasks)
+    await tick()
+    this._clearOverride(this._favOverrides, this._favTokens, id, token)
+    return results.some(result => result.status === 'fulfilled' && result.value)
   }
 
   planningIDs = derivedArray([client.planningIDs, kitsu.planningIDs, local.planningIDs, mal.planningIDs, simkl.planningIDs], ([$client, $kitsu, $local, $mal, $simkl]) => {
@@ -177,19 +218,28 @@ export default new class AuthAggregator {
     return await this.entry({ id: media.id, progress, status, lists })
   }
 
-  delete (media: Media) {
+  async delete (media: Media) {
     const sync = get(this.syncSettings)
+    const id = media.id
+    const previous = get(this.mediaListEntry(id))
+    const token = (this._entryTokens.get(id) ?? 0) + 1
+    this._entryTokens.set(id, token)
+    this._entryOverrides.update(map => new Map(map).set(id, null))
 
-    return Promise.allSettled([
-      sync.al && this.anilist() && client.deleteEntry(get(this.mediaListEntry(media.id))?.id),
-      sync.kitsu && this.kitsu() && kitsu.deleteEntry(media),
-      sync.mal && this.mal() && mal.deleteEntry(media),
-      sync.simkl && this.simkl() && simkl.deleteEntry(media),
-      sync.local && local.deleteEntry(media)
-    ])
+    const tasks: Array<Promise<boolean>> = []
+    if (sync.al && this.anilist()) tasks.push(client.deleteEntry(previous?.id).catch(() => false))
+    if (sync.kitsu && this.kitsu()) tasks.push(kitsu.deleteEntry(media).catch(() => false))
+    if (sync.mal && this.mal()) tasks.push(mal.deleteEntry(media).catch(() => false))
+    if (sync.simkl && this.simkl()) tasks.push(simkl.deleteEntry(media).catch(() => false))
+    if (sync.local) tasks.push(local.deleteEntry(media).catch(() => false))
+
+    const results = await Promise.allSettled(tasks)
+    await tick()
+    this._clearOverride(this._entryOverrides, this._entryTokens, id, token)
+    return results.some(result => result.status === 'fulfilled' && result.value)
   }
 
-  entry (variables: VariablesOf<typeof Entry>) {
+  async entry (variables: VariablesOf<typeof Entry>) {
     const sync = get(this.syncSettings)
     variables.lists ??= []
     // Keep the legacy list name: existing AniList entries use it, and renaming it
@@ -198,13 +248,33 @@ export default new class AuthAggregator {
       variables.lists.push('Watched using Hayase')
     }
 
-    return Promise.allSettled([
-      sync.al && this.anilist() && client.entry(variables),
-      sync.kitsu && this.kitsu() && kitsu.entry(variables),
-      sync.mal && this.mal() && mal.entry(variables),
-      sync.simkl && this.simkl() && simkl.entry(variables),
-      sync.local && local.entry(variables)
-    ])
+    const id = variables.id
+    const previous = get(this.mediaListEntry(id))
+    const optimistic: ResultOf<typeof FullMediaList> = {
+      id: previous?.id ?? -1,
+      mediaId: id,
+      status: variables.status ?? previous?.status ?? null,
+      progress: variables.progress ?? previous?.progress ?? null,
+      repeat: variables.repeat ?? previous?.repeat ?? null,
+      score: variables.score ?? previous?.score ?? null,
+      customLists: variables.lists.map(name => ({ enabled: true, name: name ?? '' }))
+    }
+
+    const token = (this._entryTokens.get(id) ?? 0) + 1
+    this._entryTokens.set(id, token)
+    this._entryOverrides.update(map => new Map(map).set(id, optimistic))
+
+    const tasks: Array<Promise<boolean>> = []
+    if (sync.al && this.anilist()) tasks.push(client.entry(variables).catch(() => false))
+    if (sync.kitsu && this.kitsu()) tasks.push(kitsu.entry(variables).catch(() => false))
+    if (sync.mal && this.mal()) tasks.push(mal.entry(variables).catch(() => false))
+    if (sync.simkl && this.simkl()) tasks.push(simkl.entry(variables).catch(() => false))
+    if (sync.local) tasks.push(local.entry(variables).catch(() => false))
+
+    const results = await Promise.allSettled(tasks)
+    await tick()
+    this._clearOverride(this._entryOverrides, this._entryTokens, id, token)
+    return results.some(result => result.status === 'fulfilled' && result.value)
   }
 
   async setInitialState (media: Media, episode: number) {

@@ -87,6 +87,7 @@ export default new class LocalSync {
       entries.set(id, entry)
       return entries
     })
+    return true
   }
 
   async deleteEntry (media: Media) {
@@ -98,6 +99,7 @@ export default new class LocalSync {
       entries.set(media.id, entry)
       return entries
     })
+    return true
   }
 
   continueIDs = readable<number[]>([], set => {
@@ -162,5 +164,6 @@ export default new class LocalSync {
       entries.set(variables.id, entry)
       return entries
     })
+    return true
   }
 }()

@@ -15,8 +15,11 @@ export const activityState = readable<'active' | 'inactive'>(document.hasFocus()
   return () => ctrl.abort()
 })
 
+// Webviews without IdleDetector still need addEventListener on the stand-in.
+const fallbackDetector = () => Object.assign(new EventTarget(), { userState: 'active', screenState: 'unlocked' })
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let idleDetector: any = { userState: 'active', screenState: 'unlocked' }
+let idleDetector: any = fallbackDetector()
 try {
   // @ts-expect-error non-standard API
   const IdleDetectorCtor = typeof IdleDetector !== 'undefined' ? IdleDetector : undefined
@@ -37,14 +40,14 @@ try {
         await detector.start({ threshold: 60_000 })
       } catch (error) {
         console.warn('Idle detection unavailable:', error)
-        idleDetector = { userState: 'active', screenState: 'unlocked' }
+        idleDetector = fallbackDetector()
       }
     }
     start()
   }
 } catch (error) {
   console.warn('Idle detection unavailable:', error)
-  idleDetector = { userState: 'active', screenState: 'unlocked' }
+  idleDetector = fallbackDetector()
 }
 
 export const idleState = readable<'active' | 'idle'>(idleDetector.userState, set => {

@@ -1,8 +1,9 @@
 <script lang='ts'>
-  // import { getContext } from 'svelte'
+  import { getContext } from 'svelte'
+  import { get } from 'svelte/store'
   import Cross2 from 'svelte-radix/Cross2.svelte'
 
-  // import { DIALOG_KEY, type DialogContext } from './dialog-context.js'
+  import { DIALOG_KEY, type DialogContext } from './dialog-context.js'
 
   import * as Dialog from './index.js'
 
@@ -10,58 +11,88 @@
 
   import { cn, flyAndScale } from '#lib/utils'
 
-  // const api = getContext<DialogContext>(DIALOG_KEY)
-
   type $$Props = HTMLAttributes<HTMLDivElement> & {
     class?: string
   }
 
-  // const api = getContext<DialogContext>(DIALOG_KEY)
-  // function focusTrap (node: HTMLElement) {
-  //   const focusable = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  const api = getContext<DialogContext>(DIALOG_KEY)
 
-  //   function getFocusable () {
-  //     return [...node.querySelectorAll<HTMLElement>(focusable)]
-  //   }
+  const focusableSelector = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-  //   function handleKeydown (e: KeyboardEvent) {
-  //     if (e.key === 'Escape') {
-  //       api.closeDialog()
-  //       return
-  //     }
+  function getFocusable (root: HTMLElement) {
+    return [...root.querySelectorAll<HTMLElement>(focusableSelector)].filter((element) => {
+      if (element.getAttribute('aria-hidden') === 'true') return false
+      if (element.closest('[inert]')) return false
+      if (element.tabIndex < 0) return false
+      const rect = element.getBoundingClientRect()
+      return rect.width > 0 || rect.height > 0
+    })
+  }
 
-  //     if (e.key === 'Tab') {
-  //       const elements = getFocusable()
-  //       if (elements.length === 0) return
+  function focusTrap (node: HTMLElement) {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (!node.hasAttribute('tabindex')) node.setAttribute('tabindex', '-1')
 
-  //       const first = elements[0]!
-  //       const last = elements[elements.length - 1]!
+    const frame = requestAnimationFrame(() => {
+      const target = getFocusable(node)[0] ?? node
+      target.focus({ preventScroll: true })
+    })
 
-  //       if (e.shiftKey && document.activeElement === first) {
-  //         e.preventDefault()
-  //         last.focus()
-  //       } else if (!e.shiftKey && document.activeElement === last) {
-  //         e.preventDefault()
-  //         first.focus()
-  //       }
-  //     }
-  //   }
+    function handleKeydown (event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        if (event.defaultPrevented) return
+        event.preventDefault()
+        event.stopPropagation()
+        get(api).closeDialog()
+        return
+      }
+      if (event.key !== 'Tab') return
 
-  //   node.addEventListener('keydown', handleKeydown)
+      const focusable = getFocusable(node)
+      if (!focusable.length) {
+        event.preventDefault()
+        node.focus()
+        return
+      }
 
-  //   requestAnimationFrame(() => {
-  //     const elements = getFocusable()
-  //     if (elements.length > 0) {
-  //       elements[0]!.focus()
-  //     }
-  //   })
+      const first = focusable[0]!
+      const last = focusable[focusable.length - 1]!
+      const active = document.activeElement
 
-  //   return {
-  //     destroy () {
-  //       node.removeEventListener('keydown', handleKeydown)
-  //     }
-  //   }
-  // }
+      if (event.shiftKey) {
+        if (active === first || !node.contains(active)) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || !node.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    function handleFocusIn (event: FocusEvent) {
+      if (event.target instanceof Node && !node.contains(event.target)) {
+        const target = getFocusable(node)[0] ?? node
+        target.focus({ preventScroll: true })
+      }
+    }
+
+    node.addEventListener('keydown', handleKeydown)
+    document.addEventListener('focusin', handleFocusIn)
+
+    return {
+      destroy () {
+        cancelAnimationFrame(frame)
+        node.removeEventListener('keydown', handleKeydown)
+        document.removeEventListener('focusin', handleFocusIn)
+        queueMicrotask(() => {
+          if (previous?.isConnected && (document.activeElement === document.body || document.activeElement === null)) {
+            previous.focus({ preventScroll: true })
+          }
+        })
+      }
+    }
+  }
 
   let className: $$Props['class'] = ''
   export { className as class }
@@ -69,10 +100,8 @@
 
 <Dialog.Portal>
   <Dialog.Overlay />
-  <!-- <div
-    use:focusTrap
-    transition:flyAndScale={{ -->
   <div
+    use:focusTrap
     transition:flyAndScale={{
       duration: 200,
       // Tailwind v4 centers this element with the `translate` property. The

@@ -461,16 +461,18 @@ export default new class MALSync {
   async deleteEntry (media: Media) {
     debug('Deleting MAL entry for media ID', media.id)
     const malId = media.idMal ?? await this._getMalId(media.id)
-    if (!malId) return
+    if (!malId) return false
 
     const res = await this._delete<undefined>(`${ENDPOINTS.API_ANIME}/${malId}/my_list_status`)
 
-    if (res && 'error' in res) return
+    if (res && 'error' in res) return false
 
     this.userlist.update(map => {
-      map.delete(media.id)
-      return map
+      const next = new Map(map)
+      next.delete(media.id)
+      return next
     })
+    return true
   }
 
   following (id: number) {
@@ -486,7 +488,7 @@ export default new class MALSync {
       toast.error('MAL Sync', {
         description: 'Could not find MAL ID for this media.'
       })
-      return
+      return false
     }
 
     const status = AL_TO_MAL_STATUS[variables.status!]
@@ -506,11 +508,9 @@ export default new class MALSync {
 
     const res = await this._patch<MALStatus>(`${ENDPOINTS.API_ANIME}/${malId}/my_list_status`, body)
 
-    if ('error' in res) return
+    if ('error' in res) return false
 
-    this.userlist.update(map => {
-      map.set(targetMediaId, this._malEntryToAl(res, targetMediaId, targetMediaId))
-      return map
-    })
+    this.userlist.update(map => new Map(map).set(targetMediaId, this._malEntryToAl(res, targetMediaId, targetMediaId)))
+    return true
   }
 }()

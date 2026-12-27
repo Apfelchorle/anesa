@@ -378,18 +378,20 @@ export default new class SimklSync {
     const alId = media.id
     const simklEntry = this.userlist.value.get(alId)
 
-    if (!simklEntry) return
+    if (!simklEntry) return true
 
     const res = await this._post<object>(ENDPOINTS.API_REMOVE, JSON.stringify({
       shows: [{ ids: { anilist: alId } }]
     }))
 
-    if (res && 'error' in res) return
+    if (res && 'error' in res) return false
 
     this.userlist.update(map => {
-      map.delete(alId)
-      return map
+      const next = new Map(map)
+      next.delete(alId)
+      return next
     })
+    return true
   }
 
   async entry (variables: VariablesOf<typeof Entry>) {
@@ -403,21 +405,19 @@ export default new class SimklSync {
 
     const res = await this._post<object>(ENDPOINTS.API_ADD, JSON.stringify({ shows: [show] }))
 
-    if (!res || 'error' in res) return
+    if (!res || 'error' in res) return false
 
     const existing = this.userlist.value.get(targetMediaId)
 
-    this.userlist.update(map => {
-      map.set(targetMediaId, {
-        id: targetMediaId,
-        mediaId: targetMediaId,
-        status: variables.status ?? existing?.status ?? null,
-        progress: variables.progress ?? existing?.progress ?? 0,
-        score: variables.score ?? existing?.score ?? 0,
-        repeat: variables.repeat ?? existing?.repeat ?? 0,
-        customLists: null
-      })
-      return map
-    })
+    this.userlist.update(map => new Map(map).set(targetMediaId, {
+      id: targetMediaId,
+      mediaId: targetMediaId,
+      status: variables.status ?? existing?.status ?? null,
+      progress: variables.progress ?? existing?.progress ?? 0,
+      score: variables.score ?? existing?.score ?? 0,
+      repeat: variables.repeat ?? existing?.repeat ?? 0,
+      customLists: null
+    }))
+    return true
   }
 }()

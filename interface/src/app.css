@@ -88,6 +88,12 @@
   --glass-shadow-sm: 0 8px 24px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.25);
 }
 
+/* Whiteout keeps --card black, so base its glass on the light muted colour. */
+.theme-light {
+  --glass-bg: color-mix(in srgb, var(--muted) 72%, transparent);
+  --glass-shadow: 0 12px 32px -24px rgb(0 0 0 / 0.35), 0 2px 8px -6px rgb(0 0 0 / 0.2);
+}
+
 #root {
   view-transition-name: app;
 }

@@ -29,7 +29,7 @@
 </script>
 
 {#if $api.open}
-  <div use:portal class={cn('fixed inset-0 z-50', className)} role='dialog'>
+  <div use:portal class={cn('fixed inset-0 z-50', className)} role='dialog' aria-modal='true'>
     <slot />
   </div>
 {/if}

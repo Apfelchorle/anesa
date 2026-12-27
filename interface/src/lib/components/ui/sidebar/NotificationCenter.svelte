@@ -21,7 +21,8 @@
 
   function openNotification (id: string, mediaId: number) {
     markNotificationRead(id)
-    open = false
+    // Navigating replaces the dialog history state; setting open=false here
+    // would race history.back() in Dialog.Root against the navigation.
     goto(`/#/app/anime/${mediaId}`)
   }
 </script>

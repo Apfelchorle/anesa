@@ -8,8 +8,8 @@ export function progress (media: { id: number }) {
   return derived(authAggregator.mediaListEntry(media.id), $e => $e?.progress)
 }
 
-export function fav (media: Pick<Media, 'isFavourite' | 'id'>): boolean {
-  return !!authAggregator.isFavourite(media)
+export function fav (media: Pick<Media, 'isFavourite' | 'id'>) {
+  return authAggregator.favourite(media)
 }
 
 export function list (media: { id: number }) {

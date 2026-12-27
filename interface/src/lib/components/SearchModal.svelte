@@ -257,8 +257,6 @@
 
 <Dialog.Root bind:open onOpenChange={close} portal='#episodeListTarget'>
   <Dialog.Content class='glass-strong h-full max-w-5xl w-full max-h-full 2xs:max-h-[calc(100%-1rem)] border-b-0 rounded-t-2xl 2xs:rounded-2xl 2xs:mt-2 p-0 items-center flex-col flex overflow-clip z-[100] gap-0'>
-    <!-- this hacky thing is required for dialog root focus trap... pitiful -->
-    <div class='size-0' tabindex='0' />
     {#if $searchStore}
       <div class='absolute top-0 left-0 size-full max-h-36 overflow-hidden flex items-end'>
         <Banner media={$searchStore.media} class='object-cover size-full absolute bottom-[0.5px] left-0 -z-10 opacity-40' />

@@ -21,7 +21,8 @@
   let className: $$Props['class'] = undefined
   export { className as class }
 
-  $: isActive = $page.route.id?.startsWith(href?.slice(2) ?? '')
+  // Buttons without a link (e.g. notifications) never match a route.
+  $: isActive = !!href && $page.route.id?.startsWith(href.slice(2))
 </script>
 
 <Button variant='ghost' {href} class={cn(className, 'px-2 w-10 relative md:pl-4 md:w-12 md:rounded-l-none md:rounded-r-xl duration-200 text-foreground')} {...$$restProps}>

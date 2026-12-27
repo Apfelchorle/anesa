@@ -273,6 +273,9 @@
   function onImageDrop (event: DragEvent) {
     if (!hasDraggedFiles(event)) return
     event.preventDefault()
+    // Keep the global drop handler from navigating with the same image and
+    // starting a second trace request.
+    event.stopPropagation()
     resetImageDrag()
     const files = event.dataTransfer?.files
     if (!files?.length) return
@@ -364,22 +367,24 @@
       {/if}
       {#if pressed || $breakpoints.md}
         <div class='flex md:flex-wrap overflow-y-auto w-full' use:dragScroll>
-          <div class='hidden md:grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
-            <div class='text-xl font-bold mb-1 ml-1'>
-              Title
+          {#if $breakpoints.md}
+            <div class='grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
+              <div class='text-xl font-bold mb-1 ml-1'>
+                Title
+              </div>
+              <div class='flex items-center relative group'>
+                <Input
+                  class='pl-9 placeholder:opacity-50 capitalize'
+                  placeholder='Any'
+                  id='animeName' type='text'
+                  autocomplete='on'
+                  on:input={handleInput}
+                  on:blur={updateName}
+                  bind:value={inputText} />
+                <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 group-focus-within:text-accent-foreground text-muted-foreground z-10 pointer-events-none' />
+              </div>
             </div>
-            <div class='flex items-center relative group'>
-              <Input
-                class='pl-9 placeholder:opacity-50 capitalize'
-                placeholder='Any'
-                id='animeName' type='text'
-                autocomplete='on'
-                on:input={handleInput}
-                on:blur={updateName}
-                bind:value={inputText} />
-              <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 group-focus-within:text-accent-foreground text-muted-foreground z-10 pointer-events-none' />
-            </div>
-          </div>
+          {/if}
           <div class='grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
             <div class='text-xl font-bold mb-1 ml-1'>
               Genres
@@ -424,20 +429,19 @@
               <ComboBox items={onlist} bind:value={search.onList} class='w-full' placeholder='List' />
             </div>
           {/if}
-          <div class='w-auto p-2 gap-4 md:flex items-end hidden'>
-            <Button variant='outline' size='icon' class='border-0 animated-icon'>
-              <label for='search-image' class='contents'>
-                <FileImage class='h-4 w-full cursor-pointer' />
-              </label>
-              <input type='file' class='hidden' id='search-image' accept='image/*' on:input|preventDefault|stopPropagation={imagePicker} />
-            </Button>
-            <Button variant='outline' size='icon' on:click={clear} class='md:flex hidden border-0 animated-icon'>
-              <Trash class={cn('size-4', empty(search) ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
-            </Button>
-            <Toggle variant='outline' size='icon' class='border-0 md:hidden animated-icon' bind:pressed>
-              <Bolt size={18} />
-            </Toggle>
-          </div>
+          {#if $breakpoints.md}
+            <div class='w-auto p-2 gap-4 flex items-end'>
+              <Button variant='outline' size='icon' class='border-0 animated-icon'>
+                <label for='search-image' class='contents'>
+                  <FileImage class='h-4 w-full cursor-pointer' />
+                </label>
+                <input type='file' class='hidden' id='search-image' accept='image/*' on:input|preventDefault|stopPropagation={imagePicker} />
+              </Button>
+              <Button variant='outline' size='icon' on:click={clear} class='border-0 animated-icon'>
+                <Trash class={cn('size-4', empty(search) ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
+              </Button>
+            </div>
+          {/if}
         </div>
       {/if}
     </div>

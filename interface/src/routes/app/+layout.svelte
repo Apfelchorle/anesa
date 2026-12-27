@@ -49,7 +49,7 @@
   }
 </script>
 
-<svelte:window on:dragover|preventDefault on:drop={handleTransfer} on:paste={handleTransfer} />
+<svelte:window on:dragover|preventDefault on:drop|preventDefault={handleTransfer} on:paste={handleTransfer} />
 
 <BannerImage class='absolute top-0 left-0' />
 <SearchModal />
