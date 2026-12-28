@@ -9,17 +9,29 @@
 </script>
 
 <script lang='ts'>
+  import CircleX from '@lucide/svelte/icons/circle-x'
+  import { tick } from 'svelte'
+  import { get } from 'svelte/store'
   import { persisted } from 'svelte-persisted-store'
 
+  import LoadingOverlay from './loadingOverlay.svelte'
   import Mediahandler from './mediahandler.svelte'
 
   import { page } from '#lib/app-state'
   import { isPlaying } from '#lib/modules/idle'
+  import { playerLoading, playerOrigin } from '#lib/modules/playerLoading'
+  import { settings } from '#lib/modules/settings'
   import SUPPORTS from '#lib/modules/settings/supports'
   import { cn } from '#lib/utils'
   import { goto } from '$app/navigation'
 
   $: isMiniplayer = $page.route.id !== '/app/player'
+
+  const hasActive = server.hasActive
+
+  function closePlayer () {
+    server.close()
+  }
 
   function openPlayer () {
     if (!isMiniplayer) return
@@ -27,6 +39,39 @@
   }
 
   let wrapper: HTMLDivElement
+
+  /**
+   * Position the player grow-out at the captured click point once Svelte has
+   * applied the full-player layout (a torrent can resolve before navigation).
+   */
+  function playerEnter (node: HTMLElement, enabled: boolean) {
+    let token = 0
+    let destroyed = false
+
+    async function update (enabled: boolean) {
+      const current = ++token
+      node.classList.remove('player-enter')
+      node.style.transformOrigin = ''
+      if (!enabled) return
+      await tick()
+      if (destroyed || current !== token) return
+      const origin = get(playerOrigin)
+      const rect = wrapper?.getBoundingClientRect()
+      if (origin && rect) {
+        node.style.transformOrigin = `${Math.round(origin.x - rect.left)}px ${Math.round(origin.y - rect.top)}px`
+      }
+      node.classList.add('player-enter')
+    }
+
+    update(enabled)
+    return {
+      update,
+      destroy () {
+        destroyed = true
+        node.classList.remove('player-enter')
+      }
+    }
+  }
 
   let dragging = false
 
@@ -90,11 +135,23 @@
   on:pointerleave|self={endHover}
   on:pointercancel={endHover}>
   <div class={cn(
-    'w-full flex',
+    'w-full flex relative',
     isMiniplayer ? 'pointer-events-auto max-w-[22rem] px-4 absolute bottom-0 right-0 [&>*]:rounded-lg [&>*]:overflow-clip miniplayer transition-transform duration-[500ms] ease-[cubic-bezier(0.3,1.5,0.8,1)]' : 'size-full',
     dragging && isMiniplayer && 'dragging',
-    !$isPlaying && !SUPPORTS.isAndroidTV && 'paused desktop:select:paused-show mobile:active:paused-show mobile:focus-visible:paused-show'
+    !$isPlaying && !SUPPORTS.isAndroidTV && 'paused desktop:select:paused-show mobile:active:paused-show mobile:focus-visible:paused-show focus-within:paused-show'
   )} style:--top={$bottom} style:--left={$right}>
+    {#if isMiniplayer && $hasActive}
+      <button
+        type='button'
+        aria-label='Close miniplayer'
+        title='Close miniplayer'
+        class='press-feedback absolute top-1.5 right-1.5 z-30 grid size-8 place-items-center rounded-full border border-white/15 bg-black/65 text-white/90 shadow-md backdrop-blur-sm hover:bg-red-500 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+        on:pointerdown|stopPropagation
+        on:pointerup|stopPropagation
+        on:click|stopPropagation={closePlayer}>
+        <CircleX size={16} aria-hidden='true' />
+      </button>
+    {/if}
     {#if $active}
       {#await $active}
         <div class='w-full flex flex-col gap-2 justify-center items-center bg-background {isMiniplayer ? 'aspect-video' : 'h-full' } text-center text-foreground' on:click={openPlayer}>
@@ -104,7 +161,9 @@
         </div>
       {:then mediaInfo}
         {#if mediaInfo}
-          <Mediahandler {mediaInfo} />
+          <div class='size-full player-shell' use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
+            <Mediahandler {mediaInfo} />
+          </div>
         {/if}
       {:catch error}
         {#if !isMiniplayer}
@@ -118,7 +177,37 @@
   </div>
 </div>
 
+{#if $playerLoading && !$settings.legacyUI}
+  <LoadingOverlay
+    media={$playerLoading.media}
+    x={$playerLoading.x}
+    y={$playerLoading.y}
+    hash={$playerLoading.hash}
+    startedAt={$playerLoading.startedAt} />
+{/if}
+
 <style>
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.player-enter) {
+      transform-origin: 50% 50%;
+      animation: player-grow 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes player-grow {
+      from {
+        opacity: 0;
+        scale: 0.35;
+        filter: blur(6px);
+      }
+
+      to {
+        opacity: 1;
+        scale: 1;
+        filter: blur(0);
+      }
+    }
+  }
+
   @property --top {
     syntax: '<length-percentage>';
     inherits: false;

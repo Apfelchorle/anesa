@@ -15,13 +15,14 @@
   import * as Dialog from '#lib/components/ui/dialog'
   import * as Table from '#lib/components/ui/table'
   import { client } from '#lib/modules/anilist'
+  import { hidePlayerLoading, rememberPlayerOrigin, showPlayerLoading } from '#lib/modules/playerLoading'
   import { server } from '#lib/modules/torrent'
   import { cn, eta, fastPrettyBytes } from '#lib/utils'
   import { goto } from '$app/navigation'
 
   const launchingTorrents = new Set<string>()
 
-  async function playTorrent (hash: string) {
+  async function playTorrent (hash: string, event?: MouseEvent) {
     if (launchingTorrents.has(hash)) return
     const entry = get(server.library).find(({ hash: entryHash }) => entryHash === hash)
     if (!entry?.mediaID) return
@@ -29,7 +30,14 @@
     try {
       const media = await client.single(entry.mediaID)
       if (!media.data?.Media) return
-      server.playHash(hash, media.data.Media, entry.episode)
+      if (!get(server.downloaded).has(hash)) {
+        const token = showPlayerLoading(media.data.Media, event, hash)
+        const loading = server.playHash(hash, media.data.Media, entry.episode)
+        loading?.then(() => hidePlayerLoading(token), () => hidePlayerLoading(token))
+      } else {
+        rememberPlayerOrigin(event)
+        server.playHash(hash, media.data.Media, entry.episode)
+      }
       await goto('/#/app/player')
     } finally {
       launchingTorrents.delete(hash)
@@ -213,7 +221,7 @@
       {#if $pageRows.length}
         {#each $pageRows as row (row.id)}
           <Subscribe rowAttrs={row.attrs()} let:rowAttrs>
-            <Table.Row {...rowAttrs} class='h-12 cursor-pointer' on:click={(e) => { if (row instanceof DataBodyRow && !isInteractiveTarget(e.target)) playTorrent(row.original.hash) }}>
+            <Table.Row {...rowAttrs} class='h-12 cursor-pointer' on:click={(e) => { if (row instanceof DataBodyRow && !isInteractiveTarget(e.target)) playTorrent(row.original.hash, e) }}>
               {#each row.cells as cell (cell.id)}
                 <Subscribe attrs={cell.attrs()} let:attrs>
                   <Table.Cell {...attrs} class={cn(

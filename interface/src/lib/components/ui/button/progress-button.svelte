@@ -5,13 +5,13 @@
 
   import { cn } from '#lib/utils'
 
-  type $$Props = Props & { duration?: number, autoStart?: boolean, onclick: () => void, animating?: boolean }
+  type $$Props = Props & { duration?: number, autoStart?: boolean, onclick: (event?: MouseEvent) => void, animating?: boolean }
 
   export let duration = 5000 // timeout duration in ms
   export let autoStart = false
   export let variant: Props['variant'] = 'default'
   export let size: NonNullable<$$Props['size']> = 'xs'
-  export let onclick: () => void
+  export let onclick: (event?: MouseEvent) => void
 
   let className: $$Props['class'] = ''
   export { className as class }

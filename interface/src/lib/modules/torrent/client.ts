@@ -8,6 +8,7 @@ import { toast } from 'svelte-sonner'
 import client from '../auth/client'
 import { extensions, type WebSeedFile } from '../extensions'
 import native from '../native'
+import { cancelPlayerLoading } from '../playerLoading'
 import { settings, SUPPORTS } from '../settings'
 import { w2globby } from '../w2g/lobby'
 
@@ -43,9 +44,10 @@ const defaultProtocolStatus = { dht: false, lsd: false, pex: false, nat: false, 
 export const server = new class ServerClient {
   last = persisted<{ media: Media, id: string, episode: number } | null>('last-torrent', null)
   active = writable<Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] } | null>>()
+  hasActive = writable(false)
   downloaded = writable(new Set<string>())
   _inflight = new Map<string, Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] }>>()
-  _identifierInflight = new Map<string, Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] } | undefined>>()
+  _playGeneration = 0
   _backgroundInflight = new Map<string, Promise<TorrentFile[]>>()
 
   stats = this._timedSafeStore(defaultTorrentInfo, native.torrentInfo, SUPPORTS.isUnderPowered ? 3000 : 1000)
@@ -128,12 +130,26 @@ export const server = new class ServerClient {
     this.downloaded.value = new Set(await native.cachedTorrents())
   }
 
+  /** Stop the current player/miniplayer without deleting downloaded data. */
+  close () {
+    this._playGeneration += 1
+    this.hasActive.value = false
+    this.active.value = Promise.resolve(null)
+    this.last.set(null)
+    cancelPlayerLoading()
+  }
+
   playHash (infoHash: string, media: Media, episode: number, torrent: string | ArrayBufferView = infoHash) {
     if (!media || !infoHash) return
     const key = `${infoHash}:${media.id}:${episode}`
     const existing = this._inflight.get(key)
     if (existing) {
       debug('reusing in-flight torrent', infoHash, media.id, episode)
+      this.last.set({ id: infoHash, media, episode })
+      client.setInitialState(media, episode)
+      this.hasActive.value = true
+      this.active.value = existing
+      w2globby.value?.mediaChange({ episode, mediaId: media.id, torrent: infoHash })
       return existing
     }
     debug('playing torrent', infoHash, media.id, episode)
@@ -145,7 +161,11 @@ export const server = new class ServerClient {
       if (this._inflight.get(key) === load) this._inflight.delete(key)
     }
     load.then(cleanup, cleanup)
-    load.catch(error => showError('Failed to load torrent', error))
+    load.catch(error => {
+      showError('Failed to load torrent', error)
+      if (this.active.value === load) this.hasActive.value = false
+    })
+    this.hasActive.value = true
     this.active.value = load
     w2globby.value?.mediaChange({ episode, mediaId: media.id, torrent: infoHash })
     return load
@@ -153,33 +173,17 @@ export const server = new class ServerClient {
 
   async playIdentifier (identifier: ArrayBufferView | string, media: Media, episode: number) {
     if (!media || !identifier) return
-    const key = typeof identifier === 'string' ? `${identifier}:${media.id}:${episode}` : undefined
-    if (key) {
-      const existing = this._identifierInflight.get(key)
-      if (existing) {
-        debug('reusing in-flight torrent identifier', media.id, episode)
-        return await existing
-      }
-    }
     debug('playing torrent file', identifier, media.id, episode)
-    const launch = (async () => {
-      let infoHash: string
-      try {
-        ({ infoHash } = await (parseTorrent(identifier) as Promise<{ infoHash: string }>))
-      } catch (error) {
-        showError('Failed to parse torrent', error)
-        throw error
-      }
-      return await this.playHash(infoHash, media, episode, identifier)
-    })()
-    if (key) {
-      this._identifierInflight.set(key, launch)
-      const cleanup = () => {
-        if (this._identifierInflight.get(key) === launch) this._identifierInflight.delete(key)
-      }
-      launch.then(cleanup, cleanup)
+    const generation = this._playGeneration
+    let infoHash: string
+    try {
+      ({ infoHash } = await (parseTorrent(identifier) as Promise<{ infoHash: string }>))
+    } catch (error) {
+      showError('Failed to parse torrent', error)
+      throw error
     }
-    return await launch
+    if (generation !== this._playGeneration) return
+    return await this.playHash(infoHash, media, episode, identifier)
   }
 
   async backgroundDownload (infoHash: string, mediaID: number, episode: number, torrent: string | ArrayBufferView = infoHash) {

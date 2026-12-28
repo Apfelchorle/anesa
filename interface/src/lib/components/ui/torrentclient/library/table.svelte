@@ -1,4 +1,5 @@
 <script lang='ts'>
+  import { get } from 'svelte/store'
   import { DataBodyRow, Render, Subscribe, createRender, createTable } from 'svelte-headless-table'
   import { addSelectedRows, addSortBy, addTableFilter } from 'svelte-headless-table/plugins'
   import MagnifyingGlass from 'svelte-radix/MagnifyingGlass.svelte'
@@ -19,6 +20,7 @@
   import { client } from '#lib/modules/anilist'
   import { IDCard, IDCards } from '#lib/modules/anilist/queries'
   import native from '#lib/modules/native'
+  import { hidePlayerLoading, rememberPlayerOrigin, showPlayerLoading } from '#lib/modules/playerLoading'
   import { server } from '#lib/modules/torrent'
   import { cn, fastPrettyBytes } from '#lib/utils'
   import { goto } from '$app/navigation'
@@ -133,7 +135,7 @@
 
   const launchingEntries = new Set<string>()
 
-  async function playEntry ({ mediaID, episode, hash }: LibraryEntry) {
+  async function playEntry ({ mediaID, episode, hash }: LibraryEntry, event?: MouseEvent) {
     if (!mediaID || !hash) return
     const key = `${hash}:${mediaID}:${episode}`
     if (launchingEntries.has(key)) return
@@ -141,7 +143,14 @@
     try {
       const media = await client.single(mediaID)
       if (!media.data?.Media) return // TODO: log this?
-      server.playHash(hash, media.data.Media, episode)
+      if (!get(server.downloaded).has(hash)) {
+        const token = showPlayerLoading(media.data.Media, event, hash)
+        const loading = server.playHash(hash, media.data.Media, episode)
+        loading?.then(() => hidePlayerLoading(token), () => hidePlayerLoading(token))
+      } else {
+        rememberPlayerOrigin(event)
+        server.playHash(hash, media.data.Media, episode)
+      }
       await goto('/#/app/player')
     } finally {
       launchingEntries.delete(key)
@@ -290,7 +299,7 @@
               inGroup ? 'min-h-11 [contain-intrinsic-height:auto_48px]' : '[contain-intrinsic-height:auto_68px]',
               (row instanceof DataBodyRow) && row.original.mediaID ? 'cursor-pointer' : 'cursor-not-allowed',
               inGroup && group.at(-1) !== row && 'border-b-0'
-            )} on:click={(e) => { if (row instanceof DataBodyRow && !isInteractiveTarget(e.target)) playEntry(row.original) }}>
+            )} on:click={(e) => { if (row instanceof DataBodyRow && !isInteractiveTarget(e.target)) playEntry(row.original, e) }}>
               {#each row.cells as cell (cell.id)}
                 <Subscribe attrs={cell.attrs()} let:attrs>
                   <Table.Cell {...attrs} class={cn(

@@ -15,6 +15,7 @@
   import { title } from '#lib/modules/anilist'
   import { type ExtensionError, extensions, type StreamedTorrentResult } from '#lib/modules/extensions/extensions'
   import { click, dragScroll } from '#lib/modules/navigate'
+  import { hidePlayerLoading, isPlayerLoadingCurrent, showPlayerLoading } from '#lib/modules/playerLoading'
   import { settings, videoResolutions } from '#lib/modules/settings'
   import { breakpoints, cn, colors, fastPrettyBytes, since, sleep, transferToFileList } from '#lib/utils'
 
@@ -117,26 +118,34 @@
   let launching = false
   const pendingDownloads = new Set<string>()
 
-  async function play ({ hash, link }: TorrentResult) {
+  async function play ({ hash, link }: TorrentResult, event?: Event) {
     if (!open || launching) return
     launching = true
     try {
-      server.playHash(hash, $searchStore!.media, $searchStore!.episode, link)
+      const token = showPlayerLoading($searchStore!.media, event, hash)
+      const loading = server.playHash(hash, $searchStore!.media, $searchStore!.episode, link)
+      if (loading) loading.then(() => hidePlayerLoading(token), () => hidePlayerLoading(token))
+      else hidePlayerLoading(token)
       close()
       await sleep(300)
+      if (!isPlayerLoadingCurrent(token)) return
       await goto('/#/app/player')
     } finally {
       launching = false
     }
   }
 
-  async function playIdentifier (identifier: string | ArrayBufferView) {
+  async function playIdentifier (identifier: string | ArrayBufferView, event?: Event) {
     if (!open || launching || !$searchStore) return
     launching = true
     try {
-      server.playIdentifier(identifier, $searchStore.media, $searchStore.episode).catch(() => undefined)
+      const token = showPlayerLoading($searchStore.media, event)
+      const loading = server.playIdentifier(identifier, $searchStore.media, $searchStore.episode)
+      if (loading) loading.then(() => hidePlayerLoading(token), () => hidePlayerLoading(token))
+      else hidePlayerLoading(token)
       close()
       await sleep(300)
+      if (!isPlayerLoadingCurrent(token)) return
       await goto('/#/app/player')
     } finally {
       launching = false
@@ -165,18 +174,18 @@
     }
   }
 
-  function activate (result: TorrentResult) {
+  function activate (result: TorrentResult, event?: Event) {
     if ($searchStore?.download) download(result)
-    else play(result)
+    else play(result, event)
   }
 
-  async function playBest () {
+  async function playBest (event?: MouseEvent) {
     if (!searchResult) return
     const { results } = await searchResult
     if (!results.length) return
     const best = filterAndSortResults(results, inputText, $downloaded)[0]
 
-    if (best) activate(best)
+    if (best) activate(best, event)
   }
 
   function filterAndSortResults (results: Array<TorrentResult & { parseObject: AnitomyResult, extension: Set<string> }>, searchText: string, downloaded: Set<string>) {
@@ -312,7 +321,7 @@
             {#each filterAndSortResults(concatResults, inputText, $downloaded) as result (result.hash)}
               <div class='glass-soft p-3 flex cursor-pointer mb-2 relative overflow-hidden group/card select:ring-1 select:ring-custom select:bg-foreground/10 transition-[background-color,box-shadow,border-color] duration-200 [content-visibility:auto] [contain-intrinsic-height:auto_106px]'
                 class:opacity-40={result.accuracy === 'low'}
-                use:click={() => activate(result)}
+                use:click={(event) => activate(result, event)}
                 title={result.parseObject.file_name[0]}
                 animate:flip={{ duration: 400, easing: quartInOut }}>
                 {#if result.accuracy === 'high' || result.accuracy === 'medium'}
