@@ -53,35 +53,35 @@
     <Play size={16} />
   </SidebarButton>
 {/if}
-<SidebarButton href='/#/app/home' class='animated-icon' {size} aria-label='Home'>
+<SidebarButton href='/#/app/home' class='animated-icon' {size} label='Home' aria-label='Home'>
   <Home size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/search' class='animated-icon' {size} aria-label='Search'>
+<SidebarButton href='/#/app/search' class='animated-icon' {size} label='Search' aria-label='Search'>
   <Search size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/schedule' class='animated-icon' {size} aria-label='Schedule'>
+<SidebarButton href='/#/app/schedule' class='animated-icon' {size} label='Schedule' aria-label='Schedule'>
   <Calendar size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/w2g' class='animated-icon' {size} aria-label='Watch Together'>
+<SidebarButton href='/#/app/w2g' class='animated-icon' {size} label='Together' aria-label='Watch Together'>
   <Users size={18} />
   {#if $w2globby}
     <StatusDot class='top-1 right-1 absolute !me-0' variant='COMPLETED' />
   {/if}
 </SidebarButton>
-<SidebarButton href='/#/app/chat' class='animated-icon' {size} aria-label='Global Chat'>
+<SidebarButton href='/#/app/chat' class='animated-icon' {size} label='Chat' aria-label='Global Chat'>
   <Messages size={18} />
   {#if $irc}
     <StatusDot class='top-1 right-1 absolute !me-0' variant='COMPLETED' />
   {/if}
 </SidebarButton>
-<SidebarButton href='/#/app/client' class='animated-icon' {size} aria-label='Client'>
+<SidebarButton href='/#/app/client' class='animated-icon' {size} label='Client' aria-label='Client'>
   <Download size={18} />
 </SidebarButton>
 <NotificationCenter {size} />
 <Button variant='ghost' {size} aria-label='Support the project' on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} class='px-2 w-full md:pl-4 md:w-12 md:rounded-l-none relative mt-auto hover:text-[#fa68b6] text-[#fa68b6]'>
   <Heart size={18} fill='currentColor' class={cn('drop-shadow-[0_0_0.55rem_#fa68b6aa]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />
 </Button>
-<SidebarButton href='/#/app/settings' class='animated-icon !transition-none' {size} aria-label='Settings'>
+<SidebarButton href='/#/app/settings' class='animated-icon !transition-none' {size} label='Settings' aria-label='Settings'>
   <Bolt size={18} />
 </SidebarButton>
 <SidebarButton href='/#/app/profile' class='hidden md:flex animated-icon' {size} aria-label={$viewer ? 'Profile' : 'Sign in'}>

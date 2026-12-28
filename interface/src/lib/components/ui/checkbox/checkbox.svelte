@@ -1,42 +1,35 @@
 <script lang='ts'>
-  import { Checkbox as CheckboxPrimitive } from 'bits-ui'
-  import Check from 'svelte-radix/Check.svelte'
-  import Minus from 'svelte-radix/Minus.svelte'
+  // Bridge to the upstream React checkbox in #lib/liquid-glass (copied unchanged, MIT).
+  import { createElement } from 'react'
 
+  import { react } from '#lib/liquid-glass/bridge'
+  import { Checkbox } from '#lib/liquid-glass/controls/Checkbox'
   import { keywrap } from '#lib/modules/navigate'
+  import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
 
-  type $$Props = CheckboxPrimitive.Props
-  type $$Events = CheckboxPrimitive.Events
-
-  let className: $$Props['class'] = undefined
-  export let checked: $$Props['checked'] = false
+  let className: string | undefined = undefined
+  export let checked: boolean | 'indeterminate' | undefined = false
+  export let disabled: boolean | undefined = undefined
+  export let id: string | undefined = undefined
   export { className as class }
 
   const wr = keywrap(() => {
     checked = !checked
   })
+
+  $: element = createElement(Checkbox, {
+    checked: checked === true,
+    disabled: !!disabled,
+    onChange: (value: boolean) => { checked = value },
+    label: '',
+    theme: $settings.theme === 'light' ? 'light' : 'dark',
+    size: 'sm'
+  })
 </script>
 
-<CheckboxPrimitive.Root
-  class={cn(
-    'border-primary focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground peer box-content h-4 w-4 shrink-0 rounded-sm border shadow focus-visible:outline-hidden focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50 data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-50',
-    className
-  )}
-  bind:checked
+<span
+  class={cn('inline-flex size-[18px] shrink-0', className)}
+  use:react={{ element, target: 'button', attrs: { id, 'aria-label': $$restProps['aria-label'] } }}
   on:click
-  on:keydown={e => wr(e.detail.originalEvent)}
-  {...$$restProps}
->
-  <CheckboxPrimitive.Indicator
-    class={cn('flex h-4 w-4 items-center justify-center text-current')}
-    let:isChecked
-    let:isIndeterminate
-  >
-    {#if isIndeterminate}
-      <Minus class='h-3.5 w-3.5' />
-    {:else}
-      <Check class={cn('h-3.5 w-3.5', !isChecked && 'text-transparent')} />
-    {/if}
-  </CheckboxPrimitive.Indicator>
-</CheckboxPrimitive.Root>
+  on:keydown={wr} />

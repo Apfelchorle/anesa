@@ -29,7 +29,7 @@
 
 <Dialog.Root portal='#root' bind:open>
   <Dialog.Trigger asChild let:builder>
-    <SidebarButton builders={[builder]} {size} class='animated-icon' aria-label='Release notifications'>
+    <SidebarButton builders={[builder]} {size} label='Alerts' class='animated-icon' aria-label='Release notifications'>
       {#if $unreadNotifications}
         <BellDot size={18} />
         <span class='absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-red-500 text-[0.6rem] font-bold leading-none text-white md:-right-0.5'>

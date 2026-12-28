@@ -996,9 +996,8 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 .legacy-ui *,
 .legacy-ui *::before,
 .legacy-ui *::after {
-  animation-duration: 0.001ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.001ms !important;
+  /* Leave animation timing alone: the home banner, skip button and hold-to-confirm act when their animation ends. */
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 

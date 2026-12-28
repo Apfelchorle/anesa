@@ -1,36 +1,62 @@
 <script lang='ts'>
-  import { Switch as SwitchPrimitive } from 'bits-ui'
+  // Bridge to the upstream React switch in #lib/liquid-glass (copied unchanged, MIT).
+  import { createElement } from 'react'
+  import { createRoot, type Root } from 'react-dom/client'
+  import { onMount } from 'svelte'
 
+  import { Switch } from '#lib/liquid-glass/controls/Switch'
+  import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
 
-  type $$Props = SwitchPrimitive.Props & {
-    hideState?: boolean
-  }
-  type $$Events = SwitchPrimitive.Events
-
-  let className: $$Props['class'] = undefined
-  export let checked: $$Props['checked'] = undefined
+  let className: string | undefined = undefined
+  export let checked: boolean | undefined = undefined
+  export let disabled: boolean | undefined = undefined
+  export let id: string | undefined = undefined
   export let hideState = false
+  export let onCheckedChange: ((value: boolean) => void) | undefined = undefined
   export { className as class }
+
+  let host: HTMLSpanElement
+  let root: Root | undefined
+
+  function render (..._deps: unknown[]) {
+    root?.render(createElement(Switch, {
+      checked: !!checked,
+      disabled: !!disabled,
+      onChange: (value: boolean) => {
+        checked = value
+        onCheckedChange?.(value)
+      },
+      label: '',
+      theme: $settings.theme === 'light' ? 'light' : 'dark',
+      size: 'sm'
+    }))
+  }
+
+  // Upstream generates its own id, so point external <label for> at the button here.
+  function syncId () {
+    const button = host.querySelector('button')
+    if (button && id && button.id !== id) button.id = id
+  }
+
+  onMount(() => {
+    const observer = new MutationObserver(syncId)
+    observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] })
+    root = createRoot(host)
+    render()
+    return () => {
+      observer.disconnect()
+      const old = root
+      root = undefined
+      queueMicrotask(() => old?.unmount())
+    }
+  })
+
+  $: render(checked, disabled, $settings.theme)
 </script>
 
-<span class={cn(className, 'flex space-x-2')}>
-  <SwitchPrimitive.Root
-    bind:checked
-    class={cn(
-      'border-foreground/12 focus-visible:ring-ring focus-visible:ring-offset-background data-[state=checked]:border-primary/40 data-[state=checked]:bg-primary peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.35)] transition-[background-color,border-color,box-shadow,filter] duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-      className
-    )}
-    {...$$restProps}
-    on:click
-    on:keydown
-  >
-    <SwitchPrimitive.Thumb
-      class={cn(
-        'switch-thumb bg-background pointer-events-none block size-4 rounded-full shadow-[0_1px_3px_rgb(0_0_0_/_0.45)] ring-0 transition-transform duration-200 ease-out data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
-      )}
-    />
-  </SwitchPrimitive.Root>
+<span class={cn(className, 'flex items-center space-x-2')}>
+  <span bind:this={host} class='inline-flex h-[22px] shrink-0' />
   {#if !hideState}
     <span class='leading-4 text-xs w-4'>
       {checked ? 'On' : 'Off'}

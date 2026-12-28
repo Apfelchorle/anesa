@@ -226,10 +226,11 @@ export default new class URQLClient extends Client {
                 if (!result.ToggleFavourite?.anime?.nodes) return result
                 const id = args.animeId as number
 
-                // we check if exists, because AL always returns false for isFavourite, so we need to check if it exists in the list
-                const exists = result.ToggleFavourite.anime.nodes.find(n => n?.id === id)
-
-                cache.writeFragment(gql('fragment Med on Media {id, isFavourite}'), { id, isFavourite: !!exists })
+                // The result only lists the first page of favourites, so a missing ID does not mean "removed".
+                // Flip the cached value instead. The optimistic layer is cleared before the real result is applied.
+                const fragment = gql('fragment Med on Media {id, isFavourite}')
+                const previous = cache.readFragment(fragment, { id, __typename: 'Media' })
+                cache.writeFragment(fragment, { id, isFavourite: !previous?.isFavourite })
               },
               DeleteMediaListEntry: (result: ResultOf<typeof DeleteEntry>, { id }, cache) => {
                 debug('cache update DeleteMediaListEntry', result, id)

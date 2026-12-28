@@ -165,6 +165,8 @@ pub fn run() {
                     .inner_size(1600.0, 900.0)
                     .min_inner_size(480.0, 360.0)
                     .decorations(false)
+                    // Tauri's own file drop handler blocks HTML5 drop events on Windows.
+                    .disable_drag_drop_handler()
                     .shadow(true)
                     .initialization_script(include_str!("../init-bridge.js"))
                     .on_navigation(move |url| {

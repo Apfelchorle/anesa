@@ -141,6 +141,16 @@ export default new class AuthAggregator {
     })
   }
 
+  // Drop the clicked state if the change failed, or once the list data shows it. Otherwise keep it,
+  // as a list cache that did not update would make the button jump back.
+  _settleEntry (id: number, token: number, results: Array<PromiseSettledResult<boolean>>) {
+    const [primary] = results
+    const saved = primary?.status === 'fulfilled' && primary.value
+    const wanted = get(this._entryOverrides).get(id)
+    if (saved && get(this.medialists).get(id)?.status !== wanted?.status) return
+    this._clearOverride(this._entryOverrides, this._entryTokens, id, token)
+  }
+
   // QUERIES/MUTATIONS
 
   schedule (onList: boolean | null = true, date: Date) {
@@ -166,7 +176,9 @@ export default new class AuthAggregator {
 
     const results = await Promise.allSettled(tasks)
     await tick()
-    this._clearOverride(this._favOverrides, this._favTokens, id, token)
+    // the first task is the signed in provider. only undo the click if it failed
+    const [primary] = results
+    if (!(primary?.status === 'fulfilled' && primary.value)) this._clearOverride(this._favOverrides, this._favTokens, id, token)
     return results.some(result => result.status === 'fulfilled' && result.value)
   }
 
@@ -235,7 +247,7 @@ export default new class AuthAggregator {
 
     const results = await Promise.allSettled(tasks)
     await tick()
-    this._clearOverride(this._entryOverrides, this._entryTokens, id, token)
+    this._settleEntry(id, token, results)
     return results.some(result => result.status === 'fulfilled' && result.value)
   }
 
@@ -273,7 +285,7 @@ export default new class AuthAggregator {
 
     const results = await Promise.allSettled(tasks)
     await tick()
-    this._clearOverride(this._entryOverrides, this._entryTokens, id, token)
+    this._settleEntry(id, token, results)
     return results.some(result => result.status === 'fulfilled' && result.value)
   }
 

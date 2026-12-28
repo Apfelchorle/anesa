@@ -25,7 +25,7 @@ export default tseslint.config(
         svelteConfig
       }
     },
-    ignores: ['build/', '.svelte-kit/', 'node_modules/'],
+    ignores: ['build/', '.svelte-kit/', 'node_modules/', 'src/lib/liquid-glass/'],
     rules: {
       '@typescript-eslint/prefer-nullish-coalescing': [
         'error',
