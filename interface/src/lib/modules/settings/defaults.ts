@@ -2,6 +2,9 @@ import SUPPORTS from './supports'
 
 import type { languageCodes, playerUpscales, subtitleResolutions, videoResolutions } from './util'
 
+const mobileUA = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+const smallScreen = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches
+
 export default {
   volume: 1,
   playerAutoplay: true,
@@ -13,6 +16,7 @@ export default {
   playerCustom: SUPPORTS.isMobile && !(SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered),
   subtitleStyle: 'none' as 'none' | 'gandhisans' | 'notosans' | 'roboto',
   searchQuality: '1080' as keyof typeof videoResolutions,
+  searchFiltersOpen: !SUPPORTS.isMobile && !mobileUA && !smallScreen,
   searchAutoSelect: true,
   lookupPreference: 'quality' as 'quality' | 'size' | 'seeders',
   torrentSpeed: 40,
