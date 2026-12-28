@@ -205,18 +205,19 @@
     <Input
       class='pl-9 placeholder:opacity-50'
       placeholder='Search by Torrent Name...'
+      aria-label='Search by torrent name'
       bind:value={$filterValue} />
     <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 text-muted-foreground z-10 pointer-events-none' />
   </div>
-  <Button variant='secondary' size='icon' class='border-0 animated-icon' on:click={downloadTorrents} disabled={!$someRowsSelected}>
+  <Button variant='secondary' size='icon' class='border-0 animated-icon' aria-label='Download selected torrents' on:click={downloadTorrents} disabled={!$someRowsSelected}>
     <Download class={cn('size-4')} />
   </Button>
-  <Button variant='secondary' size='icon' class='border-0 animated-icon' on:click={rescanTorrents} disabled={!$someRowsSelected}>
+  <Button variant='secondary' size='icon' class='border-0 animated-icon' aria-label='Rescan selected torrents' on:click={rescanTorrents} disabled={!$someRowsSelected}>
     <FolderSync class={cn('size-4')} />
   </Button>
   <Dialog.Root portal='#root'>
     <Dialog.Trigger asChild let:builder>
-      <Button variant='destructive' size='icon' class='border-0 animated-icon' builders={[builder]} disabled={!$someRowsSelected}>
+      <Button variant='destructive' size='icon' class='border-0 animated-icon' aria-label='Delete selected torrents' builders={[builder]} disabled={!$someRowsSelected}>
         <Trash class={cn('size-4')} />
       </Button>
     </Dialog.Trigger>

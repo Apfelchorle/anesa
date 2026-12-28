@@ -119,7 +119,7 @@
       Showing <span class='font-bold'>{range.start + 1}</span> to <span class='font-bold'>{range.end}</span> of <span class='font-bold'>{count}</span> threads
     </p>
     <div class='w-full md:w-auto gap-2 flex items-center'>
-      <Button size='icon' variant='ghost' on:click={() => setPage(currentPage - 1)} disabled={!hasPrev}>
+      <Button size='icon' variant='ghost' aria-label='Previous page' on:click={() => setPage(currentPage - 1)} disabled={!hasPrev}>
         <ChevronLeft class='h-4 w-4' />
       </Button>
       {#if $breakpoints.md}
@@ -127,7 +127,7 @@
           {#if type === 'ellipsis'}
             <span class='h-9 w-9 text-center'>...</span>
           {:else}
-            <Button size='icon' variant={page === currentPage ? 'outline' : 'ghost'} on:click={() => setPage(page)}>
+            <Button size='icon' variant={page === currentPage ? 'outline' : 'ghost'} aria-label={`Page ${page}`} aria-current={page === currentPage ? 'page' : undefined} on:click={() => setPage(page)}>
               {page}
             </Button>
           {/if}
@@ -137,7 +137,7 @@
           Showing <span class='font-bold'>{range.start + 1}</span> to <span class='font-bold'>{range.end}</span> of <span class='font-bold'>{count}</span> threads
         </p>
       {/if}
-      <Button size='icon' variant='ghost' on:click={() => setPage(currentPage + 1)} disabled={!hasNext}>
+      <Button size='icon' variant='ghost' aria-label='Next page' on:click={() => setPage(currentPage + 1)} disabled={!hasNext}>
         <ChevronRight class='h-4 w-4' />
       </Button>
     </div>

@@ -51,17 +51,17 @@
   {/each}
   <div class='flex w-full justify-between mt-auto text-[9.6px] px-6'>
     <div class='flex items-center leading-none'>
-      <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.toggleLike(comment.id, 'THREAD_COMMENT', !!comment.isLiked)} disabled={isLocked || !$viewer?.viewer}>
+      <Button size='icon-sm' variant='ghost' class='mr-1' aria-label={comment.isLiked ? 'Unlike comment' : 'Like comment'} aria-pressed={!!comment.isLiked} on:click={() => client.toggleLike(comment.id, 'THREAD_COMMENT', !!comment.isLiked)} disabled={isLocked || !$viewer?.viewer}>
         <Heart fill={comment.isLiked ? 'currentColor' : 'transparent'} size={iconSizes['icon-sm']} />
       </Button>
-      <Write parentCommentId={comment.id} {threadId} {isLocked} {rootCommentId}>
+      <Write parentCommentId={comment.id} {threadId} {isLocked} {rootCommentId} ariaLabel='Reply to comment'>
         <Reply size={iconSizes['icon-sm']} />
       </Write>
       {#if $viewer?.viewer?.id === comment.user?.id}
-        <Write id={comment.id} {threadId} {isLocked} {rootCommentId} value={comment.comment ?? ''}>
+        <Write id={comment.id} {threadId} {isLocked} {rootCommentId} value={comment.comment ?? ''} ariaLabel='Edit comment'>
           <PenLine size={iconSizes['icon-sm']} />
         </Write>
-        <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.deleteComment(comment.id, rootCommentId)} disabled={isLocked || !$viewer?.viewer}>
+        <Button size='icon-sm' variant='ghost' class='mr-1' aria-label='Delete comment' on:click={() => client.deleteComment(comment.id, rootCommentId)} disabled={isLocked || !$viewer?.viewer}>
           <Trash2 size={iconSizes['icon-sm']} />
         </Button>
       {/if}

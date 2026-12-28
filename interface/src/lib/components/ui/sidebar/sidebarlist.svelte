@@ -32,6 +32,13 @@
 
   const viewer = client.viewer
 
+  function onLogoKeydown (e: Event) {
+    const key = (e as KeyboardEvent).key
+    if (key !== 'Enter' && key !== ' ') return
+    e.preventDefault()
+    goto('/#/app/home')
+  }
+
   let size: 'default' | 'icon-lg' = 'default'
 
   $: size = ($breakpoints.md ? 'default' : 'icon-lg')
@@ -40,44 +47,44 @@
 <svelte:document bind:visibilityState />
 
 <BannerImage class='absolute top-0 left-0 w-14 -z-10 hidden md:block' />
-<Logo class={cn('mb-1 h-10 object-contain px-2.5 hidden md:block text-foreground ml-2 cursor-pointer', isMac && 'mt-3')} on:click={() => goto('/#/app/home')} />
+<Logo class={cn('mb-1 h-10 object-contain px-2.5 hidden md:block text-foreground ml-2 cursor-pointer', isMac && 'mt-3')} role='button' tabindex='0' aria-label='Home' on:keydown={onLogoKeydown} on:click={() => goto('/#/app/home')} />
 {#if SUPPORTS.isAndroidTV}
-  <SidebarButton href='/#/app/player' class='hidden md:flex py-0'>
+  <SidebarButton href='/#/app/player' class='hidden md:flex py-0' aria-label='Player'>
     <Play size={16} />
   </SidebarButton>
 {/if}
-<SidebarButton href='/#/app/home' class='animated-icon' {size}>
+<SidebarButton href='/#/app/home' class='animated-icon' {size} aria-label='Home'>
   <Home size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/search' class='animated-icon' {size}>
+<SidebarButton href='/#/app/search' class='animated-icon' {size} aria-label='Search'>
   <Search size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/schedule' class='animated-icon' {size}>
+<SidebarButton href='/#/app/schedule' class='animated-icon' {size} aria-label='Schedule'>
   <Calendar size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/w2g' class='animated-icon' {size}>
+<SidebarButton href='/#/app/w2g' class='animated-icon' {size} aria-label='Watch Together'>
   <Users size={18} />
   {#if $w2globby}
     <StatusDot class='top-1 right-1 absolute !me-0' variant='COMPLETED' />
   {/if}
 </SidebarButton>
-<SidebarButton href='/#/app/chat' class='animated-icon' {size}>
+<SidebarButton href='/#/app/chat' class='animated-icon' {size} aria-label='Global Chat'>
   <Messages size={18} />
   {#if $irc}
     <StatusDot class='top-1 right-1 absolute !me-0' variant='COMPLETED' />
   {/if}
 </SidebarButton>
-<SidebarButton href='/#/app/client' class='animated-icon' {size}>
+<SidebarButton href='/#/app/client' class='animated-icon' {size} aria-label='Client'>
   <Download size={18} />
 </SidebarButton>
 <NotificationCenter {size} />
-<Button variant='ghost' {size} on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} class='px-2 w-full md:pl-4 md:w-12 md:rounded-l-none relative mt-auto hover:text-[#fa68b6] text-[#fa68b6]'>
+<Button variant='ghost' {size} aria-label='Support the project' on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} class='px-2 w-full md:pl-4 md:w-12 md:rounded-l-none relative mt-auto hover:text-[#fa68b6] text-[#fa68b6]'>
   <Heart size={18} fill='currentColor' class={cn('drop-shadow-[0_0_0.55rem_#fa68b6aa]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />
 </Button>
-<SidebarButton href='/#/app/settings' class='animated-icon !transition-none' {size}>
+<SidebarButton href='/#/app/settings' class='animated-icon !transition-none' {size} aria-label='Settings'>
   <Bolt size={18} />
 </SidebarButton>
-<SidebarButton href='/#/app/profile' class='hidden md:flex animated-icon' {size}>
+<SidebarButton href='/#/app/profile' class='hidden md:flex animated-icon' {size} aria-label={$viewer ? 'Profile' : 'Sign in'}>
   <!-- <SidebarButton href='/#/app/profile' class='hidden md:flex py-0 animated-icon'> -->
   {#if $viewer}
     <Avatar.Root class='size-6 rounded-md'>

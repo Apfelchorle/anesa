@@ -138,7 +138,7 @@
       <FavoriteButton {media} variant='secondary' size='icon' class='min-[380px]:-order-1 md:order-none select:!text-custom' />
       <BookmarkButton {media} variant='secondary' size='icon' class='min-[380px]:-order-2 md:order-none select:!text-custom' />
       <DownloadButton {media} variant='secondary' size='icon' class='min-[380px]:-order-3 md:order-none select:!text-custom' />
-      <TransitionButton size='icon' variant='secondary' on:click={share} class='hidden min-[380px]:flex select:!text-custom'>
+      <TransitionButton size='icon' variant='secondary' on:click={share} ariaLabel='Share anime' class='hidden min-[380px]:flex select:!text-custom'>
         <div slot='base'>
           <Share2 class='size-4' />
         </div>
@@ -152,7 +152,7 @@
             {#if trailerIsMedia}
               <Tooltip.Root open={true}>
                 <Tooltip.Trigger let:builder={builder2} tabindex={-1}>
-                  <Button builders={[builder, builder2]} size='icon' variant='secondary' class='hidden min-[380px]:flex select:!text-custom animated-icon'>
+                  <Button builders={[builder, builder2]} size='icon' variant='secondary' aria-label='Watch trailer' class='hidden min-[380px]:flex select:!text-custom animated-icon'>
                     <Clapperboard class='size-4' />
                   </Button>
                 </Tooltip.Trigger>
@@ -162,7 +162,7 @@
                 </Tooltip.Content>
               </Tooltip.Root>
             {:else}
-              <Button size='icon' variant='secondary' class='hidden min-[380px]:flex select:!text-custom animated-icon' builders={[builder]}>
+              <Button size='icon' variant='secondary' class='hidden min-[380px]:flex select:!text-custom animated-icon' aria-label='Watch trailer' builders={[builder]}>
                 <Clapperboard class='size-4' />
               </Button>
             {/if}
@@ -172,11 +172,11 @@
           </Dialog.Content>
         </Dialog.Root>
       {/if}
-      <Button size='icon' variant='secondary' class='hidden md:flex' on:click={() => native.openURL(`https://anilist.co/anime/${media.id}`)}>
+      <Button size='icon' variant='secondary' class='hidden md:flex' aria-label='Open on AniList' on:click={() => native.openURL(`https://anilist.co/anime/${media.id}`)}>
         <Anilist class='size-4' />
       </Button>
       {#if media.idMal}
-        <Button size='icon' variant='secondary' class='hidden md:flex' on:click={() => native.openURL(`https://myanimelist.net/anime/${media.idMal}`)}>
+        <Button size='icon' variant='secondary' class='hidden md:flex' aria-label='Open on MyAnimeList' on:click={() => native.openURL(`https://myanimelist.net/anime/${media.idMal}`)}>
           <MyAnimeList class='size-4 flex-center' />
         </Button>
       {/if}

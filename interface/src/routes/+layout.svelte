@@ -4,6 +4,7 @@
   import '@fontsource/geist-mono'
   import '#lib/modules/gamepad'
   import { ProgressBar } from '@prgm/sveltekit-progress-bar'
+  import { get } from 'svelte/store'
   import { toast } from 'svelte-sonner'
 
   // import Backplate from '#lib/components/Backplate.svelte'
@@ -30,6 +31,7 @@
       const { to, complete } = navigation
       const delta = navigation.type === 'popstate' ? navigation.delta : undefined
       if (
+        get(settings).legacyUI ||
         (SUPPORTS.isIOS && delta != null) || // iOS has their own animations for back/forward navigation that conflict with view transitions, sasuga Apple
         fullscreenElement || // chrome can hang when trying to do view transitions while in fullscreen
         (to?.route.id === '/app/player' && SUPPORTS.isMobile) // same as above, but only on mobile since only it forces fullscreen
@@ -50,7 +52,7 @@
   $: for (const [key, hex] of Object.entries($settings.customThemeColors)) {
     document.documentElement.style.setProperty(key, hex)
   }
-  $: document.documentElement.className = 'dark bg-black theme-' + $settings.theme
+  $: document.documentElement.className = `dark bg-black theme-${$settings.theme}${$settings.legacyUI ? ' legacy-ui' : ''}`
 
   native.navigate(({ target, value }) => {
     if (target === 'authorize' && value) {

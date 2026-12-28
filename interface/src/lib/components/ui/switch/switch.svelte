@@ -27,7 +27,7 @@
   >
     <SwitchPrimitive.Thumb
       class={cn(
-        'bg-background pointer-events-none block size-4 rounded-full shadow-[0_1px_3px_rgb(0_0_0_/_0.45)] ring-0 transition-transform duration-200 ease-out data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
+        'switch-thumb bg-background pointer-events-none block size-4 rounded-full shadow-[0_1px_3px_rgb(0_0_0_/_0.45)] ring-0 transition-transform duration-200 ease-out data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
       )}
     />
   </SwitchPrimitive.Root>

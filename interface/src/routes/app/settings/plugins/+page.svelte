@@ -46,7 +46,10 @@
   }
 </script>
 
-<div class='font-weight-bold text-xl font-bold'>Plugins</div>
+<div class='space-y-2'>
+  <h3 class='text-xl font-bold'>Plugins</h3>
+  <p class='text-sm text-muted-foreground'>Optional power-user extensions managed by the native shell.</p>
+</div>
 <UnsupportedNotice title='Plugins are not implemented in this build' detail='The plugin host is deferred until the rest of the backend parity work is finished.' />
 <p class='text-muted-foreground text-sm'>
   The upstream Hayase interface supports plugins in the form of Chromium extensions. This build does not include the plugin host yet, so the controls below are disabled.
@@ -62,10 +65,10 @@
   {#await plugins then list}
     {#each list as plugin (plugin.id)}
       <Plugincard {plugin}>
-        <Button variant='ghost' size='icon-sm' class='animated-icon' on:click={() => toastPromise(native.pluginPopup(plugin.id))}>
+        <Button variant='ghost' size='icon-sm' class='animated-icon' aria-label={`Open ${plugin.name} settings`} on:click={() => toastPromise(native.pluginPopup(plugin.id))}>
           <ExternalLink size={16} />
         </Button>
-        <Button variant='destructive' size='icon-sm' on:click={() => remove(plugin.id)}>
+        <Button variant='destructive' size='icon-sm' aria-label={`Delete ${plugin.name}`} on:click={() => remove(plugin.id)}>
           <Trash size={16} />
         </Button>
       </Plugincard>

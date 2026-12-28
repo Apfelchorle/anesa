@@ -51,23 +51,23 @@
     <div class='w-full top-0 z-[2000] flex justify-between {draggable} absolute h-8'>
       <div class='flex gap-1.5 items-end ml-14 {isMac ? '!ml-20' : ''}'>
         {#if $settings.showNavigation}
-          <Button size='icon-sm' variant='ghost' disabled={!hasPrevious} class='p-1 shrink-0 custom-not-draggable text-foreground' tabindex={-1} on:click={previous}>
+          <Button size='icon-sm' variant='ghost' aria-label='Go back' disabled={!hasPrevious} class='p-1 shrink-0 custom-not-draggable text-foreground' tabindex={-1} on:click={previous}>
             <ArrowLeft strokeWidth='1.2' class='size-5' />
           </Button>
-          <Button size='icon-sm' variant='ghost' disabled={!hasNext} class='p-1 shrink-0 custom-not-draggable text-foreground' tabindex={-1} on:click={next}>
+          <Button size='icon-sm' variant='ghost' aria-label='Go forward' disabled={!hasNext} class='p-1 shrink-0 custom-not-draggable text-foreground' tabindex={-1} on:click={next}>
             <ArrowRight strokeWidth='1.2' class='size-5' />
           </Button>
         {/if}
       </div>
       {#if !isMac}
         <div class='window-controls custom-not-draggable flex text-foreground'>
-          <button class='flex items-center justify-center h-8 w-[46px] select:bg-secondary-foreground/30' use:click={native.minimise} use:tabindex>
+          <button type='button' aria-label='Minimise window' class='flex items-center justify-center h-8 w-[46px] select:bg-secondary-foreground/30' use:click={native.minimise} use:tabindex>
             <svg class='size-3' role='img' viewBox='0 0 12 12'><rect fill='currentColor' height='1' width='10' x='1' y='6' />
           </button>
-          <button class='flex items-center justify-center h-8 w-[46px] select:bg-secondary-foreground/30' use:click={native.maximise} use:tabindex>
+          <button type='button' aria-label='Maximise or restore window' class='flex items-center justify-center h-8 w-[46px] select:bg-secondary-foreground/30' use:click={native.maximise} use:tabindex>
             <svg class='size-3' role='img' viewBox='0 0 12 12'><rect fill='none' height='9' stroke='currentColor' width='9' x='1.5' y='1.5' />
           </button>
-          <button class='flex items-center justify-center h-8 w-[46px] hover:!bg-[#e81123] active:!bg-[#f1707a] select:bg-secondary-foreground/30' use:click={native.close} use:tabindex>
+          <button type='button' aria-label='Close window' class='flex items-center justify-center h-8 w-[46px] hover:!bg-[#e81123] active:!bg-[#f1707a] select:bg-secondary-foreground/30' use:click={native.close} use:tabindex>
             <svg class='size-3' role='img' viewBox='0 0 12 12'><polygon fill='currentColor' fill-rule='evenodd' points='11 1.576 6.583 6 11 10.424 10.424 11 6 6.583 1.576 11 1 10.424 5.417 6 1 1.576 1.576 1 6 5.417 10.424 1' />
           </button>
         </div>

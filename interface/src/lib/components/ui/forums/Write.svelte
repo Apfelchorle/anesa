@@ -6,6 +6,7 @@
   import { client } from '#lib/modules/anilist'
 
   export let isLocked = false
+  export let ariaLabel = 'Write a comment'
 
   const viewer = client.client.viewer
 
@@ -25,12 +26,12 @@
 
 <Dialog.Root portal='#root'>
   <Dialog.Trigger asChild let:builder>
-    <Button size='icon-sm' variant='ghost' class='mr-1' disabled={isLocked || !$viewer?.viewer} builders={[builder]}>
+    <Button size='icon-sm' variant='ghost' class='mr-1' aria-label={ariaLabel} disabled={isLocked || !$viewer?.viewer} builders={[builder]}>
       <slot />
     </Button>
   </Dialog.Trigger>
   <Dialog.Content tabindex={null} class='gap-4 bottom-0 border-b-0 !translate-y-[unset] p-0 top-[unset] !pb-4 flex flex-col h-[90%] sm:h-1/2 max-w-full border-0 border-t !rounded-none'>
-    <Markdown class='form-control w-full shrink-0 min-h-56 rounded-none flex-grow' {placeholder} bind:value />
+    <Markdown class='form-control w-full shrink-0 min-h-56 rounded-none flex-grow' {placeholder} ariaLabel='Comment text' bind:value />
     <div class='flex gap-2 justify-end flex-grow-0 px-4'>
       <Dialog.Close asChild let:builder>
         <Button variant='secondary' builders={[builder]}>

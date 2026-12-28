@@ -5,6 +5,6 @@ import { browser } from '$app/env'
 
 export function load () {
   if (browser && breakpoints.value.md) {
-    return redirect(307, '/#/app/settings/player')
+    return redirect(307, '/#/app/settings/appearance')
   }
 }

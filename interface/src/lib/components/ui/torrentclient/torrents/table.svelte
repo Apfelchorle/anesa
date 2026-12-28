@@ -156,7 +156,7 @@
 <div class='flex justify-end pb-2'>
   <Dialog.Root portal='#root'>
     <Dialog.Trigger asChild let:builder>
-      <Button variant='destructive' size='icon' class='border-0 animated-icon' builders={[builder]} disabled={!$someRowsSelected}>
+      <Button variant='destructive' size='icon' class='border-0 animated-icon' aria-label='Remove selected background downloads' builders={[builder]} disabled={!$someRowsSelected}>
         <Trash class={cn('size-4')} />
       </Button>
     </Dialog.Trigger>

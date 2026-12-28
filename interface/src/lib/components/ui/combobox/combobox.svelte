@@ -80,6 +80,7 @@
   }
 
   export let disabled = false
+  export let id: string | undefined = undefined
 
   export let forcePopover = false
 
@@ -93,6 +94,7 @@
       builders={[builder]}
       variant='outline'
       role='combobox'
+      {id}
       aria-expanded={open}
       {disabled}
       class={cn('justify-between border-0 min-w-0', className)}>

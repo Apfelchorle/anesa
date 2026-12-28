@@ -22,6 +22,6 @@
   }
 </script>
 
-<Button {size} {variant} class={cn(className, 'animated-icon')} on:click={clickwrap(toggleFav)} on:keydown={keywrap(toggleFav)}>
+<Button {size} {variant} class={cn(className, 'animated-icon')} aria-label={$isFavourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={$isFavourite} on:click={clickwrap(toggleFav)} on:keydown={keywrap(toggleFav)}>
   <Heart fill={$isFavourite ? 'currentColor' : 'transparent'} size={iconSizes[size]} />
 </Button>

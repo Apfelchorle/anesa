@@ -38,8 +38,9 @@
       class='h-auto px-3 w-full resize-none min-h-0 [field-sizing:content]'
       autocomplete='off'
       maxlength={256}
+      aria-label='Chat message'
       placeholder='Message' />
-    <Button on:click={sendMessage} size='icon' class='mt-auto border-0' variant='outline'>
+    <Button on:click={sendMessage} size='icon' class='mt-auto border-0' variant='outline' aria-label='Send message'>
       <SendHorizontal size={18} />
     </Button>
   </div>

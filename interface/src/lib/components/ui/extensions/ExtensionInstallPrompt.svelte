@@ -105,7 +105,7 @@
             <div slot='actions'>
               <Dialog.Root portal='#root'>
                 <Dialog.Trigger let:builder asChild>
-                  <Button builders={[builder]} variant='ghost' size='icon-sm' class='animated-icon'><Code size={18} /></Button>
+                  <Button builders={[builder]} variant='ghost' size='icon-sm' class='animated-icon' aria-label={`View ${config.name} source code`}><Code size={18} /></Button>
                 </Dialog.Trigger>
                 <Dialog.Content class='flex max-h-[95%] max-w-[95%] overflow-auto flex-col !w-auto'>
                   <Dialog.Title class='font-weight-bold font-bold'>{config.name} Source Code</Dialog.Title>

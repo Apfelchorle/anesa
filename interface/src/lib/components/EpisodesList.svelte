@@ -149,7 +149,7 @@
       Showing <span class='font-bold'>{range.start + 1}</span> to <span class='font-bold'>{range.end}</span> of <span class='font-bold'>{episodeCount}</span> episodes
     </p>
     <div class='w-full md:w-auto gap-2 flex items-center'>
-      <Button size={$breakpoints.xs ? 'icon' : 'icon-sm'} variant='ghost' class='animated-icon flex-shrink-0' on:click={() => setPage(currentPage - 1)} disabled={!hasPrev}>
+      <Button size={$breakpoints.xs ? 'icon' : 'icon-sm'} variant='ghost' aria-label='Previous page' class='animated-icon flex-shrink-0' on:click={() => setPage(currentPage - 1)} disabled={!hasPrev}>
         <ChevronLeft class='size-4' />
       </Button>
       <!-- {#if $breakpoints.md} -->
@@ -158,7 +158,7 @@
           {#if type === 'ellipsis'}
             <span class='{$breakpoints.xs ? 'size-9' : 'size-[1.6rem]'} text-center'>...</span>
           {:else}
-            <Button size={$breakpoints.xs ? 'icon' : 'icon-sm'} variant={page === currentPage ? 'outline' : 'ghost'} on:click={() => setPage(page)}>
+            <Button size={$breakpoints.xs ? 'icon' : 'icon-sm'} variant={page === currentPage ? 'outline' : 'ghost'} aria-label={`Page ${page}`} aria-current={page === currentPage ? 'page' : undefined} on:click={() => setPage(page)}>
               {page}
             </Button>
           {/if}
@@ -169,7 +169,7 @@
           Showing <span class='font-bold'>{range.start + 1}</span> to <span class='font-bold'>{range.end}</span> of <span class='font-bold'>{episodeCount}</span> episodes
         </p>
       {/if} -->
-      <Button size={$breakpoints.xs ? 'icon' : 'icon-sm'} variant='ghost' class='animated-icon flex-shrink-0' on:click={() => setPage(currentPage + 1)} disabled={!hasNext}>
+      <Button size={$breakpoints.xs ? 'icon' : 'icon-sm'} variant='ghost' aria-label='Next page' class='animated-icon flex-shrink-0' on:click={() => setPage(currentPage + 1)} disabled={!hasNext}>
         <ChevronRight class='size-4' />
       </Button>
     </div>

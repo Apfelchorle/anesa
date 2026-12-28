@@ -109,7 +109,7 @@
   </div>
   <div class='grid grid-cols-7 border rounded-lg [&>*:not(:nth-child(7n+1)):nth-child(n+8)]:border-r [&>*:nth-last-child(n+8)]:border-b [&>*:nth-child(-n+8)]:border-b w-full max-w-[1800px]'>
     <div class='col-span-full flex justify-between items-center p-4'>
-      <Button size='icon' on:click={prevMonth} variant='outline' class='bg-transparent animated-icon'>
+      <Button size='icon' on:click={prevMonth} variant='outline' aria-label='Previous month' class='bg-transparent animated-icon'>
         <ChevronLeft class='h-6 w-6' />
       </Button>
       <div class='text-center font-bold text-xl'>
@@ -119,7 +119,7 @@
           <Label for='schedule-on-list'>My list</Label>
         </div>
       </div>
-      <Button size='icon' on:click={nextMonth} variant='outline' class='bg-transparent animated-icon'>
+      <Button size='icon' on:click={nextMonth} variant='outline' aria-label='Next month' class='bg-transparent animated-icon'>
         <ChevronRight class='h-6 w-6' />
       </Button>
     </div>

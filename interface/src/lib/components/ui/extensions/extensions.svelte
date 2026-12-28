@@ -62,8 +62,8 @@
   </div>
   <div class='gap-3 flex py-3 sm:flex-row flex-col'>
     <Tooltip.Root>
-      <Tooltip.Trigger class='w-full' tabindex={-1}>
-        <Input class='bg-muted border-none' type='url' placeholder='https://example.com/manifest.json' bind:value={extensionInput} />
+      <Tooltip.Trigger class='w-full' tabindex={-1} aria-label='Extension manifest URL help'>
+        <Input class='bg-muted border-none' type='url' placeholder='https://example.com/manifest.json' aria-label='Extension manifest URL' bind:value={extensionInput} />
       </Tooltip.Trigger>
       <Tooltip.Content class='max-w-full w-52'>
         Destination URL of the extension manifest to import extensions from. This can be a direct URL to a .json file, an npm package prefixed with npm:, a file in a github repository prefixed with gh: or a file with the file: prefix and the code inlined as text.
@@ -160,7 +160,7 @@
             <div class='text-xs text-muted-foreground'>
               {extensions?.length ?? 0} Extensions
             </div>
-            <Button variant='ghost' size='icon-sm' class='animated-icon' disabled={deletingRepo === id} on:click={() => deleteRepository(id)}>
+            <Button variant='ghost' size='icon-sm' class='animated-icon' aria-label={`Delete repository ${url.protocol.startsWith('http') ? url.hostname : url.href}`} disabled={deletingRepo === id} on:click={() => deleteRepository(id)}>
               <Trash size={16} />
             </Button>
           </div>

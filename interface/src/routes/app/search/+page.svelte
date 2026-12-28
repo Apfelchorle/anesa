@@ -342,7 +342,7 @@
             <Input
               class='pl-9 placeholder:opacity-50 capitalize'
               placeholder='Any'
-              id='animeName' type='text'
+              id='animeName' type='text' aria-label='Anime title'
               autocomplete='off'
               on:input={handleInput}
               on:blur={updateName}
@@ -351,16 +351,16 @@
           </div>
         </div>
         <div class='w-auto p-2 gap-4 flex items-end'>
-          <Button variant='outline' size='icon' class='border-0 animated-icon'>
+          <Button variant='outline' size='icon' class='border-0 animated-icon' aria-label='Search by image'>
             <label for='search-image' class='contents'>
               <FileImage class='h-4 w-full cursor-pointer' />
             </label>
             <input type='file' class='hidden' id='search-image' accept='image/*' on:input|preventDefault|stopPropagation={imagePicker} />
           </Button>
-          <Button variant='outline' size='icon' on:click={clear} class='md:flex hidden border-0 animated-icon'>
+          <Button variant='outline' size='icon' on:click={clear} aria-label='Clear filters' class='md:flex hidden border-0 animated-icon'>
             <Trash class={cn('size-4', empty(search) ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
           </Button>
-          <Toggle variant='outline' size='icon' class='border-0 md:hidden animated-icon' bind:pressed>
+          <Toggle variant='outline' size='icon' class='border-0 md:hidden animated-icon' aria-label='Toggle filters' bind:pressed>
             <Bolt size={18} />
           </Toggle>
         </div>
@@ -376,7 +376,7 @@
                 <Input
                   class='pl-9 placeholder:opacity-50 capitalize'
                   placeholder='Any'
-                  id='animeName' type='text'
+                  id='animeName' type='text' aria-label='Anime title'
                   autocomplete='on'
                   on:input={handleInput}
                   on:blur={updateName}
@@ -431,13 +431,13 @@
           {/if}
           {#if $breakpoints.md}
             <div class='w-auto p-2 gap-4 flex items-end'>
-              <Button variant='outline' size='icon' class='border-0 animated-icon'>
+              <Button variant='outline' size='icon' class='border-0 animated-icon' aria-label='Search by image'>
                 <label for='search-image' class='contents'>
                   <FileImage class='h-4 w-full cursor-pointer' />
                 </label>
                 <input type='file' class='hidden' id='search-image' accept='image/*' on:input|preventDefault|stopPropagation={imagePicker} />
               </Button>
-              <Button variant='outline' size='icon' on:click={clear} class='border-0 animated-icon'>
+              <Button variant='outline' size='icon' on:click={clear} aria-label='Clear filters' class='border-0 animated-icon'>
                 <Trash class={cn('size-4', empty(search) ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
               </Button>
             </div>

@@ -45,7 +45,7 @@
 
 <Dialog.Root portal='#root'>
   <Dialog.Trigger let:builder asChild>
-    <Button size='icon' class='rounded-l-none bg-custom-400 select:!bg-custom-700 shrink-0 text-contrast animated-icon' builders={[builder]}>
+    <Button size='icon' class='rounded-l-none bg-custom-400 select:!bg-custom-700 shrink-0 text-contrast animated-icon' aria-label='Edit list entry' builders={[builder]}>
       <PencilLine class='size-4' />
     </Button>
   </Dialog.Trigger>

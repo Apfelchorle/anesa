@@ -33,7 +33,7 @@
     {#each thumbs as thumb (thumb)}
       <SliderPrimitive.Thumb
         {thumb}
-        class='border-foreground/20 bg-background focus-visible:ring-ring block size-4 rounded-full border shadow-[0_2px_6px_rgb(0_0_0_/_0.4)] transition-[transform,box-shadow] duration-150 hover:scale-110 active:scale-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50'
+        class='border-foreground/20 bg-background focus-visible:ring-ring block size-4 rounded-full border shadow-[0_2px_6px_rgb(0_0_0_/_0.4)] transition-[transform,box-shadow] duration-150 motion-safe:hover:scale-110 motion-safe:active:scale-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50'
       />
     {/each}
   </SliderPrimitive.Root>

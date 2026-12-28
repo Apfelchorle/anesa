@@ -89,7 +89,7 @@
   <div class='rounded-xl border border-foreground/10 bg-background/70 backdrop-blur-xl shadow-2xl overflow-hidden'>
     <div class='flex items-center justify-between px-4 py-3 border-b border-foreground/10'>
       <h2 class='text-sm font-semibold tracking-wide text-foreground/90'>Stats for Nerds</h2>
-      <Button variant='ghost' size='icon-sm' on:click={close}>
+      <Button variant='ghost' size='icon-sm' aria-label='Close stats' on:click={close}>
         <X size={16} />
       </Button>
     </div>

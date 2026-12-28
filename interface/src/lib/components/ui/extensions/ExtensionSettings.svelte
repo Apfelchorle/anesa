@@ -21,7 +21,7 @@
     <div class='flex'>
       <Dialog.Root portal='#root'>
         <Dialog.Trigger let:builder asChild>
-          <Button builders={[builder]} variant='ghost' size='icon-sm' class='animated-icon'><Code size={18} /></Button>
+          <Button builders={[builder]} variant='ghost' size='icon-sm' class='animated-icon' aria-label={`View ${config.name} source code`}><Code size={18} /></Button>
         </Dialog.Trigger>
         <Dialog.Content class='flex max-h-[95%] max-w-[95%] overflow-auto flex-col w-[80vw] h-[70vh]'>
           <Dialog.Title class='font-weight-bold font-bold'>{config.name} Source Code</Dialog.Title>
@@ -38,7 +38,7 @@
       {#if Object.keys(config.options ?? {}).length}
         <Dialog.Root portal='#root'>
           <Dialog.Trigger let:builder asChild>
-            <Button builders={[builder]} variant='ghost' size='icon-sm' class='animated-icon'><Bolt size={18} /></Button>
+            <Button builders={[builder]} variant='ghost' size='icon-sm' class='animated-icon' aria-label={`Open ${config.name} settings`}><Bolt size={18} /></Button>
           </Dialog.Trigger>
           <Dialog.Content class='flex max-h-[95%] overflow-auto flex-col'>
             <Dialog.Title class='font-weight-bold font-bold'>{config.name} Settings</Dialog.Title>
@@ -87,9 +87,9 @@
           </Dialog.Content>
         </Dialog.Root>
       {:else}
-        <Button disabled variant='ghost' size='icon-sm' class='animated-icon'><Bolt size={18} /></Button>
+        <Button disabled variant='ghost' size='icon-sm' class='animated-icon' aria-label={`${config.name} has no settings`}><Bolt size={18} /></Button>
       {/if}
     </div>
-    <Switch class='mt-auto' bind:checked={$exopts[config.id].enabled} hideState={true} />
+    <Switch class='mt-auto' bind:checked={$exopts[config.id].enabled} hideState={true} aria-label={`Enable ${config.name}`} />
   {/if}
 </div>

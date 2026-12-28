@@ -34,6 +34,7 @@ export default {
   doHURL: 'https://cloudflare-dns.com/dns-query',
   showDetailsInRPC: true,
   showNavigation: false,
+  legacyUI: false,
   torrentPath: '',
   angle: 'default' as 'default' | 'd3d11' | 'd3d9' | 'warp' | 'gl' | 'gles' | 'swiftshader' | 'vulkan' | 'metal',
   uiScale: 1,

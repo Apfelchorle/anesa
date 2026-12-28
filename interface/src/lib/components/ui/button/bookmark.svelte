@@ -27,6 +27,6 @@
   }
 </script>
 
-<Button {size} {variant} class={cn(className, 'animated-icon')} on:click={clickwrap(toggleBookmark)} on:keydown={keywrap(toggleBookmark)}>
+<Button {size} {variant} class={cn(className, 'animated-icon')} aria-label={$status ? 'Remove from planning list' : 'Add to planning list'} aria-pressed={!!$status} on:click={clickwrap(toggleBookmark)} on:keydown={keywrap(toggleBookmark)}>
   <Bookmark fill={$status ? 'currentColor' : 'transparent'} size={iconSizes[size]} />
 </Button>

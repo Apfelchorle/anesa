@@ -20,7 +20,7 @@
     const ctrl = new AbortController()
 
     node.addEventListener('click', e => {
-      if (!container || container.contains(e.target as Node)) return
+      if (!container || e.composedPath().includes(container)) return
       open = false
     }, ctrl)
 
@@ -33,17 +33,21 @@
 <svelte:window use:outsideclick />
 
 {#if !$breakpoints.md}
-  <div class='glass-strong shrink-0 z-50 absolute left-4 bottom-4 size-[64px] flex rounded-2xl items-end justify-end overflow-clip transition-[width,height] duration-200 ease-out group-fullscreen/fullscreen:hidden' class:!size-[176px]={open} bind:this={container}>
-    <div class='p-2 grid grid-cols-3 gap-2 shrink-0'>
-      <slot />
-      <Button variant='ghost' class='px-2 relative shrink-0' size='icon-lg' on:click={() => { open = !open }}>
-        {#if open}
+  <div class='glass-strong shrink-0 z-50 absolute left-4 bottom-4 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl group-fullscreen/fullscreen:hidden' bind:this={container}>
+    {#if open}
+      <div class='p-2 grid grid-cols-3 gap-2 w-max'>
+        <slot />
+        <Button variant='ghost' class='px-2 relative shrink-0' size='icon-lg' aria-label='Close navigation menu' aria-expanded={open} on:click={() => { open = false }}>
           <X size={18} fill='currentColor' class='pointer-events-none' />
-        {:else}
+        </Button>
+      </div>
+    {:else}
+      <div class='p-2'>
+        <Button variant='ghost' class='px-2 relative shrink-0' size='icon-lg' aria-label='Open navigation menu' aria-expanded={open} on:click={() => { open = true }}>
           <Menu size={18} fill='currentColor' class='pointer-events-none' />
-        {/if}
-      </Button>
-    </div>
+        </Button>
+      </div>
+    {/if}
   </div>
 {:else}
   <div class='w-14 p-2 md:pl-0 flex flex-col z-10 shrink-0 {isHome ? 'bg-background' : '' } gap-2 group-fullscreen/fullscreen:hidden'>

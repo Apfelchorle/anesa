@@ -14,16 +14,31 @@
 
   const items = [
     {
-      title: 'Player',
-      href: '/#/app/settings/player'
+      title: 'Appearance',
+      href: '/#/app/settings/appearance',
+      aliases: ['/app/settings/interface']
     },
     {
-      title: 'Client',
-      href: '/#/app/settings/client'
+      title: 'Playback',
+      href: '/#/app/settings/playback',
+      aliases: ['/app/settings/player']
     },
     {
-      title: 'Interface',
-      href: '/#/app/settings/interface'
+      title: 'Subtitles',
+      href: '/#/app/settings/subtitles'
+    },
+    {
+      title: 'Torrents & Storage',
+      href: '/#/app/settings/storage',
+      aliases: ['/app/settings/client']
+    },
+    {
+      title: 'Security',
+      href: '/#/app/settings/security'
+    },
+    {
+      title: 'Notifications',
+      href: '/#/app/settings/notifications'
     },
     {
       title: 'Extensions',
@@ -41,8 +56,9 @@
       href: '/#/app/settings/app'
     },
     {
-      title: 'Changelog',
-      href: '/#/app/settings/changelog'
+      title: 'About',
+      href: '/#/app/settings/about',
+      aliases: ['/app/settings/changelog']
     }
   ].filter(e => !!e)
 
@@ -67,17 +83,16 @@
   <Separator class='my-3 md:my-6 max-w-[1440px] mx-auto' />
   <div class='flex flex-col lg:flex-row gap-x-12 grow min-h-0 overflow-y-auto lg:justify-center pb-10 md:pb-0' use:dragScroll>
     <aside class={cn('lg:grow lg:max-w-60 flex flex-col sticky top-0 w-full md:bg-background z-20 h-full', !current && 'hidden md:flex')}>
-      <div class='glass relative mb-4 flex flex-col gap-1 sm:gap-2 overflow-hidden rounded-2xl p-4 text-secondary'>
-        <div class='pointer-events-none absolute inset-0 bg-linear-to-br from-primary/15 via-transparent to-transparent' />
+      <div class='panel relative mb-4 flex flex-col gap-2 overflow-hidden rounded-2xl p-4 text-secondary'>
         <div class='relative font-bold text-foreground'>Support the Project</div>
         <div class='relative text-xs text-muted-foreground'>Please consider supporting the upstream project by donating!</div>
         <Button on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} size='sm' variant='secondary' class='relative w-full lg:max-w-full leading-none'>
-          <Heart size={18} fill='currentColor' class={cn('text-[#fa68b6]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />
+          <Heart size={18} fill='currentColor' class={cn('text-[#fa68b6]', active && 'motion-safe:animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} aria-hidden='true' />
           Donate
         </Button>
       </div>
       <SettingsNav {items} />
-      <div class='mt-auto text-xs text-muted-foreground px-4 sm:px-2 py-3 md:py-5 flex flex-row lg:flex-col font-light gap-0.5 gap-x-4 flex-wrap'>
+      <div class='mt-auto text-xs text-muted-foreground px-4 sm:px-2 py-3 md:py-5 flex flex-row lg:flex-col font-light gap-2 gap-x-4 flex-wrap'>
         <div>Interface v{version}</div>
         <div>Native {#await native.version() then version}{version}{:catch}Unknown{/await}</div>
         {#if highEntropyValues}

@@ -35,13 +35,13 @@
 </script>
 
 {#if $settings.backgroundDownloads}
-  <Button {size} {variant} class={cn(className, 'animated-icon')} on:click={clickwrap(download)} on:keydown={keywrap(download)}>
+  <Button {size} {variant} class={cn(className, 'animated-icon')} aria-label='Download episode' on:click={clickwrap(download)} on:keydown={keywrap(download)}>
     <Download size={iconSizes[size]} />
   </Button>
 {:else}
   <Tooltip.Root bind:open={tooltipOpen} closeOnPointerDown={false}>
     <Tooltip.Trigger let:builder asChild>
-      <Button builders={[builder]} {size} {variant} class={cn(className, 'opacity-50 cursor-not-allowed animated-icon')} aria-disabled='true' on:click={clickwrap(openTooltip)} on:keydown={keywrap(openTooltip)}>
+      <Button builders={[builder]} {size} {variant} class={cn(className, 'opacity-50 cursor-not-allowed animated-icon')} aria-label='Download episode (enable background downloads first)' aria-disabled='true' on:click={clickwrap(openTooltip)} on:keydown={keywrap(openTooltip)}>
         <Download size={iconSizes[size]} />
       </Button>
     </Tooltip.Trigger>

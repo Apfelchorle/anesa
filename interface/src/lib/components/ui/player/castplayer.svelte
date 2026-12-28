@@ -118,10 +118,10 @@
     {/await}
     {#if !isMiniplayer}
       <div class='flex w-full pt-3 gap-2'>
-        <Button class={cn($breakpoints['4xs'] ? 'size-12 p-3' : 'size-8 p-1')} variant='destructive' on:click={() => stopCast(host)}>
+        <Button class={cn($breakpoints['4xs'] ? 'size-12 p-3' : 'size-8 p-1')} variant='destructive' aria-label='Stop casting' on:click={() => stopCast(host)}>
           <Square size={$breakpoints['4xs'] ? '24px' : '16px'} fill='currentColor' />
         </Button>
-        <Button class={cn($breakpoints['4xs'] ? 'size-12' : 'size-8')} variant='ghost' on:click={prev} disabled={!prev}>
+        <Button class={cn($breakpoints['4xs'] ? 'size-12' : 'size-8')} variant='ghost' aria-label='Previous episode' on:click={prev} disabled={!prev}>
           <SkipBack size={$breakpoints['4xs'] ? '24px' : '16px'} fill='currentColor' strokeWidth='1' />
         </Button>
         <Dialog.Root portal={wrapper}>
@@ -138,7 +138,7 @@
             {/each}
           </Dialog.Content>
         </Dialog.Root>
-        <Button class={cn($breakpoints['4xs'] ? 'size-12 p-3' : 'size-8 p-1')} variant='ghost' on:click={next} disabled={!next}>
+        <Button class={cn($breakpoints['4xs'] ? 'size-12 p-3' : 'size-8 p-1')} variant='ghost' aria-label='Next episode' on:click={next} disabled={!next}>
           <SkipForward size={$breakpoints['4xs'] ? '24px' : '16px'} fill='currentColor' strokeWidth='1' />
         </Button>
       </div>

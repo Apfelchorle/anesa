@@ -28,7 +28,7 @@
 </script>
 
 <div class='flex items-center w-full'>
-  <Button size='icon' variant='ghost' href='/#/app/anime/{media.id}' class='mr-2'>
+  <Button size='icon' variant='ghost' href='/#/app/anime/{media.id}' aria-label='Back to anime' class='mr-2'>
     <ChevronLeft class='h-4 w-4' />
   </Button>
   <div class='text-[20px] md:text-2xl font-bold line-clamp-1'>{thread.title ?? 'No thread title...'}</div>
@@ -56,10 +56,10 @@
   <Shadow html={thread.body ?? ''} class='my-3 text-muted-foreground [&_*]:flex [&_*]:flex-col [&_br]:hidden overflow-clip' />
   <div class='flex w-full justify-between mt-auto text-[9.6px]'>
     <div class='flex items-center leading-none'>
-      <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.toggleLike(thread.id, 'THREAD', !!thread.isLiked)} disabled={!!thread.isLocked || !$viewer?.viewer}>
+      <Button size='icon-sm' variant='ghost' class='mr-1' aria-label={thread.isLiked ? 'Unlike thread' : 'Like thread'} aria-pressed={!!thread.isLiked} on:click={() => client.toggleLike(thread.id, 'THREAD', !!thread.isLiked)} disabled={!!thread.isLocked || !$viewer?.viewer}>
         <Heart fill={thread.isLiked ? 'currentColor' : 'transparent'} size={iconSizes['icon-sm']} />
       </Button>
-      <Write threadId={thread.id} isLocked={!!thread.isLocked}>
+      <Write threadId={thread.id} isLocked={!!thread.isLocked} ariaLabel='Reply to thread'>
         <Reply size={iconSizes['icon-sm']} />
       </Write>
       <span class='ml-2'>

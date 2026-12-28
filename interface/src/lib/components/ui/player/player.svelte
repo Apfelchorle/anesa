@@ -964,17 +964,17 @@
       {/if}
       {#if !SUPPORTS.isAndroidTV}
         <div class='mobile:flex hidden gap-10 absolute items-center transition-opacity z-[0]' class:opacity-0={immersed || seeking} class:delay-150={!pointerMoveTimeout}>
-          <Button class='p-3 size-10 pointer-events-auto rounded-[50%] bg-background/20' variant='ghost' disabled={!prev} on:click={() => prev?.()}>
+          <Button class='p-3 size-10 pointer-events-auto rounded-[50%] bg-background/20' variant='ghost' aria-label='Previous episode' disabled={!prev} on:click={() => prev?.()}>
             <SkipBack fill='currentColor' strokeWidth='1' />
           </Button>
-          <Button class={cn('p-2.5 size-12 pointer-events-auto rounded-[50%] bg-background/20', buffering && 'opacity-10')} variant='ghost' on:click={playPause}>
+          <Button class={cn('p-2.5 size-12 pointer-events-auto rounded-[50%] bg-background/20', buffering && 'opacity-10')} variant='ghost' aria-label={paused ? 'Play' : 'Pause'} on:click={playPause}>
             {#if paused}
               <Play fill='currentColor' class='p-0.5' />
             {:else}
               <Pause fill='currentColor' strokeWidth='1' />
             {/if}
           </Button>
-          <Button class='p-3 size-10 pointer-events-auto rounded-[50%] bg-background/20' variant='ghost' disabled={!next} on:click={() => next?.()}>
+          <Button class='p-3 size-10 pointer-events-auto rounded-[50%] bg-background/20' variant='ghost' aria-label='Next episode' disabled={!next} on:click={() => next?.()}>
             <SkipForward fill='currentColor' strokeWidth='1' />
           </Button>
         </div>
@@ -1015,7 +1015,7 @@
       {#if !$settings.minimalPlayerUI && (!SUPPORTS.isAndroid || SUPPORTS.isAndroidTV) && !SUPPORTS.isIOS}
         <div class='justify-between gap-2 flex'>
           <div class='flex text-foreground gap-2'>
-            <Button class='p-3 size-12 relative shrink-0' variant='ghost' on:click={playPause} on:keydown={keywrap(playPause)}>
+            <Button class='p-3 size-12 relative shrink-0' variant='ghost' aria-label={paused ? 'Play' : 'Pause'} on:click={playPause} on:keydown={keywrap(playPause)}>
               {#if paused}
                 <div transition:scaleBlurFade class='absolute'>
                   <Play size='24px' fill='currentColor' class='p-0.5' />
@@ -1027,12 +1027,12 @@
               {/if}
             </Button>
             {#if prev}
-              <Button class='p-3 size-12' variant='ghost' on:click={prev} on:keydown={keywrap(prev)}>
+              <Button class='p-3 size-12' variant='ghost' aria-label='Previous episode' on:click={prev} on:keydown={keywrap(prev)}>
                 <SkipBack size='24px' fill='currentColor' strokeWidth='1' />
               </Button>
             {/if}
             {#if next}
-              <Button class='p-3 size-12' variant='ghost' on:click={next} on:keydown={keywrap(next)}>
+              <Button class='p-3 size-12' variant='ghost' aria-label='Next episode' on:click={next} on:keydown={keywrap(next)}>
                 <SkipForward size='24px' fill='currentColor' strokeWidth='1' />
               </Button>
             {/if}
@@ -1046,16 +1046,16 @@
             {/if}
             <Options {fullscreen} {wrapper} screenshot={ss} {seekTo} bind:open bind:openPath {video} {selectAudio} {selectVideo} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay />
             {#if $w2globby}
-              <Button class='p-3 size-12 relative shrink-0 animated-icon' variant='ghost' on:click={() => { chatOpen = !chatOpen }} on:keydown={keywrap(() => { chatOpen = !chatOpen })}>
+              <Button class='p-3 size-12 relative shrink-0 animated-icon' variant='ghost' aria-label='Toggle watch together chat' aria-pressed={chatOpen} on:click={() => { chatOpen = !chatOpen }} on:keydown={keywrap(() => { chatOpen = !chatOpen })}>
                 <Messages size={24} />
               </Button>
             {/if}
             {#if subtitles}
-              <Button class='p-3 size-12' variant='ghost' on:click={() => openPath(['subs'])} on:keydown={keywrap(() => openPath(['subs']))}>
+              <Button class='p-3 size-12' variant='ghost' aria-label='Subtitles' on:click={() => openPath(['subs'])} on:keydown={keywrap(() => openPath(['subs']))}>
                 <Subtitles size='24px' fill='currentColor' strokeWidth='0' />
               </Button>
             {/if}
-            <Button class='p-3 size-12 relative shrink-0' variant='ghost' on:click={() => pip.pip()} on:keydown={keywrap(() => pip.pip())}>
+            <Button class='p-3 size-12 relative shrink-0' variant='ghost' aria-label={pictureInPictureElement ? 'Exit picture in picture' : 'Picture in picture'} on:click={() => pip.pip()} on:keydown={keywrap(() => pip.pip())}>
               {#if pictureInPictureElement}
                 <div transition:scaleBlurFade class='absolute'>
                   <PictureInPictureExit size='24px' strokeWidth='2' />
@@ -1067,13 +1067,13 @@
               {/if}
             </Button>
             {#if $displays.length}
-              <Button class='p-3 size-12 hidden sm:flex' variant='ghost' on:click={cast} on:keydown={keywrap(cast)}>
+              <Button class='p-3 size-12 hidden sm:flex' variant='ghost' aria-label='Cast to device' on:click={cast} on:keydown={keywrap(cast)}>
                 <!-- <Cast size='24px' fill='white' strokeWidth='2' />
             {:else} -->
                 <Cast size='24px' strokeWidth='2' />
               </Button>
             {/if}
-            <Button class='p-3 size-12 relative animated-icon shrink-0' variant='ghost' on:click={fullscreen} on:keydown={keywrap(fullscreen)}>
+            <Button class='p-3 size-12 relative animated-icon shrink-0' variant='ghost' aria-label={fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'} on:click={fullscreen} on:keydown={keywrap(fullscreen)}>
               {#if fullscreenElement}
                 <div transition:scaleBlurFade class='absolute'>
                   <Minimize size='24px' class='p-0.5' strokeWidth='2.5' />
@@ -1090,7 +1090,7 @@
     </div>
   {:else}
     <div class='absolute w-full left-0 bottom-0 flex justify-center'>
-      <Button variant='ghost' class='drop-shadow-[0_0_7px_#000] mb-1 relative' size='icon' on:pointerdown={e => { e.stopPropagation(); playPause() }}>
+      <Button variant='ghost' class='drop-shadow-[0_0_7px_#000] mb-1 relative' size='icon' aria-label={paused ? 'Play' : 'Pause'} on:pointerdown={e => { e.stopPropagation(); playPause() }}>
         {#if paused}
           <div transition:scaleBlurFade class='absolute'>
             <Play size={iconSizes.lg} fill='currentColor' class='px-0.5' />

@@ -26,7 +26,7 @@
 </script>
 
 <ToggleGroupPrimitive.Root
-  class={cn('flex items-center justify-center gap-1', className)}
+  class={cn('flex items-center justify-center gap-2', className)}
   bind:value
   {...$$restProps}
   let:builder

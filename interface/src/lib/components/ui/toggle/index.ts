@@ -14,12 +14,12 @@ export const toggleVariants = tv({
       link: 'text-primary underline-offset-4 hover:underline active:opacity-70'
     },
     size: {
-      default: 'h-9 px-4 py-2',
-      sm: 'h-8 rounded-lg px-3 text-xs',
-      xs: 'h-7 rounded-lg px-2.5 text-xs',
-      lg: 'h-10 rounded-xl px-8',
-      icon: 'size-9',
-      'icon-sm': 'size-7 rounded-lg text-xs'
+      default: 'h-10 px-4 py-2',
+      sm: 'h-9 rounded-lg px-3 text-xs',
+      xs: 'h-8 rounded-lg px-2.5 text-xs',
+      lg: 'h-12 rounded-xl px-8',
+      icon: 'size-10',
+      'icon-sm': 'size-8 rounded-lg text-xs'
     }
   },
   defaultVariants: {

@@ -84,7 +84,7 @@
 
 <Dialog.Root portal={wrapper} bind:open>
   <Dialog.Trigger asChild let:builder>
-    <Button class={cn('p-3 w-12 h-12', className)} variant='ghost' builders={[builder]} on:keydown={keywrap(() => { open = true })} {id}>
+    <Button class={cn('p-3 w-12 h-12', className)} variant='ghost' builders={[builder]} aria-label='Player options' on:keydown={keywrap(() => { open = true })} {id}>
       <EllipsisVertical size='24px' class='p-[1px]' />
     </Button>
   </Dialog.Trigger>

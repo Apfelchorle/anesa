@@ -69,49 +69,48 @@
   }
 </script>
 
-<div class='font-weight-bold text-xl font-bold'>App Settings</div>
+<div class='space-y-2'>
+  <h3 class='text-xl font-bold'>App</h3>
+  <p class='text-sm text-muted-foreground'>Import, export, reset and debugging tools for the application.</p>
+</div>
+
+<div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Settings Data</div>
 {#if !SUPPORTS.isAndroid && !SUPPORTS.isIOS}
   <SettingCard let:id title='Hide App To Tray' description='Makes the app hide to tray instead of closing when you close the window. This is useful if you want to keep the torrent client open in the background to seed/leech.'>
     <Switch {id} bind:checked={$settings.hideToTray} />
   </SettingCard>
 {/if}
-<div class='grid grid-cols-1 gap-3 md:grid-cols-3'>
-  <Button on:click={importSettings} class='font-bold'>
-    Import Settings From File
-  </Button>
-  <Button on:click={exportSettings} class='font-bold'>
-    Export Settings To File
-  </Button>
-  <Button on:click={reset} variant='destructive' class='font-bold'>
-    Reset EVERYTHING To Default
-  </Button>
+<div class='grid grid-cols-1 gap-2 md:grid-cols-3'>
+  <Button on:click={importSettings} class='font-bold'>Import Settings From File</Button>
+  <Button on:click={exportSettings} class='font-bold'>Export Settings To File</Button>
+  <Button on:click={reset} variant='destructive' class='font-bold'>Reset Everything To Default</Button>
 </div>
 
 <SettingCard title='Verify AniList Images' description='AniList image CDN is protected by Cloudflare. If covers or avatars fail to load, open a verification window, solve the challenge, and reload the app.'>
-  <Button on:click={verifyAniListImages} class='btn btn-primary font-bold'>Verify</Button>
+  <Button on:click={verifyAniListImages} variant='secondary' class='font-bold'>Verify</Button>
 </SettingCard>
 
-<div class='font-weight-bold text-xl font-bold'>Debug Settings</div>
-<SettingCard title='Logging Levels' description='Enable logging of specific parts of the app. These logs are saved in the app log directory under %LOCALAPPDATA% on Windows or ~/.local/share on Linux.'>
-  <SingleCombo bind:value={$debug} items={debugOpts} class='w-32 shrink-0' />
+<div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Debugging</div>
+<SettingCard let:id title='Logging Levels' description='Enable logging of specific parts of the app. These logs are saved in the app log directory under %LOCALAPPDATA% on Windows or ~/.local/share on Linux.'>
+  <SingleCombo bind:value={$debug} items={debugOpts} {id} class='w-32 shrink-0' />
 </SettingCard>
 
 <SettingCard title='Debug page' description='Go to the debug page to access additional debugging features.'>
-  <Button href='/#/app/debug' class='btn btn-primary font-bold'>Go to Debug Page</Button>
+  <Button href='/#/app/debug' variant='secondary' class='font-bold'>Go to Debug Page</Button>
 </SettingCard>
 
 {#if SUPPORTS.isAndroid}
   <SettingCard title='Open WebView Devtools' description={'Open devtools for the system WebView, this allows to specify performance flags to improve performance.\n\nYou can read more about this on https://wiki.hayase.watch'}>
-    <Button on:click={native.openUIDevtools} class='btn btn-primary font-bold'>Open Devtools</Button>
+    <Button on:click={native.openUIDevtools} variant='secondary' class='font-bold'>Open Devtools</Button>
   </SettingCard>
 {/if}
 
 {#if !SUPPORTS.isAndroid && !SUPPORTS.isIOS}
   <SettingCard title='Log Output' description='Save debug logs to a file. Once you enable a logging level you can use this to quickly copy the created logs to clipboard instead of navigating to the log file in directories.'>
-    <Button on:click={copyLogs} class='btn btn-primary font-bold'>Copy To Clipboard</Button>
+    <Button on:click={copyLogs} variant='secondary' class='font-bold'>Copy To Clipboard</Button>
   </SettingCard>
 
   <SettingCard title='Open UI Devtools' description="Open devtools for the UI process, this allows to inspect media playback information, rendering performance and more. DO NOT PASTE ANY CODE IN THERE, YOU'RE LIKELY BEING SCAMMED IF SOMEONE TELLS YOU TO!">
-    <Button on:click={native.openUIDevtools} class='btn btn-primary font-bold'>Open Devtools</Button>
+    <Button on:click={native.openUIDevtools} variant='secondary' class='font-bold'>Open Devtools</Button>
   </SettingCard>
 {/if}

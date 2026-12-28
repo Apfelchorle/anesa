@@ -8,6 +8,7 @@
   export { className as class }
 
   export let placeholder: string | undefined = undefined
+  export let ariaLabel: string | undefined = undefined
 
   function markdown (el: HTMLDivElement) {
     const [editor] = new OverType(el, {
@@ -56,6 +57,7 @@
 </script>
 
 <div use:markdown
+  aria-label={ariaLabel}
   class={cn(
     'border-input focus-visible:ring-ring flex min-h-[60px] w-full overflow-clip rounded-md border bg-transparent text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50',
     className
