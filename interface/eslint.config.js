@@ -7,6 +7,9 @@ const configResult = await loadConfig('./', { traverse: false })
 const svelteConfig = configResult && 'config' in configResult ? configResult.config : undefined
 
 export default tseslint.config(
+  {
+    ignores: ['build/', '.svelte-kit/', 'node_modules/', 'src/lib/liquid-glass/']
+  },
   ...config({
     ..._globals.browser,
     ..._globals.worker,
@@ -25,7 +28,6 @@ export default tseslint.config(
         svelteConfig
       }
     },
-    ignores: ['build/', '.svelte-kit/', 'node_modules/', 'src/lib/liquid-glass/'],
     rules: {
       '@typescript-eslint/prefer-nullish-coalescing': [
         'error',
