@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+pub mod anime_storage;
 pub mod ebml;
 pub mod library;
 pub mod media;
@@ -214,6 +215,10 @@ pub struct LibraryEntry {
     /// but harmless extra data (serde ignores unknown fields on the TS side).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub background: bool,
+    /// Per-anime subfolder inside the download directory. `None` for legacy
+    /// flat downloads and for torrents added without a media title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -352,6 +357,7 @@ pub trait TorrentBackend: Send + Sync {
         media_id: i64,
         episode: i64,
         background: bool,
+        folder_name: Option<String>,
     ) -> Result<Vec<TorrentFile>, String>;
 
     async fn active_torrents(&self) -> Result<Vec<TorrentInfo>, String>;
@@ -438,6 +444,7 @@ impl TorrentBackend for StubTorrentBackend {
         _media_id: i64,
         _episode: i64,
         _background: bool,
+        _folder_name: Option<String>,
     ) -> Result<Vec<TorrentFile>, String> {
         Err("Torrent engine unavailable: failed to initialize the Rust torrent backend".into())
     }

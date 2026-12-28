@@ -592,6 +592,7 @@ pub async fn add_torrent(
     media_id: i64,
     episode: i64,
     background: bool,
+    folder_name: Option<String>,
 ) -> Result<Vec<TorrentFile>, String> {
     let source = TorrentSource::from_json(&id)?;
     if let TorrentSource::Url(url) = &source {
@@ -605,7 +606,7 @@ pub async fn add_torrent(
     }
     torrent
         .backend()
-        .add_torrent(source, media_id, episode, background)
+        .add_torrent(source, media_id, episode, background, folder_name)
         .await
 }
 

@@ -6,11 +6,15 @@ import { persisted } from 'svelte-persisted-store'
 import { toast } from 'svelte-sonner'
 
 import client from '../auth/client'
+import { classifyDiskSpace, DISK_LOW_THRESHOLD, showDiskWarning } from '../diskSpace'
 import { extensions, type WebSeedFile } from '../extensions'
 import native from '../native'
+import { addTorrentWithFolder } from '../nativeExtras'
 import { cancelPlayerLoading } from '../playerLoading'
 import { settings, SUPPORTS } from '../settings'
 import { w2globby } from '../w2g/lobby'
+
+import { animeFolderName } from './storage'
 
 import type { Media } from '../anilist'
 import type { TorrentFile, TorrentInfo } from 'native'
@@ -26,6 +30,26 @@ function showError (message: string, error: unknown, id?: string) {
     duration: 15_000,
     id
   })
+}
+
+function warnLowDiskSpace (space: number) {
+  if (classifyDiskSpace(space) === 'ok') return
+  toast.warning('Low disk space', {
+    id: 'low-disk-space',
+    description: `${fastPrettyBytes(space)} available, 1GB is the recommended minimum. Consider freeing up some space otherwise issues may occur.`,
+    duration: 15_000
+  })
+}
+
+/** Refuse new downloads below the dangerous threshold and warn below 1 GB. */
+async function checkDiskSpaceBeforeDownload () {
+  const space = await native.checkAvailableSpace().catch(() => null)
+  if (space === null) return
+  if (classifyDiskSpace(space) === 'critical') {
+    showDiskWarning(space)
+    throw new Error('Not enough disk space')
+  }
+  warnLowDiskSpace(space)
 }
 
 const defaultTorrentInfo: TorrentInfo = {
@@ -186,7 +210,11 @@ export const server = new class ServerClient {
     return await this.playHash(infoHash, media, episode, identifier)
   }
 
-  async backgroundDownload (infoHash: string, mediaID: number, episode: number, torrent: string | ArrayBufferView = infoHash) {
+  async ensureDiskSpace () {
+    await checkDiskSpaceBeforeDownload()
+  }
+
+  async backgroundDownload (infoHash: string, mediaID: number, episode: number, torrent: string | ArrayBufferView = infoHash, media?: Media) {
     if (!infoHash) return
     const key = `${infoHash}:${mediaID}:${episode}`
     const existing = this._backgroundInflight.get(key)
@@ -196,7 +224,8 @@ export const server = new class ServerClient {
     }
     debug('downloading torrent in background', infoHash, mediaID, episode)
     const task = (async () => {
-      const files = await native.addTorrent(torrent, mediaID, episode, true)
+      await checkDiskSpaceBeforeDownload()
+      const files = await addTorrentWithFolder(torrent, mediaID, episode, true, media ? animeFolderName(media) : null)
       this.downloaded.value.add(infoHash)
       return files
     })()
@@ -213,7 +242,8 @@ export const server = new class ServerClient {
   }
 
   async _loadTorrent (infoHash: string, torrent: string | ArrayBufferView, media: Media, episode: number) {
-    const result = { id: infoHash, media, episode, files: await native.addTorrent(torrent, media.id, episode, false) }
+    await checkDiskSpaceBeforeDownload()
+    const result = { id: infoHash, media, episode, files: await addTorrentWithFolder(torrent, media.id, episode, false, animeFolderName(media)) }
     debug('torrent play result', result)
 
     if (get(this.last)?.id === infoHash) this.last.set({ id: infoHash, media, episode })
@@ -226,9 +256,7 @@ export const server = new class ServerClient {
 
     native.checkAvailableSpace()
       .then(space => {
-        if (space < 1e9) {
-          toast.error('Low disk space', { description: `${fastPrettyBytes(space)} available, 1GB is the recommended minimum. Consider freeing up some space otherwise issues may occur.`, duration: 15_000 })
-        }
+        if (space < DISK_LOW_THRESHOLD) warnLowDiskSpace(space)
       })
       .catch(error => showError('Failed to check available disk space', error))
 

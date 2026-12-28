@@ -156,7 +156,7 @@
     if (!open || !$searchStore || pendingDownloads.has(hash)) return
     pendingDownloads.add(hash)
     try {
-      await server.backgroundDownload(hash, $searchStore.media.id, $searchStore.episode, link)
+      await server.backgroundDownload(hash, $searchStore.media.id, $searchStore.episode, link, $searchStore.media)
       if (downloadMore) $searchStore.episode += 1
       else close()
       toast.success('Added to background downloads', {

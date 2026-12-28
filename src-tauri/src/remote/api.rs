@@ -147,9 +147,14 @@ impl RemoteApi for TorrentRemoteApi {
                     .and_then(RemoteArg::value)
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
+                let folder_name = args
+                    .get(5)
+                    .and_then(RemoteArg::value)
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
                 to_json(
                     backend
-                        .add_torrent(source, media_id, episode, background)
+                        .add_torrent(source, media_id, episode, background, folder_name)
                         .await?,
                 )
             }

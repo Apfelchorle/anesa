@@ -169,7 +169,11 @@
   }
 
   function rescanTorrents () {
-    toast.promise(native.rescanTorrents(getSelected().map(e => e.hash)), {
+    const run = async () => {
+      await server.ensureDiskSpace()
+      await native.rescanTorrents(getSelected().map(e => e.hash))
+    }
+    toast.promise(run(), {
       loading: 'Rescanning torrents...',
       success: 'Rescan complete',
       error: e => {
@@ -181,15 +185,24 @@
   }
 
   function downloadTorrents () {
-    toast.promise(
-      Promise.all(getSelected().filter((entry): entry is LibraryEntry & { mediaID: number } => !!entry.mediaID).map(({ hash, mediaID, episode }) => server.backgroundDownload(hash, mediaID, episode))), {
-        loading: 'Adding to background downloads...',
-        success: 'Added to background downloads',
-        error: e => {
-          console.error(e)
-          return 'Failed to add to background downloads\n' + ('stack' in (e as object) ? (e as Error).stack : 'Unknown error')
-        }
-      })
+    const selected = getSelected().filter((entry): entry is LibraryEntry & { mediaID: number } => !!entry.mediaID)
+    const run = async () => {
+      await server.ensureDiskSpace()
+      const mediaList = await Promise.all(selected.map(entry =>
+        client.single(entry.mediaID).then(res => res.data?.Media).catch(() => undefined)
+      ))
+      await Promise.all(selected.map((entry, index) =>
+        server.backgroundDownload(entry.hash, entry.mediaID, entry.episode, entry.hash, mediaList[index] ?? undefined)
+      ))
+    }
+    toast.promise(run(), {
+      loading: 'Adding to background downloads...',
+      success: 'Added to background downloads',
+      error: e => {
+        console.error(e)
+        return 'Failed to add to background downloads\n' + ('stack' in (e as object) ? (e as Error).stack : 'Unknown error')
+      }
+    })
   }
 
   function deleteTorrents () {

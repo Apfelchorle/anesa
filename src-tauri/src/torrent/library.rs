@@ -176,6 +176,7 @@ mod tests {
             size: 10,
             name: "x".into(),
             background: false,
+            folder: None,
         });
         let reloaded = LibraryStore::load(path);
         assert_eq!(reloaded.list().len(), 1);

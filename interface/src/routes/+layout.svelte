@@ -9,6 +9,7 @@
 
   // import Backplate from '#lib/components/Backplate.svelte'
   import Online from '#lib/components/Online.svelte'
+  import DiskWarningOverlay from '#lib/components/ui/diskWarningOverlay.svelte'
   import InstallPrompt, { extensionInstalURL } from '#lib/components/ui/extensions/ExtensionInstallPrompt.svelte'
   import { Menubar } from '#lib/components/ui/menubar'
   import { Toaster } from '#lib/components/ui/sonner'
@@ -86,6 +87,7 @@
 <div class={cn('size-full flex flex-col bg-background relative overflow-clip')} id='root' data-input={$inputType} on:contextmenu|preventDefault>
   <ProgressBar zIndex={100} {displayThresholdMs} />
   <Toaster position='top-right' expand={true} />
+  <DiskWarningOverlay />
 
   <Menubar />
   <Online />

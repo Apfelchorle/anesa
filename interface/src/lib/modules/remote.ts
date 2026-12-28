@@ -11,7 +11,7 @@ interface TorrentClient {
   checkAvailableSpace: Native['checkAvailableSpace']
   checkIncomingConnections: Native['checkIncomingConnections']
   scrape: (hashes: string[]) => ReturnType<Native['updatePeerCounts']>
-  playTorrent: (id: string | ArrayBufferView, mediaID: number, episode: number, sessionID: string, background?: boolean) => ReturnType<Native['addTorrent']>
+  playTorrent: (id: string | ArrayBufferView, mediaID: number, episode: number, sessionID: string, background?: boolean, folderName?: string | null) => ReturnType<Native['addTorrent']>
   rescanTorrents: Native['rescanTorrents']
   deleteTorrents: Native['deleteTorrents']
   removeBackgroundTorrents: Native['removeBackgroundTorrents']
@@ -85,16 +85,18 @@ export default async function connect (key: string, domain: string) {
     }
   })
 
+  const addTorrent: (id: string | ArrayBufferView, mediaID: number, episode: number, background: boolean, folderName?: string | null) => ReturnType<Native['addTorrent']> = async (id, mediaID, episode, background, folderName) => {
+    const files = await torrent.playTorrent(id, mediaID, episode, session, background, folderName ?? null)
+    return files.map(file => {
+      const { pathname, search } = new URL(file.url)
+      return { ...file, url: new URL(`/webtorrent/${session}${pathname.replace(/^\/webtorrent/, '')}${search}`, domain).toString() }
+    })
+  }
+
   const torrentNative: Partial<Native> = {
     checkAvailableSpace: torrent.checkAvailableSpace,
     updatePeerCounts: torrent.scrape,
-    addTorrent: async (id, mediaID, episode, background) => {
-      const files = await torrent.playTorrent(id, mediaID, episode, session, background)
-      return files.map(file => {
-        const { pathname, search } = new URL(file.url)
-        return { ...file, url: new URL(`/webtorrent/${session}${pathname.replace(/^\/webtorrent/, '')}${search}`, domain).toString() }
-      })
-    },
+    addTorrent,
     rescanTorrents: torrent.rescanTorrents,
     deleteTorrents: torrent.deleteTorrents,
     removeBackgroundTorrents: torrent.removeBackgroundTorrents,

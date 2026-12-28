@@ -37,6 +37,9 @@ use tokio::sync::RwLock;
 use crate::net::nat::{self, NatState};
 use crate::net::NetHandle;
 
+use super::anime_storage::{
+    cleanup_empty_folder, disk_path_candidates, sanitize_folder_name, AnimeFolderStorageFactory,
+};
 use super::library::{LibraryStore, TorrentCache};
 use super::scrape;
 use super::source::{HttpSource, SeekableStream, SourceReader, SourceRegistry};
@@ -49,6 +52,7 @@ use super::{
 
 const METADATA_TIMEOUT: Duration = Duration::from_secs(120);
 const RESCAN_TIMEOUT: Duration = Duration::from_secs(90);
+const DISK_DANGEROUS_BYTES: u64 = 500_000_000;
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -279,9 +283,28 @@ impl RqbitBackend {
             // or return garbage, especially when attachments/chapters sit at
             // the end of the container.
             let complete = handle.stats().finished;
-            let download_dir = self.download_dir.read().await.clone();
-            let disk_path = download_dir.join(&rel);
-            if complete && disk_path.exists() {
+            // Downloads live either flat (legacy) or in a per-anime folder
+            // with single-video payloads renamed to `Episode <n>.<ext>`.
+            // Try the mapped path first, then fall back to the original
+            // filename / legacy flat location.
+            let entry = self.library.get(hash);
+            let in_anime_folder = entry.as_ref().is_some_and(|entry| entry.folder.is_some());
+            let disk_path = if complete {
+                let episode = entry.as_ref().map(|entry| entry.episode).unwrap_or(0);
+                let single_file = entry.as_ref().is_some_and(|entry| entry.files == 1);
+                disk_path_candidates(
+                    handle.output_folder(),
+                    &rel,
+                    episode,
+                    single_file,
+                    in_anime_folder,
+                )
+                .into_iter()
+                .find(|path| path.exists())
+            } else {
+                None
+            };
+            if let Some(disk_path) = disk_path {
                 match tokio::task::spawn_blocking(move || super::media::parse_mkv_file(&disk_path))
                     .await
                 {
@@ -697,6 +720,7 @@ impl RqbitBackend {
         media_id: i64,
         episode: i64,
         background: bool,
+        folder: Option<String>,
     ) {
         let hash = handle.info_hash().as_string();
         let stats = handle.stats();
@@ -715,6 +739,7 @@ impl RqbitBackend {
             size: stats.total_bytes,
             name: handle.name().unwrap_or_default(),
             background,
+            folder,
         };
         self.library.upsert(entry);
 
@@ -731,10 +756,9 @@ impl RqbitBackend {
         }
 
         // Do not evict background-managed torrents or torrents still marked as background in library.
-        if let Some(entry) = self.library.get(old_hash) {
-            if entry.background {
-                return;
-            }
+        let entry = self.library.get(old_hash);
+        if entry.as_ref().is_some_and(|entry| entry.background) {
+            return;
         }
 
         let persist = self.settings.read().await.torrent_persist;
@@ -753,6 +777,11 @@ impl RqbitBackend {
         }
 
         if !persist {
+            let base = self.download_dir.read().await.clone();
+            cleanup_empty_folder(
+                &base,
+                entry.as_ref().and_then(|entry| entry.folder.as_deref()),
+            );
             self.library.remove(old_hash);
             self.cache.remove(old_hash);
         }
@@ -781,14 +810,47 @@ impl TorrentBackend for RqbitBackend {
         media_id: i64,
         episode: i64,
         background: bool,
+        folder_name: Option<String>,
     ) -> Result<Vec<TorrentFile>, String> {
-        let output_folder = self.download_dir.read().await.clone();
+        let available = self
+            .check_available_space(None)
+            .await
+            .map_err(|e| format!("Failed to check available disk space: {e}"))?;
+        if available < DISK_DANGEROUS_BYTES {
+            return Err(format!(
+                "Not enough disk space: {} MB available, at least {} MB is required",
+                available / 1_000_000,
+                DISK_DANGEROUS_BYTES / 1_000_000
+            ));
+        }
+
+        let base_dir = self.download_dir.read().await.clone();
+        let folder = folder_name.as_deref().and_then(sanitize_folder_name);
+        let output_folder = match &folder {
+            Some(folder) => {
+                let path = base_dir.join(folder);
+                tokio::fs::create_dir_all(&path)
+                    .await
+                    .map_err(|e| format!("Failed to create anime folder: {e}"))?;
+                path
+            }
+            None => base_dir,
+        };
         let settings = self.settings.read().await.clone();
         let streamed = should_stream(background, settings.torrent_streamed_download);
 
         let opts = AddTorrentOptions {
             overwrite: true,
             output_folder: Some(output_folder.to_string_lossy().into_owned()),
+            // Episode renaming only applies inside a per-anime folder. Legacy
+            // flat downloads must keep their original filename so the media
+            // path lookup (which maps renamed paths only for folder entries)
+            // stays consistent.
+            storage_factory: if folder.is_some() && episode > 0 {
+                Some(AnimeFolderStorageFactory::new(output_folder.clone(), episode).into_boxed())
+            } else {
+                None
+            },
             peer_limit: Some(settings.max_conns.max(1)),
             ratelimits: LimitsConfig {
                 download_bps: download_limit(&settings),
@@ -882,7 +944,20 @@ impl TorrentBackend for RqbitBackend {
             // Background adds should not displace the current foreground playback session.
         }
 
-        self.save_library_entry(&handle, media_id, episode, effective_background);
+        // Re-adding an already managed torrent keeps its original on-disk
+        // layout, so never relabel a legacy flat download as folded.
+        let saved_folder = if already_managed {
+            self.library.get(&hash).and_then(|entry| entry.folder)
+        } else {
+            folder
+        };
+        self.save_library_entry(
+            &handle,
+            media_id,
+            episode,
+            effective_background,
+            saved_folder,
+        );
         Ok(self.build_files(&handle, &hash))
     }
 
@@ -1159,7 +1234,7 @@ impl TorrentBackend for RqbitBackend {
     }
 
     async fn rescan_torrents(&self, hashes: &[String]) -> Result<(), String> {
-        let output_folder = self.download_dir.read().await.clone();
+        let base_dir = self.download_dir.read().await.clone();
         for hash in hashes {
             validate_hash(hash)?;
             if self.is_active(hash) {
@@ -1168,10 +1243,23 @@ impl TorrentBackend for RqbitBackend {
             let Some(bytes) = self.cache.read(hash) else {
                 continue;
             };
+            let entry = self.library.get(hash);
+            let output_folder = match entry.as_ref().and_then(|e| e.folder.as_deref()) {
+                Some(folder) => base_dir.join(folder),
+                // Legacy entries lived flat in the download directory.
+                None => base_dir.clone(),
+            };
+            let storage_factory = entry
+                .as_ref()
+                .filter(|e| e.folder.is_some() && e.episode > 0)
+                .map(|e| {
+                    AnimeFolderStorageFactory::new(output_folder.clone(), e.episode).into_boxed()
+                });
             let opts = AddTorrentOptions {
                 paused: true,
                 overwrite: true,
                 output_folder: Some(output_folder.to_string_lossy().into_owned()),
+                storage_factory,
                 ..Default::default()
             };
             let result = tokio::time::timeout(
@@ -1213,12 +1301,15 @@ impl TorrentBackend for RqbitBackend {
                 continue;
             }
 
+            let entry = self.library.get(hash);
             if let Ok(handle) = self.handle(hash) {
                 self.session
                     .delete(handle.info_hash().into(), true)
                     .await
                     .map_err(|e| format!("Failed to delete torrent {hash}: {e}"))?;
             }
+            let base_dir = self.download_dir.read().await.clone();
+            cleanup_empty_folder(&base_dir, entry.as_ref().and_then(|e| e.folder.as_deref()));
             self.library.remove(hash);
             self.cache.remove(hash);
             self.streaming_hashes.write().await.remove(hash);
@@ -1274,6 +1365,8 @@ impl TorrentBackend for RqbitBackend {
                 updated.background = false;
                 self.library.upsert(updated);
             } else {
+                let base_dir = self.download_dir.read().await.clone();
+                cleanup_empty_folder(&base_dir, entry.folder.as_deref());
                 self.library.remove(hash);
                 self.cache.remove(hash);
                 self.streaming_hashes.write().await.remove(hash);

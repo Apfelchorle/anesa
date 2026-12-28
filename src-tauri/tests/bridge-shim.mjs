@@ -117,7 +117,23 @@ assert.equal(calls.length, 3)
 // Tauri argument casing is camelCase for multi-word args.
 await window.native.addTorrent('abc', 21, 3, false)
 const addCall = calls.find(c => c.cmd === 'add_torrent')
-assert.deepEqual(addCall.args, { id: 'abc', mediaId: 21, episode: 3, background: false })
+assert.deepEqual(addCall.args, {
+  id: 'abc',
+  mediaId: 21,
+  episode: 3,
+  background: false,
+  folderName: null
+})
+
+// Optional anime folder names cross the bridge unchanged.
+await window.native.addTorrent('abc', 21, 3, false, 'One Piece')
+assert.deepEqual(calls.at(-1).args, {
+  id: 'abc',
+  mediaId: 21,
+  episode: 3,
+  background: false,
+  folderName: 'One Piece'
+})
 
 // AniList's image CDN is proxied as well, so the interface can load covers
 // through Rust when Cloudflare challenges a plain webview image request.

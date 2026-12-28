@@ -415,13 +415,14 @@
       return Promise.resolve()
     },
 
-    addTorrent: function (id, mediaID, episode, background) {
+    addTorrent: function (id, mediaID, episode, background, folderName) {
       return invoke('add_torrent', {
         id: id,
         // Tauri deserializes command arguments from camelCase keys by default.
         mediaId: (mediaID == null ? 0 : mediaID),
         episode: (episode == null ? 0 : episode),
-        background: !!background
+        background: !!background,
+        folderName: folderName || null
       })
     },
     activeTorrents: function () { return invoke('torrent_active') },

@@ -2314,6 +2314,7 @@ name = "hayase-tauri"
 version = "6.5.68"
 dependencies = [
  "aes-gcm",
+ "anyhow",
  "async-trait",
  "axum",
  "axum-server",

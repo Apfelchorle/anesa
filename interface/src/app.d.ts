@@ -18,6 +18,12 @@ export interface Track {
   language: string
 }
 
+declare module 'native' {
+  interface LibraryEntry {
+    folder?: string
+  }
+}
+
 declare global {
 
   namespace App {
