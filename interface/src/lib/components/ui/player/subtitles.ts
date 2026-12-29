@@ -643,15 +643,17 @@ export default class Subtitles {
       if (lines.every(l => synthetic.cache.has(l))) return await this.renderTranslated(number)
 
       try {
-        await fillCache(synthetic.cache, lines, normalizeLanguage(source.meta.language, source.meta.name), synthetic.language)
+        await fillCache(synthetic.cache, lines, normalizeLanguage(source.meta.language, source.meta.name), synthetic.language, {
+          // saved as it goes, so an interrupted track resumes where it stopped
+          onChunk: () => writeCache(synthetic.key, synthetic.cache),
+          stopped: () => this._destroyed || Number(this.current.value) !== number
+        })
       } catch (error) {
         console.error(error)
         synthetic.failed = true
         if (!this._warned) toast.warning('Subtitle Translation Failed', { description: 'Playback continues with the original subtitles available.' })
         this._warned = true
         return
-      } finally {
-        writeCache(synthetic.key, synthetic.cache)
       }
       if (this._destroyed || Number(this.current.value) !== number) return
       // file cues are part of the header, so it has to be set again

@@ -24,6 +24,14 @@ fn parse(data: &Value, romanize: bool) -> String {
         .unwrap_or_default()
 }
 
+/// The frontend reads the status and `Retry-After` back out of this to pace its retries.
+fn failure(status: u16, retry_after: Option<&str>) -> String {
+    match retry_after {
+        Some(value) => format!("Translation failed: {status}; retry-after={value}"),
+        None => format!("Translation failed: {status}"),
+    }
+}
+
 #[tauri::command]
 pub async fn translate_text(
     text: String,
@@ -60,8 +68,15 @@ pub async fn translate_text(
         .timeout(Duration::from_secs(10))
         .send()
         .await
-        .and_then(reqwest::Response::error_for_status)
         .map_err(|e| e.to_string())?;
+    let status = response.status();
+    if !status.is_success() {
+        let retry_after = response
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok());
+        return Err(failure(status.as_u16(), retry_after));
+    }
     let data: Value = response.json().await.map_err(|e| e.to_string())?;
 
     let result = parse(&data, romanize);
@@ -84,6 +99,12 @@ mod tests {
         ]]);
         assert_eq!(parse(&data, false), "Bonjour ami");
         assert_eq!(parse(&data, true), "konnichiwa");
+    }
+
+    #[test]
+    fn reports_status_and_retry_after() {
+        assert_eq!(failure(503, None), "Translation failed: 503");
+        assert_eq!(failure(429, Some("30")), "Translation failed: 429; retry-after=30");
     }
 
     #[test]

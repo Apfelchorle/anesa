@@ -1,4 +1,8 @@
 // Helpers for auto-translated subtitle tracks. Cue text only leaves the machine through `translate`.
+import { toast } from 'svelte-sonner'
+
+import { createQueue, parseRetryAfter, TranslateError } from './translateQueue'
+
 import native from '#lib/modules/native'
 
 export const EXTRA_LANGUAGES = {
@@ -85,7 +89,7 @@ export function splitEvent (line: string, commas: number): [string, string] {
   return [line.slice(0, index + 1), line.slice(index + 1)]
 }
 
-export function chunkLines (lines: string[], max = 4500) {
+export function chunkLines (lines: string[], max = 1500) {
   const chunks: string[][] = []
   let size = 0
   for (const line of lines) {
@@ -131,7 +135,22 @@ export function parseResponse (data: unknown, mode: TranslateMode): string {
   return result
 }
 
-export async function translate (text: string, source: string, target: string, mode: TranslateMode = 'translate'): Promise<string> {
+// shared by every track, language and player, so the service sees one slow client
+const enqueue = createQueue({
+  onCooldown: ms => {
+    toast.warning('Subtitle translation paused', {
+      id: 'translation-cooldown',
+      description: `The translation service is refusing requests. Retrying in about ${Math.ceil(ms / 60_000)} min.`,
+      duration: 15_000
+    })
+  }
+})
+
+export function translate (text: string, source: string, target: string, mode: TranslateMode = 'translate'): Promise<string> {
+  return enqueue(JSON.stringify([source, target, mode, text]), () => request(text, source, target, mode))
+}
+
+async function request (text: string, source: string, target: string, mode: TranslateMode): Promise<string> {
   if (native.translateText) return await native.translateText(text, source, target, mode)
 
   const params = new URLSearchParams({ client: 'gtx', sl: source, tl: target, dt: mode === 'romanize' ? 'rm' : 't' })
@@ -140,7 +159,7 @@ export async function translate (text: string, source: string, target: string, m
     body: new URLSearchParams({ q: text }),
     signal: AbortSignal.timeout(10_000)
   })
-  if (!res.ok) throw new Error(`Translation failed: ${res.status}`)
+  if (!res.ok) throw new TranslateError(res.status, parseRetryAfter(res.headers.get('retry-after')))
   return parseResponse(await res.json(), mode)
 }
 
@@ -158,9 +177,10 @@ export async function translateLines (lines: string[], source: string, target: s
 }
 
 // fills `cache` for every line which isn't in it yet
-export async function fillCache (cache: Map<string, string>, lines: string[], source: string, language: ExtraLanguage) {
+export async function fillCache (cache: Map<string, string>, lines: string[], source: string, language: ExtraLanguage, { onChunk = () => {}, stopped = () => false }: { onChunk?: () => void, stopped?: () => boolean } = {}) {
   const missing = [...new Set(lines)].filter(l => l && !cache.has(l))
   for (const chunk of chunkLines(missing)) {
+    if (stopped()) return
     let result: string[]
     if (language === 'ja-ro') {
       const japanese = source === 'jpn' ? chunk : await translateLines(chunk, googleCode(source), 'ja', 'translate')
@@ -169,5 +189,6 @@ export async function fillCache (cache: Map<string, string>, lines: string[], so
       result = await translateLines(chunk, googleCode(source), googleCode(language), 'translate')
     }
     chunk.forEach((line, i) => cache.set(line, result[i]!))
+    onChunk()
   }
 }
