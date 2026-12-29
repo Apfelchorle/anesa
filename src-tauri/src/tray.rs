@@ -5,6 +5,8 @@ use tauri::{
 };
 use tauri_plugin_opener::OpenerExt;
 
+pub const TRAY_ID: &str = "main";
+
 /// System tray with show/hide, release page link, and quit.
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show Anesa", true, None::<&str>)?;
@@ -20,7 +22,7 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &hide, &sep, &check_updates, &sep, &quit])?;
 
-    let _tray = TrayIconBuilder::new()
+    let _tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().cloned().unwrap())
         .menu(&menu)
         .tooltip("Anesa")

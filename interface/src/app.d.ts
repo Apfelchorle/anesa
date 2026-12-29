@@ -25,6 +25,8 @@ declare module 'native' {
 
   interface Native {
     translateText?: (text: string, source: string, target: string, mode: 'translate' | 'romanize') => Promise<string>
+    /** Slows downloads, marks the icons and puts the window away. */
+    setSleepMode?: (asleep: boolean) => Promise<void>
   }
 }
 

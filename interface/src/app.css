@@ -1271,3 +1271,10 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 .preserve-3d {
   transform-style: preserve-3d;
 } */
+
+/* nothing on screen needs to move while asleep */
+.asleep *,
+.asleep *::before,
+.asleep *::after {
+  animation-play-state: paused !important;
+}

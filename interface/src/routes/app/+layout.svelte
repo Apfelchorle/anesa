@@ -8,10 +8,12 @@
   import Sidebarlist from '#lib/components/ui/sidebar/sidebarlist.svelte'
   import native from '#lib/modules/native'
   import { startReleaseFeed } from '#lib/modules/notifications'
+  import { startSleepMode } from '#lib/modules/sleep'
   import { transferToFileList } from '#lib/utils'
   import { goto } from '$app/navigation'
 
   onMount(() => startReleaseFeed())
+  onMount(() => startSleepMode())
 
   const NAVIGATE_TARGETS = {
     schedule: 'schedule',

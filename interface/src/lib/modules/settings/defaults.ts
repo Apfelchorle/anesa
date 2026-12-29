@@ -39,6 +39,7 @@ export default {
   audioLanguage: 'jpn' as keyof typeof languageCodes,
   enableDoH: false,
   hideToTray: false,
+  sleepMode: true,
   torrentSecurityScan: true,
   doHURL: 'https://cloudflare-dns.com/dns-query',
   showDetailsInRPC: true,

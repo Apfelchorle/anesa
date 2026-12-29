@@ -12,6 +12,7 @@ mod proxy;
 pub mod remote;
 mod security;
 mod settings;
+mod sleep;
 mod torrent;
 mod translate;
 mod tray;
@@ -233,6 +234,7 @@ pub fn run() {
             commands::app_quit,
             commands::set_zoom,
             commands::set_hide_to_tray,
+            sleep::set_sleep_mode,
             commands::select_player,
             commands::select_download,
             commands::spawn_player,

@@ -80,6 +80,11 @@
     <Switch {id} bind:checked={$settings.hideToTray} />
   </SettingCard>
 {/if}
+{#if !SUPPORTS.isAndroid && !SUPPORTS.isIOS}
+  <SettingCard let:id title='Background Sleep Mode' description='After an hour in the background with nothing playing, slows downloads to 1% of your speed limit and puts the window away until you return.'>
+    <Switch {id} bind:checked={$settings.sleepMode} />
+  </SettingCard>
+{/if}
 <div class='grid grid-cols-1 gap-2 md:grid-cols-3'>
   <Button on:click={importSettings} class='font-bold'>Import Settings From File</Button>
   <Button on:click={exportSettings} class='font-bold'>Export Settings To File</Button>

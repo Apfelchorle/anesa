@@ -379,6 +379,7 @@
     restart: function () { return invoke('app_restart') },
     quit: function () { return invoke('app_quit') },
     setZoom: function (scale) { return invoke('set_zoom', { scale: scale }) },
+    setSleepMode: function (asleep) { return invoke('set_sleep_mode', { asleep: !!asleep }) },
     setHideToTray: function (enabled) { return invoke('set_hide_to_tray', { enabled: !!enabled }) },
 
     selectPlayer: function () { return invoke('select_player') },
