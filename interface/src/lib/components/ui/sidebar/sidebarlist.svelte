@@ -41,16 +41,16 @@
 <svelte:document bind:visibilityState />
 
 <BannerImage class='absolute top-0 left-0 w-14 -z-10 hidden md:block' />
-<Button variant='ghost' href='/#/app/home' aria-label='Home' class={cn('mb-1 size-10 shrink-0 px-0 text-foreground', isMac && 'mt-3')}>
+<Button variant='ghost' href='/#/app/home' aria-label='Home' class={cn('mb-1 size-10 shrink-0 px-0 text-foreground md:ml-2', isMac && 'mt-3')}>
   {#if $settings.sidebarLogo === 'pfp' && $viewer?.avatar?.large}
     <Avatar.Root class='size-8 rounded-xl'>
       <Avatar.Image src={$viewer.avatar.large} alt={$viewer.name} />
       <Avatar.Fallback class='rounded-xl bg-transparent text-foreground'>
-        <Logo class='size-6' />
+        <Logo class='size-5' />
       </Avatar.Fallback>
     </Avatar.Root>
   {:else}
-    <Logo class='h-7 w-7' />
+    <Logo class='size-5' />
   {/if}
 </Button>
 {#if SUPPORTS.isAndroidTV}
