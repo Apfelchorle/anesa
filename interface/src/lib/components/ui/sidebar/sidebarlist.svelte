@@ -3,6 +3,7 @@
   import BellDot from '@lucide/svelte/icons/bell-dot'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import Heart from '@lucide/svelte/icons/heart'
+  import History from '@lucide/svelte/icons/history'
   import Play from '@lucide/svelte/icons/play'
 
   import { BannerImage } from '../banner'
@@ -103,6 +104,11 @@
 {#if $settings.showClientTab}
   <SidebarButton href='/#/app/client' class='animated-icon' {size} label='Client' aria-label='Client'>
     <Download size={18} />
+  </SidebarButton>
+{/if}
+{#if $settings.showHistoryTab}
+  <SidebarButton href='/#/app/history' class='animated-icon' {size} label='History' aria-label='Watch history'>
+    <History size={18} />
   </SidebarButton>
 {/if}
 {#if $settings.showNotificationsTab}

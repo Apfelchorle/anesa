@@ -56,6 +56,7 @@
   import { Maximize, Messages, Minimize } from '#lib/components/icons/animated'
   import { Button, iconSizes } from '#lib/components/ui/button'
   import { W2GChatPanel } from '#lib/components/ui/chat'
+  import { coverMedium, title } from '#lib/modules/anilist'
   import { authAggregator } from '#lib/modules/auth'
   import { isPlaying } from '#lib/modules/idle'
   import native from '#lib/modules/native'
@@ -63,6 +64,7 @@
   import { settings, SUPPORTS } from '#lib/modules/settings'
   import { server } from '#lib/modules/torrent'
   import { w2globby } from '#lib/modules/w2g/lobby'
+  import { recordWatch } from '#lib/modules/watchHistory'
   import { getAnimeProgress, setAnimeProgress } from '#lib/modules/watchProgress'
   import { toTS, scaleBlurFade, cn } from '#lib/utils'
   import { dev } from '$app/env'
@@ -851,6 +853,7 @@
     if (buffering || paused) return
 
     setAnimeProgress(mediaInfo.media.id, { episode: mediaInfo.episode, currentTime, safeduration })
+    recordWatch({ mediaId: mediaInfo.media.id, episode: mediaInfo.episode, title: title(mediaInfo.media), cover: coverMedium(mediaInfo.media) ?? '', currentTime, duration: safeduration, watchedAt: Date.now() })
   }
   const saveProgressLoop = setInterval(saveAnimeProgress, 10000)
   onDestroy(() => clearInterval(saveProgressLoop))

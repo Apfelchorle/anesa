@@ -68,6 +68,7 @@ export default {
   showChatTab: true,
   showClientTab: true,
   showNotificationsTab: true,
+  showHistoryTab: true,
   showProfileTab: true,
   showRelationsTab: true,
   showThreadsTab: true,

@@ -220,6 +220,7 @@
     <TabToggle id='toggle-together-tab' label='Together' description='Watch together lobbies' bind:checked={$settings.showTogetherTab} />
     <TabToggle id='toggle-chat-tab' label='Chat' description='Global chat' bind:checked={$settings.showChatTab} />
     <TabToggle id='toggle-client-tab' label='Client' description='Torrents & downloads' bind:checked={$settings.showClientTab} />
+    <TabToggle id='toggle-history-tab' label='History' description='Recently watched episodes' bind:checked={$settings.showHistoryTab} />
     <TabToggle id='toggle-notifications-tab' label='Notifications' description='Release notifications' bind:checked={$settings.showNotificationsTab} />
     <TabToggle id='toggle-profile-tab' label='Profile' description='AniList profile shortcut' bind:checked={$settings.showProfileTab} />
   </div>

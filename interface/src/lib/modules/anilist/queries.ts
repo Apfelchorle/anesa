@@ -226,6 +226,30 @@ export const Search = gql(`
   }
 `, [FullMedia])
 
+export const ViewerActivity = gql(`
+  query ViewerActivity($userId: Int) {
+    Page(perPage: 50) {
+      activities(userId: $userId, type: ANIME_LIST, sort: ID_DESC) {
+        ... on ListActivity {
+          id
+          status
+          progress
+          createdAt
+          media {
+            id
+            title {
+              userPreferred
+            }
+            coverImage {
+              medium
+            }
+          }
+        }
+      }
+    }
+  }
+`)
+
 export const IDMedia = gql(`
   query IDMedia($id: Int!, $type: MediaType = ANIME) {
     Media(id: $id, type: $type) {
