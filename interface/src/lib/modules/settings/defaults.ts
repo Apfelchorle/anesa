@@ -12,6 +12,7 @@ export default {
   playerPause: true,
   playerAutocomplete: true,
   playerDeband: false,
+  playerLoadingSpinnerPosition: 'below' as 'below' | 'above' | 'left' | 'right',
   playerUpscale: 'off' as keyof typeof playerUpscales,
   playerCustom: SUPPORTS.isMobile && !(SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered),
   subtitleStyle: 'none' as 'none' | 'gandhisans' | 'notosans' | 'roboto',

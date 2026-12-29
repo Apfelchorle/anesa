@@ -13,6 +13,7 @@
 
   import { title } from '#lib/modules/anilist'
   import { episodes } from '#lib/modules/anizip'
+  import { settings } from '#lib/modules/settings'
   import { animeWordmarkPng } from '#lib/modules/wordmark'
 
   export let media: Media
@@ -29,6 +30,8 @@
 
   $: loadLogo(media.id)
 
+  const layouts = { below: 'flex-col', above: 'flex-col-reverse', right: 'flex-row', left: 'flex-row-reverse' }
+
   async function loadLogo (id: number) {
     try {
       const url = (await episodes(id))?.images?.find(image => image.coverType === 'Clearlogo')?.url
@@ -43,9 +46,37 @@
 </script>
 
 <div class='pointer-events-none absolute inset-0 grid place-items-center bg-black' role='status' aria-label='Loading {name}'>
-  {#if logo}
-    <WaterLogo src={logo} alt={name} {elapsed} class='max-h-[40vh] w-full max-w-md px-[10%]' />
-  {:else}
-    <div class='text-center text-3xl font-black text-white'>{name}</div>
-  {/if}
+  <div class='flex w-full max-w-lg items-center justify-center gap-4 px-4 {layouts[$settings.playerLoadingSpinnerPosition] ?? layouts.below}'>
+    <div class='grid w-full min-w-0 max-w-md place-items-center'>
+      {#if logo}
+        <WaterLogo src={logo} alt={name} {elapsed} class='max-h-[40vh] w-full px-[10%]' />
+      {:else}
+        <div class='text-center text-3xl font-black text-white'>{name}</div>
+      {/if}
+    </div>
+    <div class='spinner size-9 shrink-0 rounded-full border-[3px] border-white/20 border-t-primary' aria-hidden='true' />
+  </div>
 </div>
+
+<style>
+  .spinner {
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { rotate: 360deg; }
+  }
+
+  /* a still, fully coloured ring instead of motion */
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+      border-color: var(--primary);
+    }
+  }
+
+  :global(.legacy-ui) .spinner {
+    animation: none;
+    border-color: var(--primary);
+  }
+</style>

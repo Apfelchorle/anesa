@@ -13,7 +13,6 @@
   import { get } from 'svelte/store'
   import { persisted } from 'svelte-persisted-store'
 
-  import LoadingOverlay from './loadingOverlay.svelte'
   import LogoLoader from './logoLoader.svelte'
   import Mediahandler from './mediahandler.svelte'
   import MiniplayerDropZone from './miniplayerDropZone.svelte'
@@ -197,15 +196,6 @@
 
 {#if isMiniplayer && dragging && $hasActive}
   <MiniplayerDropZone armed={overDropTarget} bind:target={dropTarget} />
-{/if}
-
-{#if $playerLoading && !$settings.legacyUI}
-  <LoadingOverlay
-    media={$playerLoading.media}
-    x={$playerLoading.x}
-    y={$playerLoading.y}
-    hash={$playerLoading.hash}
-    startedAt={$playerLoading.startedAt} />
 {/if}
 
 <style>
