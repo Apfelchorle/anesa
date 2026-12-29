@@ -22,6 +22,10 @@ declare module 'native' {
   interface LibraryEntry {
     folder?: string
   }
+
+  interface Native {
+    translateText?: (text: string, source: string, target: string, mode: 'translate' | 'romanize') => Promise<string>
+  }
 }
 
 declare global {

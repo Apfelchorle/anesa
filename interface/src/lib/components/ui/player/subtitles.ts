@@ -4,6 +4,7 @@ import wasmUrl from 'jassub/dist/wasm/jassub-worker.wasm?url'
 import workerUrl from 'jassub/dist/worker/worker.js?worker&url'
 import { writable } from 'simple-store-svelte'
 import { get } from 'svelte/store'
+import { toast } from 'svelte-sonner'
 
 import type { ResolvedFile } from './resolver'
 import type { MediaInfo } from './util'
@@ -13,6 +14,7 @@ import type { SubtitleTrack, TorrentFile } from 'native'
 import { extensions } from '#lib/modules/extensions'
 import native from '#lib/modules/native'
 import { type defaults, settings } from '#lib/modules/settings'
+import { cacheKey, colorTags, EXTRA_LANGUAGES, type ExtraLanguage, fillCache, missingLanguages, normalizeLanguage, readCache, restoreTags, splitEvent, stripTags, writeCache } from '#lib/modules/torrent/translate'
 import { fontRx, subRx, subtitleExtensions, toTS } from '#lib/utils'
 
 const defaultHeader = `[Script Info]
@@ -88,6 +90,35 @@ function detectCJKLanguage (str: string) {
   return null
 }
 
+// auto translated tracks are numbered from here, above embedded (< 1000) and external (< 2000) ones
+const SYNTHETIC_TRACK = 2000
+// ASS event lines have this many commas before the text, in a streamed chunk and in a file
+const CHUNK_COMMAS = 8
+const FILE_COMMAS = 9
+
+interface SyntheticTrack {
+  source: number
+  language: ExtraLanguage
+  cache: Map<string, string>
+  key: string
+  rendered: Set<string>
+  failed: boolean
+}
+
+function assTime (time: string) {
+  const [h = 0, m = 0, s = 0] = time.split(':').map(Number)
+  return (h * 3600 + m * 60 + s) * 1000
+}
+
+// undefined while the line isn't translated yet
+function translateEvent (event: string, commas: number, cache: Map<string, string>) {
+  const [head, body] = splitEvent(event, commas)
+  const { prefix, lines, drawing } = stripTags(body)
+  if (drawing || lines.every(l => !l)) return event
+  if (lines.some(l => l && !cache.has(l))) return
+  return head + restoreTags(prefix, lines.map(l => cache.get(l) ?? ''))
+}
+
 let lastSelectedTrack: SubtitleTrack | undefined
 
 interface StoredSubtitleTrack {
@@ -136,6 +167,16 @@ export default class Subtitles {
   _tracks = writable<Record<number | string, { events: Map<string, { text: string, time: number, duration: number }>, meta: SubtitleTrack }>>({})
   _autoSelected = false
 
+  synthetic = new Map<number, SyntheticTrack>()
+  audioLanguage = normalizeLanguage(this.set.audioLanguage)
+  _queue = Promise.resolve()
+  _voiceSynced = false
+  _warned = false
+  _destroyed = false
+  _detectTimer: ReturnType<typeof setTimeout> | undefined
+  _translateTimer: ReturnType<typeof setTimeout> | undefined
+  _unsubscribe: (() => void) | undefined
+
   constructor (video: HTMLVideoElement | undefined, otherFiles: TorrentFile[], mediaInfo: MediaInfo, canvas?: HTMLCanvasElement) {
     this.video = video
     this.canvas = canvas
@@ -148,8 +189,17 @@ export default class Subtitles {
       this.selectCaptions(value)
     })
 
-    settings.subscribe(set => {
+    let voice = ''
+    this._unsubscribe = settings.subscribe(set => {
       this._applyStyleOverride(set.subtitleStyle)
+      const next = [set.subtitleFollowVoice, set.subtitleVoiceStartColor, set.subtitleVoiceEndColor, set.subtitleExtraLanguages.join()].join('|')
+      const changed = voice && voice !== next
+      voice = next
+      this.set = set
+      if (!changed) return
+      this.scheduleDetection()
+      // redraw with the new colors
+      if (this.current.value !== -1) this.selectCaptions(this.current.value, false)
     })
 
     const subFiles = otherFiles.filter(({ name }) => subRx.test(name))
@@ -185,6 +235,7 @@ export default class Subtitles {
         newtrack.meta = track
       }
       await this.initSubtitleRenderer()
+      this.scheduleDetection()
 
       if (!this.set.subtitleLanguage) return // if lang set to none dont autoselect
 
@@ -264,6 +315,10 @@ export default class Subtitles {
       const event = this.constructSub(subtitle, meta.type !== 'ass', events.size)
       events.set(key, event)
 
+      const selected = this.synthetic.get(Number(this.current.value))
+      if (selected?.source === trackNumber) this.scheduleTranslation()
+      if (events.size === 1) this.scheduleDetection()
+
       const wasSelected = Number(this.current.value) === trackNumber
       // Adopt the first embedded track that actually produces cues if the track
       // list was empty when playback started.
@@ -275,7 +330,7 @@ export default class Subtitles {
       if (wasSelected) {
         await this.jassub?.ready
         if (this.jassub?._destroyed) return
-        this.jassub?.renderer.processChunk(event.text, event.time, event.duration)
+        this.jassub?.renderer.processChunk(this.colorize(event.text, CHUNK_COMMAS, event.duration, meta), event.time, event.duration)
       }
     }).catch(console.error)
 
@@ -333,6 +388,7 @@ export default class Subtitles {
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
     newtrack.meta = { type, header, number: trackNumber, name, language: detectCJKLanguage(header) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
+    this.scheduleDetection()
     if (this.current.value === -1) {
       await this.initSubtitleRenderer()
       await this.selectCaptions(trackNumber)
@@ -438,7 +494,8 @@ export default class Subtitles {
     return { ...subtitle, text: `${subtitleIndex},0,Default,,0,0,0,,${text}` }
   }
 
-  async selectCaptions (trackNumber: number | string) {
+  // `remember` is off for redraws and automatic choices, so they don't replace what was picked by hand
+  async selectCaptions (trackNumber: number | string, remember = true) {
     this.current.value = trackNumber
 
     if (!this.jassub) return
@@ -452,11 +509,21 @@ export default class Subtitles {
     const track = this._tracks.value[trackNumber]
     if (!track) return
 
-    lastSelectedTrack = track.meta
-    saveSubtitleTrack(this.mediaId, track.meta)
+    if (remember) {
+      lastSelectedTrack = track.meta
+      saveSubtitleTrack(this.mediaId, track.meta)
+    }
 
-    await this.jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
-    for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(text, time, duration)
+    const synthetic = this.synthetic.get(Number(trackNumber))
+    if (synthetic) {
+      synthetic.rendered.clear()
+      await this.jassub.renderer.setTrack(this.header(track.meta, synthetic))
+      await this.renderTranslated(Number(trackNumber))
+      this.translateTrack(Number(trackNumber))
+    } else {
+      await this.jassub.renderer.setTrack(this.header(track.meta))
+      for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(this.colorize(text, CHUNK_COMMAS, duration, track.meta), time, duration)
+    }
     const lang = track.meta.language
     if (LANGUAGE_OVERRIDES[lang]) {
       const name = LANGUAGE_OVERRIDES[lang]
@@ -467,7 +534,151 @@ export default class Subtitles {
     await this.jassub.resize()
   }
 
+  // the ASS header of a track, including the cues of subtitle files
+  header (meta: SubtitleTrack, synthetic?: SyntheticTrack) {
+    const source = synthetic ? this._tracks.value[synthetic.source]?.meta : meta
+    const header = source?.header
+    if (!header) return defaultHeader
+    if (!synthetic && !this.shouldColor(meta)) return header.slice(0, -1)
+
+    return header.split('\n').flatMap(line => {
+      if (!line.startsWith('Dialogue:')) return [line]
+      const event = synthetic ? translateEvent(line, FILE_COMMAS, synthetic.cache) : line
+      if (event === undefined) return []
+      const [, start = '', end = ''] = event.split(',', 3)
+      return [this.colorize(event, FILE_COMMAS, assTime(end) - assTime(start), meta)]
+    }).join('\n')
+  }
+
+  shouldColor (meta: SubtitleTrack) {
+    if (!this.set.subtitleFollowVoice) return false
+    return this.synthetic.has(Number(meta.number)) || normalizeLanguage(meta.language, meta.name) !== this.audioLanguage
+  }
+
+  colorize (event: string, commas: number, duration: number, meta: SubtitleTrack) {
+    if (!this.shouldColor(meta)) return event
+    const [head, body] = splitEvent(event, commas)
+    // leave positioned signs and drawings in their own colors
+    if (!body || /\\(pos|move|p[1-9])/.test(body)) return event
+    return head + colorTags(this.set.subtitleVoiceStartColor, this.set.subtitleVoiceEndColor, duration) + body
+  }
+
+  scheduleDetection () {
+    clearTimeout(this._detectTimer)
+    this._detectTimer = setTimeout(() => this.addSyntheticTracks(), 1500)
+  }
+
+  addSyntheticTracks () {
+    if (this._destroyed) return
+    const real = Object.entries(this._tracks.value)
+      .map(([number, track]) => ({ number: Number(number), ...track }))
+      .filter(({ number, meta }) => number < SYNTHETIC_TRACK && meta.type)
+    const source = real.find(({ meta }) => !meta.forced && normalizeLanguage(meta.language, meta.name) === 'eng') ?? real.find(({ meta }) => !meta.forced) ?? real[0]
+    if (!source) return
+
+    const missing = missingLanguages(this.set.subtitleExtraLanguages, real.map(({ meta }) => meta))
+    Object.entries(EXTRA_LANGUAGES).forEach(([code, label], index) => {
+      const language = code as ExtraLanguage
+      const number = SYNTHETIC_TRACK + index
+      if (!missing.includes(language)) {
+        this.synthetic.delete(number)
+        Reflect.deleteProperty(this._tracks.value, number)
+        if (this.current.value === number) this.selectCaptions(source.number, false)
+        return
+      }
+      if (this.synthetic.has(number)) return
+      const key = cacheKey(this.selected.hash, this.selected.id, source.number, language)
+      this.synthetic.set(number, { source: source.number, language, key, cache: readCache(key), rendered: new Set(), failed: false })
+      this.track(number).meta = { type: 'ass', header: source.meta.header, number, name: `${label} (Auto)`, language, _compressed: false, default: false, forced: false }
+    })
+
+    if (!this._voiceSynced) {
+      this._voiceSynced = true
+      this.syncVoice()
+    }
+  }
+
+  setAudioLanguage (language: string | undefined) {
+    const next = normalizeLanguage(language ?? this.set.audioLanguage)
+    const changed = next !== this.audioLanguage
+    this.audioLanguage = next
+    if (changed) this.syncVoice()
+  }
+
+  // show the subtitles matching the spoken language, when there are any
+  syncVoice () {
+    if (!this.set.subtitleFollowVoice || !this.set.subtitleLanguage) return
+    const tracks = Object.entries(this._tracks.value).filter(([_, { meta }]) => !meta.forced)
+    const wanted = this.audioLanguage === 'jpn' ? ['jpn', 'ja-ro'] : [this.audioLanguage]
+    for (const language of wanted) {
+      // object keys are in numeric order, so real tracks come before translated ones
+      const match = tracks.find(([_, { meta }]) => normalizeLanguage(meta.language, meta.name) === language)
+      if (match) return this.selectCaptions(match[0], false)
+    }
+    if (this.current.value !== -1) return this.selectCaptions(this.current.value, false)
+  }
+
+  scheduleTranslation () {
+    this._translateTimer ??= setTimeout(() => {
+      this._translateTimer = undefined
+      this.translateTrack(Number(this.current.value))
+    }, 1000)
+  }
+
+  // requests run one after another. failures warn once and never affect playback
+  translateTrack (number: number) {
+    this._queue = this._queue.then(async () => {
+      const synthetic = this.synthetic.get(number)
+      if (!synthetic || synthetic.failed || this._destroyed || this.current.value === -1 || Number(this.current.value) !== number) return
+      const source = this._tracks.value[synthetic.source]
+      if (!source) return
+
+      const lines = [
+        ...(source.meta.header ?? '').split('\n').filter(l => l.startsWith('Dialogue:')).map(l => splitEvent(l, FILE_COMMAS)[1]),
+        ...[...source.events.values()].map(e => splitEvent(e.text, CHUNK_COMMAS)[1])
+      ].flatMap(body => {
+        const { lines, drawing } = stripTags(body)
+        return drawing ? [] : lines.filter(l => l)
+      })
+      if (lines.every(l => synthetic.cache.has(l))) return await this.renderTranslated(number)
+
+      try {
+        await fillCache(synthetic.cache, lines, normalizeLanguage(source.meta.language, source.meta.name), synthetic.language)
+      } catch (error) {
+        console.error(error)
+        synthetic.failed = true
+        if (!this._warned) toast.warning('Subtitle Translation Failed', { description: 'Playback continues with the original subtitles available.' })
+        this._warned = true
+        return
+      } finally {
+        writeCache(synthetic.key, synthetic.cache)
+      }
+      if (this._destroyed || Number(this.current.value) !== number) return
+      // file cues are part of the header, so it has to be set again
+      if (source.meta.header?.includes('\nDialogue:')) await this.selectCaptions(number, false)
+      else await this.renderTranslated(number)
+    }).catch(console.error)
+  }
+
+  async renderTranslated (number: number) {
+    const synthetic = this.synthetic.get(number)
+    const track = this._tracks.value[number]
+    const source = synthetic && this._tracks.value[synthetic.source]
+    if (!source || !track || !this.jassub) return
+    for (const [key, { text, time, duration }] of source.events) {
+      if (synthetic.rendered.has(key)) continue
+      const event = translateEvent(text, CHUNK_COMMAS, synthetic.cache)
+      if (event === undefined) continue
+      synthetic.rendered.add(key)
+      await this.jassub.renderer.processChunk(this.colorize(event, CHUNK_COMMAS, duration, track.meta), time, duration)
+    }
+  }
+
   destroy () {
+    this._destroyed = true
+    this._unsubscribe?.()
+    clearTimeout(this._detectTimer)
+    clearTimeout(this._translateTimer)
     this.jassub?.destroy()
     for (const { events } of Object.values(this._tracks.value)) {
       events.clear()

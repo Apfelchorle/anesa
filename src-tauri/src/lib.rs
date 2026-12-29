@@ -13,6 +13,7 @@ pub mod remote;
 mod security;
 mod settings;
 mod torrent;
+mod translate;
 mod tray;
 mod verify;
 
@@ -238,6 +239,7 @@ pub fn run() {
             commands::update_settings,
             commands::set_doh,
             commands::set_torrent_security_scan,
+            translate::translate_text,
             commands::enable_cors,
             commands::set_angle,
             commands::get_logs,

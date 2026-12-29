@@ -1,9 +1,21 @@
 <script lang='ts'>
   import SettingCard from '#lib/components/SettingCard.svelte'
+  import { Button } from '#lib/components/ui/button'
   import { SingleCombo } from '#lib/components/ui/combobox'
+  import { Input } from '#lib/components/ui/input'
+  import { Switch } from '#lib/components/ui/switch'
   import * as ToggleGroup from '#lib/components/ui/toggle-group'
   import { navigate } from '#lib/modules/navigate'
   import { settings, languageCodes, subtitleResolutions } from '#lib/modules/settings'
+  import { EXTRA_LANGUAGES } from '#lib/modules/torrent/translate'
+
+  function swapColors () {
+    const { subtitleVoiceStartColor: start, subtitleVoiceEndColor: end } = $settings
+    $settings.subtitleVoiceStartColor = end
+    $settings.subtitleVoiceEndColor = start
+  }
+
+  const colorClass = 'size-8 shrink-0 cursor-pointer border-0 p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-lg'
 
   let prevSubStyle = $settings.subtitleStyle
   $: if (!$settings.subtitleStyle) {
@@ -49,3 +61,41 @@
 <SettingCard title='Preferred Subtitle Language' description="What subtitle language to automatically select when a video is loaded if it exists. This won't find torrents with this language automatically. If not found defaults to English." let:id>
   <SingleCombo bind:value={$settings.subtitleLanguage} items={languageCodes} {id} class='w-36 shrink-0' />
 </SettingCard>
+<SettingCard class='md:flex-col md:items-start' title='Extra Subtitle Languages' description='Adds an (Auto) track for each chosen language a video does not already have. When you use one, the subtitle text is sent to Google for translation. Nothing is sent otherwise.'>
+  <ToggleGroup.Root type='multiple' variant='ghost' bind:value={$settings.subtitleExtraLanguages} class='flex flex-wrap justify-start gap-2'>
+    {#each Object.entries(EXTRA_LANGUAGES) as [code, label] (code)}
+      <ToggleGroup.Item value={code} class='glass-soft h-9 px-3 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'>{label}</ToggleGroup.Item>
+    {/each}
+  </ToggleGroup.Root>
+</SettingCard>
+<SettingCard title='Follow Voice' description='Selects subtitles in the spoken language when available. Otherwise, and on translated tracks, each line fades from one color to the other while it is shown.' let:id>
+  <Switch {id} bind:checked={$settings.subtitleFollowVoice} />
+</SettingCard>
+{#if $settings.subtitleFollowVoice}
+  <SettingCard title='Follow Voice Colors' description='Start and end color of each line.'>
+    <div class='flex items-center gap-2'>
+      <Input type='color' aria-label='Start color' bind:value={$settings.subtitleVoiceStartColor} class={colorClass} />
+      <Button variant='secondary' class='h-8' on:click={swapColors}>Swap</Button>
+      <Input type='color' aria-label='End color' bind:value={$settings.subtitleVoiceEndColor} class={colorClass} />
+    </div>
+  </SettingCard>
+  <div class='rounded-xl bg-black py-6 text-center text-2xl font-bold'>
+    <span class='voice-preview' style='--voice-start: {$settings.subtitleVoiceStartColor}; --voice-end: {$settings.subtitleVoiceEndColor}'>This is how a line will look</span>
+  </div>
+{/if}
+
+<style>
+  .voice-preview {
+    color: var(--voice-end);
+    animation: voice-preview 3s linear infinite;
+  }
+
+  @keyframes voice-preview {
+    from { color: var(--voice-start); }
+    to { color: var(--voice-end); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .voice-preview { animation: none; }
+  }
+</style>

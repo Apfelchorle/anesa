@@ -445,6 +445,7 @@
     peerInfo: function (hash) { return invoke('torrent_peer_info', { hash: hash }) },
     trackers: function (hash) { return invoke('torrent_trackers', { hash: hash }) },
     protocolStatus: function (hash) { return invoke('torrent_protocol_status', { hash: hash }) },
+    translateText: function (text, source, target, mode) { return invoke('translate_text', { text: String(text), source: String(source), target: String(target), mode: String(mode) }) },
     torrentSecurityReport: function () { return invoke('torrent_security_report') },
     setTorrentSecurityScan: function (enabled) { return invoke('set_torrent_security_scan', { enabled: !!enabled }) },
     library: function () { return invoke('torrent_library') },

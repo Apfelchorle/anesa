@@ -291,7 +291,12 @@
     if (!document.fullscreenElement && SUPPORTS.isAndroid && !isMiniplayer) history.back()
   }
 
+  function syncAudioLanguage () {
+    subtitles?.setAudioLanguage([...video.audioTracks ?? []].find(track => track.enabled)?.language || undefined)
+  }
+
   function checkAudio () {
+    syncAudioLanguage()
     if (video.audioTracks) {
       if (!video.audioTracks.length) {
         toast.error('Audio Codec Unsupported', {
@@ -327,6 +332,7 @@
         track.enabled = track.id === id
         if (track.id === id) playAnimation(track.label)
       }
+      syncAudioLanguage()
 
       if (useMediaBunnyPlayback) return
       seek(-0.2) // stupid fix because video freezes up when chaging tracks
