@@ -13,6 +13,7 @@
 
   type $$Props = HTMLAttributes<HTMLDivElement> & {
     class?: string
+    hideClose?: boolean
   }
 
   const api = getContext<DialogContext>(DIALOG_KEY)
@@ -96,6 +97,7 @@
 
   let className: $$Props['class'] = ''
   export { className as class }
+  export let hideClose = false
 </script>
 
 <Dialog.Portal>
@@ -115,11 +117,13 @@
     {...$$restProps}
   >
     <slot />
-    <Dialog.Close
-      class='ring-offset-background focus:ring-ring data-[state=open]:bg-foreground/10 data-[state=open]:text-foreground absolute right-4 top-4 flex size-8 items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none'
-    >
-      <Cross2 class='size-4' />
-      <span class='sr-only'>Close</span>
-    </Dialog.Close>
+    {#if !hideClose}
+      <Dialog.Close
+        class='ring-offset-background focus:ring-ring data-[state=open]:bg-foreground/10 data-[state=open]:text-foreground absolute right-4 top-4 flex size-8 items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none'
+      >
+        <Cross2 class='size-4' />
+        <span class='sr-only'>Close</span>
+      </Dialog.Close>
+    {/if}
   </div>
 </Dialog.Portal>
