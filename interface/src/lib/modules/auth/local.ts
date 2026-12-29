@@ -19,12 +19,15 @@ function asNumber (value: unknown): value is number {
   return typeof value === 'number' && isFinite(value)
 }
 
-function sanitiseByKey (key: 'status' | 'score' | 'repeat' | 'progress', value: VariablesOf<typeof Entry>[typeof key]): VariablesOf<typeof Entry>[typeof key] {
+function sanitiseByKey (key: 'status' | 'score' | 'repeat' | 'progress' | 'progressVolumes', value: VariablesOf<typeof Entry>[typeof key]): VariablesOf<typeof Entry>[typeof key] {
   if (value == null) return value
   if (key === 'score') {
     return asNumber(value) ? value / 10 : null
   }
   if (key === 'progress') {
+    return asNumber(value) ? Math.max(0, value) : null
+  }
+  if (key === 'progressVolumes') {
     return asNumber(value) ? Math.max(0, value) : null
   }
   if (key === 'repeat') {
@@ -67,6 +70,7 @@ export default new class LocalSync {
         mediaId: id,
         customLists: null,
         progress: null,
+        progressVolumes: null,
         repeat: null,
         score: null,
         status: null
@@ -149,12 +153,13 @@ export default new class LocalSync {
       mediaId: variables.id,
       customLists: null,
       progress: null,
+      progressVolumes: null,
       repeat: null,
       score: null,
       status: null
     }
 
-    const keys = ['status', 'score', 'repeat', 'progress'] as Array<keyof typeof variables>
+    const keys = ['status', 'score', 'repeat', 'progress', 'progressVolumes'] as Array<keyof typeof variables>
     for (const key of keys) {
       // @ts-expect-error idk how to fix this tbf
       entry.mediaListEntry[key] = sanitiseByKey(key, variables[key]) ?? entry.mediaListEntry[key] ?? null

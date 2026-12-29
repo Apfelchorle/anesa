@@ -6,6 +6,7 @@ export const FullMediaList = gql(`
     mediaId,
     status,
     progress,
+    progressVolumes,
     repeat,
     score(format: POINT_10),
     customLists(asArray: true)
@@ -38,6 +39,8 @@ const RelationMedia = gql(`
     status,
     format,
     episodes,
+    chapters,
+    volumes,
     title { userPreferred }
   }
 `)
@@ -105,6 +108,7 @@ export const FullMedia = gql(`
   fragment FullMedia on Media @_unmask {
 id,
 idMal,
+type,
 title {
   romaji,
   english,
@@ -117,6 +121,8 @@ seasonYear,
 format,
 status,
 episodes,
+chapters,
+volumes,
 duration,
 weightedScore,
 genres,
@@ -137,6 +143,11 @@ nextAiringEpisode {
   episode
 },
 startDate {
+  year,
+  month,
+  day
+},
+endDate {
   year,
   month,
   day
@@ -203,12 +214,12 @@ export const UserFrag = gql(`
 `)
 
 export const Search = gql(`
-  query Search($page: Int, $perPage: Int, $search: String, $genre: [String], $tag: [String], $format: [MediaFormat], $status: [MediaStatus], $statusNot: [MediaStatus], $season: MediaSeason, $seasonYear: Int, $isAdult: Boolean, $sort: [MediaSort], $onList: Boolean, $ids: [Int], $nsfw: [String]) {
+  query Search($page: Int, $perPage: Int, $search: String, $genre: [String], $tag: [String], $format: [MediaFormat], $status: [MediaStatus], $statusNot: [MediaStatus], $season: MediaSeason, $seasonYear: Int, $isAdult: Boolean, $sort: [MediaSort], $onList: Boolean, $ids: [Int], $nsfw: [String], $type: MediaType = ANIME) {
     Page(page: $page, perPage: $perPage) {
       pageInfo {
         hasNextPage
       },
-      media(type: ANIME, format_not: MUSIC, id_in: $ids, search: $search, genre_in: $genre, tag_in: $tag, format_in: $format, status_in: $status, status_not_in: $statusNot, season: $season, seasonYear: $seasonYear, isAdult: $isAdult, sort: $sort, onList: $onList, genre_not_in: $nsfw) {
+      media(type: $type, format_not: MUSIC, id_in: $ids, search: $search, genre_in: $genre, tag_in: $tag, format_in: $format, status_in: $status, status_not_in: $statusNot, season: $season, seasonYear: $seasonYear, isAdult: $isAdult, sort: $sort, onList: $onList, genre_not_in: $nsfw) {
         ...FullMedia
       }
     }
@@ -216,8 +227,8 @@ export const Search = gql(`
 `, [FullMedia])
 
 export const IDMedia = gql(`
-  query IDMedia($id: Int!) {
-    Media(id: $id, type: ANIME) {
+  query IDMedia($id: Int!, $type: MediaType = ANIME) {
+    Media(id: $id, type: $type) {
       ...FullMedia
     }
   }
@@ -281,8 +292,8 @@ export const Viewer = gql(`
 
 // only the sequel section reads relations, and it only reads the completed list
 export const UserLists = gql(`
-  query UserLists($id: Int) {
-    MediaListCollection(userId: $id, type: ANIME, status_not_in: [COMPLETED], sort: UPDATED_TIME_DESC) {
+  query UserLists($id: Int, $type: MediaType = ANIME) {
+    MediaListCollection(userId: $id, type: $type, status_not_in: [COMPLETED], sort: UPDATED_TIME_DESC) {
       lists {
         status,
         entries {
@@ -294,7 +305,7 @@ export const UserLists = gql(`
         }
       }
     }
-    completed: MediaListCollection(userId: $id, type: ANIME, status_in: [COMPLETED], forceSingleCompletedList: true, sort: UPDATED_TIME_DESC) {
+    completed: MediaListCollection(userId: $id, type: $type, status_in: [COMPLETED], forceSingleCompletedList: true, sort: UPDATED_TIME_DESC) {
       lists {
         status,
         entries {
@@ -432,12 +443,13 @@ export const FollowingMany = gql(`
 
 // AL API is dog, fullmedialist is NULL when queried inside media..., it's possible this can cause cache loops, but there's no other way to do this!!!
 export const Entry = gql(`
-  mutation Entry($lists: [String], $id: Int!, $status: MediaListStatus, $progress: Int, $repeat: Int, $score: Int) {
-    SaveMediaListEntry(mediaId: $id, status: $status, progress: $progress, repeat: $repeat, scoreRaw: $score, customLists: $lists) {
+  mutation Entry($lists: [String], $id: Int!, $status: MediaListStatus, $progress: Int, $progressVolumes: Int, $repeat: Int, $score: Int) {
+    SaveMediaListEntry(mediaId: $id, status: $status, progress: $progress, progressVolumes: $progressVolumes, repeat: $repeat, scoreRaw: $score, customLists: $lists) {
       id,
       ...FullMediaList,
       media {
-        id
+        id,
+        type
       }
     }
   }
@@ -453,7 +465,19 @@ export const DeleteEntry = gql(`
 
 export const ToggleFavourite = gql(`
   mutation ToggleFavourite($id: Int!) {
-    ToggleFavourite(animeId: $id) { anime { nodes { id } } } 
+    ToggleFavourite(animeId: $id) {
+      anime { nodes { id } }
+      manga { nodes { id } }
+    }
+  }
+`)
+
+export const ToggleMangaFavourite = gql(`
+  mutation ToggleMangaFavourite($id: Int!) {
+    ToggleFavourite(mangaId: $id) {
+      anime { nodes { id } }
+      manga { nodes { id } }
+    }
   }
 `)
 
@@ -600,10 +624,11 @@ export const DeleteThreadComment = gql(`
 `)
 
 export const RecrusiveRelations = gql(`
-  query RecrusiveRelations ($ids: [Int]!) {
+  query RecrusiveRelations ($ids: [Int]!, $type: MediaType = ANIME) {
     Page {
       pageInfo { hasNextPage },
-      media(id_in: $ids, type: ANIME) {
+      media(id_in: $ids, type: $type) {
+        type,
         ...RelationMedia,
         relations {
           edges {
@@ -629,8 +654,8 @@ export const RecrusiveRelations = gql(`
 `, [RelationMedia])
 
 export const AnimePage = gql(`
-  query AnimePage($id: Int!) {
-    Media(id: $id, type: ANIME) {
+  query AnimePage($id: Int!, $type: MediaType = ANIME) {
+    Media(id: $id, type: $type) {
       ...FullMedia,
       ...AiredSchedule,
       recommendations(sort: [RATING_DESC, ID], perPage: 24) {

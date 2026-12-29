@@ -39,7 +39,7 @@
   }
 
   function saveEntry () {
-    authAggregator.entry({ id: media.id, score: Number(score.value) * 10, repeat: Number(repeat), progress: Number(progress), status: status.value, lists: $listsStore?.filter(({ enabled }) => enabled).map(({ name }) => name) })
+    authAggregator.entry({ id: media.id, score: Number(score.value) * 10, repeat: Number(repeat), progress: Number(progress), status: status.value, lists: $listsStore?.filter(({ enabled }) => enabled).map(({ name }) => name) }, media.type === 'MANGA' ? 'MANGA' : 'ANIME')
   }
 </script>
 

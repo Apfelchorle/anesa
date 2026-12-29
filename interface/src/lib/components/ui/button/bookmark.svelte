@@ -20,7 +20,7 @@
 
   async function toggleBookmark () {
     if (!$status) {
-      await authAggregator.entry({ id: media.id, status: 'PLANNING' })
+      await authAggregator.entry({ id: media.id, status: 'PLANNING' }, media.type === 'MANGA' ? 'MANGA' : 'ANIME')
     } else {
       await authAggregator.delete(media)
     }

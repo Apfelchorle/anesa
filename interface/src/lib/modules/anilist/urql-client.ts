@@ -223,8 +223,9 @@ export default new class URQLClient extends Client {
             Mutation: {
               ToggleFavourite (result: ResultOf<typeof ToggleFavourite>, args, cache) {
                 debug('cache update ToggleFavourite', result, args)
-                if (!result.ToggleFavourite?.anime?.nodes) return result
-                const id = args.animeId as number
+                const connection = args.mangaId != null ? result.ToggleFavourite?.manga : result.ToggleFavourite?.anime
+                if (!connection?.nodes) return result
+                const id = (args.mangaId ?? args.animeId) as number
 
                 // The result only lists the first page of favourites, so a missing ID does not mean "removed".
                 // Flip the cached value instead. The optimistic layer is cleared before the real result is applied.
@@ -237,7 +238,9 @@ export default new class URQLClient extends Client {
                 // Urql still invokes cache updates for failed mutations; only remove
                 // the entry once the server confirms the deletion.
                 if (!result.DeleteMediaListEntry?.deleted) return
-                cache.updateQuery({ query: UserLists, variables: { id: this.viewer.value?.viewer?.id } }, data => {
+                const viewerId = this.viewer.value?.viewer?.id
+                // anime and manga lists are cached separately
+                for (const variables of [{ id: viewerId }, { id: viewerId, type: 'MANGA' as const }]) cache.updateQuery({ query: UserLists, variables }, data => {
                   debug('cache update DeleteMediaListEntry, UserLists', data)
                   for (const collection of [data?.MediaListCollection, data?.completed]) {
                     for (const list of collection?.lists ?? []) {
@@ -253,7 +256,10 @@ export default new class URQLClient extends Client {
                 debug('SaveMediaListEntry entry', entry)
                 const mediaId = entry?.mediaId ?? _args.mediaId as number
                 if (!mediaId || !entry) return
-                cache.updateQuery({ query: UserLists, variables: { id: this.viewer.value?.viewer?.id } }, data => {
+                // the optimistic result has no media type, so fall back to the cached one
+                const type = entry.media?.type ?? cache.readFragment(gql('fragment MediaType on Media {id, type}'), { id: mediaId, __typename: 'Media' })?.type
+                const id = this.viewer.value?.viewer?.id
+                cache.updateQuery({ query: UserLists, variables: type === 'MANGA' ? { id, type } : { id } }, data => {
                   debug('cache update SaveMediaListEntry, UserLists', data)
                   if (!data?.MediaListCollection?.lists || !data.completed?.lists) return data
                   const lists = [...data.MediaListCollection.lists, ...data.completed.lists]
@@ -320,13 +326,22 @@ export default new class URQLClient extends Client {
             }
           },
           optimistic: {
-            ToggleFavourite ({ animeId }, cache, info) {
-              debug('optimistic ToggleFavourite', animeId)
-              const id = animeId as number
+            ToggleFavourite ({ animeId, mangaId }, cache, info) {
+              debug('optimistic ToggleFavourite', animeId ?? mangaId)
+              const id = (animeId ?? mangaId) as number
               const media = cache.readFragment(FullMedia, { id, __typename: 'Media' })
               info.partial = true
 
               const nodes = media?.isFavourite ? [] : [{ id, __typename: 'Media' }]
+              if (mangaId != null) {
+                return {
+                  manga: {
+                    nodes,
+                    __typename: 'MediaConnection'
+                  },
+                  __typename: 'Favourites'
+                }
+              }
               return {
                 anime: {
                   nodes,
@@ -382,7 +397,8 @@ export default new class URQLClient extends Client {
             MediaCoverImage: () => null,
             AiringSchedule: () => null,
             MediaListCollection: () => null,
-            MediaListGroup: e => e.status as string | null,
+            // not keyed by status, or anime and manga lists would overwrite each other
+            MediaListGroup: () => null,
             UserAvatar: () => null,
             UserOptions: () => null,
             UserStatisticTypes: () => null,

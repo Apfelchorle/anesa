@@ -162,16 +162,18 @@ export default new class AuthAggregator {
     return local.schedule(onList, date)
   }
 
-  async toggleFav (media: Pick<Media, 'isFavourite' | 'id'>) {
+  async toggleFav (media: Pick<Media, 'isFavourite' | 'id'> & { type?: Media['type'] }) {
     const id = media.id
+    // manga only syncs to AniList and the local list
+    const manga = media.type === 'MANGA'
     const previous = get(this.favourite(media))
     const token = (this._favTokens.get(id) ?? 0) + 1
     this._favTokens.set(id, token)
     this._favOverrides.update(map => new Map(map).set(id, !previous))
 
     const tasks: Array<Promise<boolean>> = []
-    if (this.anilist()) tasks.push(client.toggleFav(id).catch(() => false))
-    if (this.kitsu()) tasks.push(kitsu.toggleFav(id).catch(() => false))
+    if (this.anilist()) tasks.push(client.toggleFav(id, manga ? 'MANGA' : 'ANIME').catch(() => false))
+    if (!manga && this.kitsu()) tasks.push(kitsu.toggleFav(id).catch(() => false))
     tasks.push(local.toggleFav(id).catch(() => false))
 
     const results = await Promise.allSettled(tasks)
@@ -232,6 +234,7 @@ export default new class AuthAggregator {
 
   async delete (media: Media) {
     const sync = get(this.syncSettings)
+    const manga = media.type === 'MANGA'
     const id = media.id
     const previous = get(this.mediaListEntry(id))
     const token = (this._entryTokens.get(id) ?? 0) + 1
@@ -240,9 +243,9 @@ export default new class AuthAggregator {
 
     const tasks: Array<Promise<boolean>> = []
     if (sync.al && this.anilist()) tasks.push(client.deleteEntry(previous?.id).catch(() => false))
-    if (sync.kitsu && this.kitsu()) tasks.push(kitsu.deleteEntry(media).catch(() => false))
-    if (sync.mal && this.mal()) tasks.push(mal.deleteEntry(media).catch(() => false))
-    if (sync.simkl && this.simkl()) tasks.push(simkl.deleteEntry(media).catch(() => false))
+    if (!manga && sync.kitsu && this.kitsu()) tasks.push(kitsu.deleteEntry(media).catch(() => false))
+    if (!manga && sync.mal && this.mal()) tasks.push(mal.deleteEntry(media).catch(() => false))
+    if (!manga && sync.simkl && this.simkl()) tasks.push(simkl.deleteEntry(media).catch(() => false))
     if (sync.local) tasks.push(local.deleteEntry(media).catch(() => false))
 
     const results = await Promise.allSettled(tasks)
@@ -251,8 +254,9 @@ export default new class AuthAggregator {
     return results.some(result => result.status === 'fulfilled' && result.value)
   }
 
-  async entry (variables: VariablesOf<typeof Entry>) {
+  async entry (variables: VariablesOf<typeof Entry>, type: 'ANIME' | 'MANGA' = 'ANIME') {
     const sync = get(this.syncSettings)
+    const manga = type === 'MANGA'
     variables.lists ??= []
     // Keep the legacy list name: existing AniList entries use it, and renaming it
     // would create a duplicate custom list. See documentation/REBRAND_PLAN.md.
@@ -278,9 +282,9 @@ export default new class AuthAggregator {
 
     const tasks: Array<Promise<boolean>> = []
     if (sync.al && this.anilist()) tasks.push(client.entry(variables).catch(() => false))
-    if (sync.kitsu && this.kitsu()) tasks.push(kitsu.entry(variables).catch(() => false))
-    if (sync.mal && this.mal()) tasks.push(mal.entry(variables).catch(() => false))
-    if (sync.simkl && this.simkl()) tasks.push(simkl.entry(variables).catch(() => false))
+    if (!manga && sync.kitsu && this.kitsu()) tasks.push(kitsu.entry(variables).catch(() => false))
+    if (!manga && sync.mal && this.mal()) tasks.push(mal.entry(variables).catch(() => false))
+    if (!manga && sync.simkl && this.simkl()) tasks.push(simkl.entry(variables).catch(() => false))
     if (sync.local) tasks.push(local.entry(variables).catch(() => false))
 
     const results = await Promise.allSettled(tasks)

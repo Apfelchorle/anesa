@@ -6,7 +6,7 @@ import { toast } from 'svelte-sonner'
 
 import { nsfw } from '../settings/settings'
 
-import { AnimePage, Comments, DeleteEntry, DeleteThreadComment, Entry, Following, FollowingMany, type FullMedia, type FullMediaList, IDAired, IDCard, IDMedia, RecrusiveRelations, SaveThreadComment, Schedule, Search, Threads, ToggleFavourite, ToggleLike, UpdateUser, User, UserLists } from './queries'
+import { AnimePage, Comments, DeleteEntry, DeleteThreadComment, Entry, Following, FollowingMany, type FullMedia, type FullMediaList, IDAired, IDCard, IDMedia, RecrusiveRelations, SaveThreadComment, Schedule, Search, Threads, ToggleFavourite, ToggleLike, ToggleMangaFavourite, UpdateUser, User, UserLists } from './queries'
 import urqlClient from './urql-client'
 import { seasonsForDate, removeDiacritics } from './util'
 
@@ -48,11 +48,18 @@ class AnilistClient {
     return queryStore({ client: this.client, query: UserLists, variables: { id }, context: { requestPolicy: 'cache-and-network' } }).subscribe(set)
   })
 
-  medialists = derived(this.userlists, $userlists => {
+  mangaLists = derived<typeof this.viewerID, OperationResultState<ResultOf<typeof UserLists>> | undefined>(this.viewerID, (id, set) => {
+    if (!id) return
+    return queryStore({ client: this.client, query: UserLists, variables: { id, type: 'MANGA' }, context: { requestPolicy: 'cache-and-network' } }).subscribe(set)
+  })
+
+  medialists = derived([this.userlists, this.mangaLists], ([$userlists, $mangaLists]) => {
     const map = new Map<number, ResultOf<typeof FullMediaList>>()
-    for (const list of [...$userlists?.data?.MediaListCollection?.lists ?? [], ...$userlists?.data?.completed?.lists ?? []]) {
-      for (const entry of list?.entries ?? []) {
-        if (entry?.mediaId) map.set(entry.mediaId, entry)
+    for (const $lists of [$userlists, $mangaLists]) {
+      for (const list of [...$lists?.data?.MediaListCollection?.lists ?? [], ...$lists?.data?.completed?.lists ?? []]) {
+        for (const entry of list?.entries ?? []) {
+          if (entry?.mediaId) map.set(entry.mediaId, entry)
+        }
       }
     }
     return map
@@ -235,9 +242,9 @@ class AnilistClient {
     console.error(res.error)
   }
 
-  async toggleFav (id: number) {
+  async toggleFav (id: number, type: 'ANIME' | 'MANGA' = 'ANIME') {
     debug('toggleFav: toggling favourite for ID', id)
-    const res = await this.client.mutation(ToggleFavourite, { id })
+    const res = await this.client.mutation(type === 'MANGA' ? ToggleMangaFavourite : ToggleFavourite, { id })
     this._mutationError(res)
     return !res.error && !!res.data?.ToggleFavourite
   }
@@ -257,14 +264,14 @@ class AnilistClient {
     return !res.error && !!res.data?.SaveMediaListEntry
   }
 
-  user (id: number, pause?: boolean) {
+  user (id: number, pause?: boolean, requestPolicy?: RequestPolicy) {
     debug('user: fetching user with ID', id)
-    return queryStore({ client: this.client, query: User, variables: { id }, pause })
+    return queryStore({ client: this.client, query: User, variables: { id }, pause, ...(requestPolicy ? { context: { requestPolicy } } : {}) })
   }
 
-  async single (id: number, requestPolicy: RequestPolicy = 'cache-first') {
+  async single (id: number, requestPolicy: RequestPolicy = 'cache-first', type: 'ANIME' | 'MANGA' = 'ANIME') {
     debug('single: fetching media with ID', id)
-    return await this.client.query(IDMedia, { id }, { requestPolicy })
+    return await this.client.query(IDMedia, { id, type }, { requestPolicy })
   }
 
   singleCard (id: number, requestPolicy: RequestPolicy = 'cache-first') {
@@ -314,9 +321,17 @@ class AnilistClient {
     return await this.client.mutation(DeleteThreadComment, { id, rootCommentId })
   }
 
+  mediaPage (id: number, type: 'ANIME' | 'MANGA' = 'ANIME') {
+    debug('mediaPage: fetching media page for ID', id, 'type', type)
+    return queryStore({ client: this.client, query: AnimePage, variables: { id, type }, context: { requestPolicy: 'cache-and-network' } })
+  }
+
   animePage (id: number) {
-    debug('animePage: fetching anime page for ID', id)
-    return queryStore({ client: this.client, query: AnimePage, variables: { id }, context: { requestPolicy: 'cache-and-network' } })
+    return this.mediaPage(id, 'ANIME')
+  }
+
+  mangaPage (id: number) {
+    return this.mediaPage(id, 'MANGA')
   }
 
   async updateUser (vars: VariablesOf<typeof UpdateUser>) {
@@ -362,6 +377,7 @@ class AnilistClient {
     const { nodes, edges } = get(store)
 
     const startMedia = media
+    const mediaType = media.type === 'MANGA' ? 'MANGA' : 'ANIME'
     // music links to anime that are not related to each other. a tree from an anime shows the music, but does not follow its relations
     const rootIsMusic = startMedia.format === 'MUSIC'
 
@@ -371,7 +387,7 @@ class AnilistClient {
 
     const processEdges = (media: RelationTreeMedia, depth = 0) => {
       if (!media) return
-      if ('type' in media && media.type !== 'ANIME') return
+      if ('type' in media && media.type !== mediaType) return
       const isMusic = !rootIsMusic && depth > 0 && media.format === 'MUSIC'
       if (!nodes.has(media.id)) {
         if (depth >= 2 && !isMusic) lastEdgeMedia.add(media.id)
@@ -387,7 +403,7 @@ class AnilistClient {
       for (const edge of media.relations?.edges ?? []) {
         if (!edge?.node) continue
         const { node, relationType } = edge
-        if (node.type !== 'ANIME' || relationType === 'CHARACTER') continue
+        if (node.type !== mediaType || relationType === 'CHARACTER') continue
         const edgeName = [node.id, media.id].sort((a, b) => a - b).join('-')
         const exisingEdge = edges.get(edgeName)
         if (exisingEdge) {
@@ -427,12 +443,12 @@ class AnilistClient {
     processMedia([startMedia])
 
     while (lastEdgeMedia.size) {
-      const res = await this.client.query(RecrusiveRelations, { ids: [...lastEdgeMedia] }, { requestPolicy: reload ? 'network-only' : 'cache-first' })
+      const res = await this.client.query(RecrusiveRelations, { ids: [...lastEdgeMedia], type: mediaType }, { requestPolicy: reload ? 'network-only' : 'cache-first' })
       if (res.error) console.error(res.error)
       if (!res.data?.Page?.media?.length) break
 
       lastEdgeMedia.clear()
-      processMedia(res.data.Page.media)
+      processMedia(res.data.Page.media.filter((m): m is RelationTreeMedia => m != null))
     }
   }
 }
