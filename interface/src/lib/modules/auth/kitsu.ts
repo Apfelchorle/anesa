@@ -266,6 +266,7 @@ export default new class KitsuSync {
       mediaId,
       status: entry.attributes.reconsuming ? 'REPEATING' : entry.attributes.status ? KITSU_TO_AL_STATUS[entry.attributes.status] : null,
       progress: entry.attributes.progress ?? 0,
+      progressVolumes: null,
       score: Number(entry.attributes.rating) || 0,
       repeat: entry.attributes.reconsumeCount ?? 0,
       customLists: null

@@ -401,6 +401,7 @@ export default new class MALSync {
       mediaId,
       status: item.is_rewatching ? 'REPEATING' : MAL_TO_AL_STATUS[item.status],
       progress: item.num_episodes_watched,
+      progressVolumes: null,
       score: item.score,
       repeat: item.num_times_rewatched,
       customLists: null

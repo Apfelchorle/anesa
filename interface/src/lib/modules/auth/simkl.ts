@@ -328,6 +328,7 @@ export default new class SimklSync {
         mediaId: alIdNum,
         status: item.status ? SIMKL_TO_AL_STATUS[item.status] : null,
         progress: item.watched_episodes_count ?? 0,
+        progressVolumes: null,
         score: item.user_rating ?? 0,
         repeat: 0,
         customLists: null
@@ -414,6 +415,7 @@ export default new class SimklSync {
       mediaId: targetMediaId,
       status: variables.status ?? existing?.status ?? null,
       progress: variables.progress ?? existing?.progress ?? 0,
+      progressVolumes: null,
       score: variables.score ?? existing?.score ?? 0,
       repeat: variables.repeat ?? existing?.repeat ?? 0,
       customLists: null

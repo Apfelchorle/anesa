@@ -271,6 +271,7 @@ export default new class AuthAggregator {
       mediaId: id,
       status: variables.status ?? previous?.status ?? null,
       progress: variables.progress ?? previous?.progress ?? null,
+      progressVolumes: variables.progressVolumes ?? previous?.progressVolumes ?? null,
       repeat: variables.repeat ?? previous?.repeat ?? null,
       score: variables.score ?? previous?.score ?? null,
       customLists: variables.lists.map(name => ({ enabled: true, name: name ?? '' }))

@@ -240,15 +240,17 @@ export default new class URQLClient extends Client {
                 if (!result.DeleteMediaListEntry?.deleted) return
                 const viewerId = this.viewer.value?.viewer?.id
                 // anime and manga lists are cached separately
-                for (const variables of [{ id: viewerId }, { id: viewerId, type: 'MANGA' as const }]) cache.updateQuery({ query: UserLists, variables }, data => {
-                  debug('cache update DeleteMediaListEntry, UserLists', data)
-                  for (const collection of [data?.MediaListCollection, data?.completed]) {
-                    for (const list of collection?.lists ?? []) {
-                      if (list?.entries) list.entries = list.entries.filter(entry => entry?.id !== id)
+                for (const variables of [{ id: viewerId }, { id: viewerId, type: 'MANGA' as const }]) {
+                  cache.updateQuery({ query: UserLists, variables }, data => {
+                    debug('cache update DeleteMediaListEntry, UserLists', data)
+                    for (const collection of [data?.MediaListCollection, data?.completed]) {
+                      for (const list of collection?.lists ?? []) {
+                        if (list?.entries) list.entries = list.entries.filter(entry => entry?.id !== id)
+                      }
                     }
-                  }
-                  return data
-                })
+                    return data
+                  })
+                }
               },
               SaveMediaListEntry: (result: ResultOf<typeof Entry>, _args, cache) => {
                 debug('cache update SaveMediaListEntry', result)
