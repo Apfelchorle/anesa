@@ -1,4 +1,6 @@
 <script lang='ts'>
+  import Bell from '@lucide/svelte/icons/bell'
+  import BellDot from '@lucide/svelte/icons/bell-dot'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import Heart from '@lucide/svelte/icons/heart'
   import Play from '@lucide/svelte/icons/play'
@@ -6,7 +8,6 @@
   import { BannerImage } from '../banner'
   import { Button } from '../button'
 
-  import NotificationCenter from './NotificationCenter.svelte'
   import SidebarButton from './SidebarButton.svelte'
 
   import { page } from '#lib/app-state'
@@ -18,6 +19,7 @@
   import { lockedState, idleState, activityState } from '#lib/modules/idle'
   import { irc } from '#lib/modules/irc/lobby'
   import native from '#lib/modules/native'
+  import { unreadNotifications } from '#lib/modules/notifications'
   import { settings } from '#lib/modules/settings'
   import SUPPORTS from '#lib/modules/settings/supports'
   import { w2globby } from '#lib/modules/w2g/lobby'
@@ -104,7 +106,18 @@
   </SidebarButton>
 {/if}
 {#if $settings.showNotificationsTab}
-  <NotificationCenter {size} />
+  <SidebarButton href='/#/app/notifications' class='animated-icon' {size} label='Alerts' aria-label={$unreadNotifications ? `Release notifications, ${$unreadNotifications} unread` : 'Release notifications'}>
+    {#if $unreadNotifications}
+      <span class='relative'>
+        <BellDot size={18} />
+        <span class='absolute -top-2 -right-2.5 flex size-4 items-center justify-center rounded-full bg-red-500 text-[0.6rem] font-bold leading-none text-white'>
+          {$unreadNotifications > 9 ? '9+' : $unreadNotifications}
+        </span>
+      </span>
+    {:else}
+      <Bell size={18} />
+    {/if}
+  </SidebarButton>
 {/if}
 <Button variant='ghost' {size} aria-label='Support the project' on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} class='px-2 w-full md:pl-4 md:w-12 md:rounded-l-none relative mt-auto hover:text-[#fa68b6] text-[#fa68b6]'>
   <Heart size={18} fill='currentColor' class={cn('drop-shadow-[0_0_0.55rem_#fa68b6aa]', active && 'animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} />

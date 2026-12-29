@@ -24,7 +24,7 @@
   let className: $$Props['class'] = undefined
   export { className as class }
 
-  // Buttons without a link (e.g. notifications) never match a route.
+  // Buttons without a link never match a route.
   $: isActive = !!href && $page.route.id?.startsWith(href.slice(2))
 </script>
 
