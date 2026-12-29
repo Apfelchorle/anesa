@@ -523,7 +523,6 @@
 | File | Purpose |
 |------|---------|
 | `SidebarButton.svelte` | UI component (shadcn-svelte primitive or feature) |
-| `NotificationCenter.svelte` | Release-notification dialog, unread badge, read/clear actions |
 | `index.ts` | UI component (shadcn-svelte primitive or feature) |
 | `sidebar.svelte` | UI component (shadcn-svelte primitive or feature) |
 | `sidebarlist.svelte` | UI component (shadcn-svelte primitive or feature) |

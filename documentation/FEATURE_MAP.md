@@ -34,7 +34,7 @@ Legend: ✅ implemented · ⚠️ partial · ❌ missing · 🚫 deferred.
 | Image search | `routes/app/search/+page.svelte`, `lib/utils.ts` | trace.moe wired into search |
 | Dub/sub tracking | not implemented | provider-neutral design in `DUB_SUB_NOTIFICATIONS.md` |
 | Prefer Dubs | not implemented | M2 slice B |
-| Release notifications | ⚠️ sub-only in-app feed | `modules/notifications.ts`, `NotificationCenter.svelte`; 15-minute foreground poll, read state, dedupe, no OS/batching/filters/dub |
+| Release notifications | ⚠️ sub-only in-app feed | `modules/notifications.ts`, `routes/app/notifications`; 15-minute foreground poll, read state, dedupe, no OS/batching/filters/dub |
 
 ## 3. Torrent client
 

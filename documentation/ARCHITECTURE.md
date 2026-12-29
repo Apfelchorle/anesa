@@ -58,7 +58,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | `lib/modules/w2g` | Watch Together P2P. |
 | `lib/modules/settings` | Settings store. |
 | `lib/modules/notifications` | AniList release feed, persisted notifications, read state, dedupe. |
-| `lib/components/ui/sidebar/NotificationCenter.svelte` | Notification panel, unread badge, read/clear actions. |
+| `routes/app/notifications/+page.svelte` | Release Notifications tab with read/clear actions; the unread badge is in `sidebarlist.svelte`. |
 | `lib/components/ui/player` | Player + subtitles (JASSUB) and cast session UI. |
 | `lib/components/ui/torrentclient` | Torrent client UI. |
 
@@ -91,7 +91,7 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 2. `buildReleaseNotifications()` derives the latest aired, unwatched weekly episode
    from `nextAiringEpisode`; `mergeNotifications()` dedupes by
    `mediaId:episode:sub` and preserves read state.
-3. `NotificationCenter.svelte` renders the persisted list and exposes mark-one/all-read
+3. `routes/app/notifications/+page.svelte` renders the persisted list and exposes mark-one/all-read
    and clear actions; the sidebar bell shows the unread count.
 
 ### Casting
