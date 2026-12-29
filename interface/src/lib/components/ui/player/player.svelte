@@ -166,6 +166,10 @@
       destroy () {
         thumbnailer.destroy()
         subtitles?.destroy()
+        // drop the stream and decoder now, so a reopened player never competes with this one
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
       }
     }
   }
@@ -216,6 +220,7 @@
   $: if (subtitles?.jassub) subtitles.jassub.timeOffset = Number(subtitleDelay)
 
   $: $isPlaying = !paused
+  onDestroy(() => { $isPlaying = false })
 
   $: buffering = readyState < 3 && !paused
 
@@ -926,7 +931,7 @@
       />
     {/await}
   {:else}
-    <video class='size-full touch-none' preload='metadata' class:cursor-none={immersed} class:cursor-pointer={isMiniplayer} class:object-cover={fitWidth} class:opacity-0={!!activeCanvas || seeking || pictureInPictureElement} class:absolute={!!activeCanvas} class:top-0={!!activeCanvas}
+    <video class='size-full touch-none' preload={isMiniplayer ? 'auto' : 'metadata'} class:cursor-none={immersed} class:cursor-pointer={isMiniplayer} class:object-cover={fitWidth} class:opacity-0={!!activeCanvas || seeking || pictureInPictureElement} class:absolute={!!activeCanvas} class:top-0={!!activeCanvas}
       use:setSource
       use:setPipVideo={{ subtitles, canvas: activeCanvas }}
       use:createDeband={debandEnabled}

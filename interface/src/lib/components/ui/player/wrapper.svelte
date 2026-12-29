@@ -76,17 +76,19 @@
 
   let dragging = false
 
-  const bottom = persisted('player-bottom', '0px')
-  const right = persisted('player-right', '100%')
+  type Dock = { top: boolean, left: boolean }
+  const dock = persisted<Dock>('miniplayer-dock', { top: false, left: false })
 
-  let firstX = 0
-  let firstY = 0
+  // the pointer's position while dragging. never persisted, so a lost drag cannot strand the miniplayer
+  let dragTop = 0
+  let dragLeft = 0
+  $: top = dragging ? dragTop + 'px' : $dock.top ? '-100vb' : '0px'
+  $: left = dragging ? dragLeft + 'px' : $dock.left ? '-100vi' : '100%'
+
+  let miniplayer: HTMLDivElement
 
   let dropTarget: HTMLDivElement | undefined
   let overDropTarget = false
-  // where the miniplayer was docked before the drag, restored when it is dropped to close
-  let dockedBottom = '0px'
-  let dockedRight = '100%'
 
   const DROP_RADIUS = 80
 
@@ -96,67 +98,56 @@
     return Math.hypot(clientX - (left + width / 2), clientY - (top + height / 2)) <= DROP_RADIUS
   }
 
+  let activePointer: number | null = null
+  let startX = 0
+  let startY = 0
+  let grabX = 0
+  let grabY = 0
+
+  function resetDrag () {
+    activePointer = null
+    dragging = false
+    overDropTarget = false
+  }
+
+  $: if (!$hasActive) resetDrag()
+
+  function startDragging ({ clientX, clientY, pointerId, button }: PointerEvent) {
+    if (!isMiniplayer || button !== 0) return
+    const rect = miniplayer.getBoundingClientRect()
+    activePointer = pointerId
+    startX = clientX
+    startY = clientY
+    grabX = clientX - rect.left
+    grabY = clientY - rect.top
+    wrapper.setPointerCapture(pointerId)
+  }
+
   function calculatePosition (e: PointerEvent) {
     if (!isMiniplayer || e.pointerId !== activePointer) return
-    if (firstX === 0) {
-      firstX = e.offsetX
-      firstY = e.offsetY
-    } else if (!dragging && Math.hypot(firstX - e.offsetX, firstY - e.offsetY) > 5) {
-      dragging = true
-    }
+    if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) > 5) dragging = true
     if (!dragging) return
-    $bottom = e.offsetY - initialY + 'px'
-    $right = e.offsetX - initialX + 'px'
+    dragTop = e.clientY - grabY
+    dragLeft = e.clientX - grabX
     overDropTarget = isOverDropTarget(e)
   }
 
-  function endHover () {
-    if (!isMiniplayer) return
-    activePointer = null
-    dragging = false
-    overDropTarget = false
-    firstX = 0
-    firstY = 0
-  }
-
-  let activePointer: number | null = null
-  let initialX = 0
-  let initialY = 0
-
-  function startDragging ({ offsetX, offsetY, pointerId }: PointerEvent) {
-    if (!isMiniplayer) return
-    activePointer = pointerId
-    initialX = offsetX
-    initialY = offsetY
-    firstX = 0
-    firstY = 0
-    dockedBottom = $bottom
-    dockedRight = $right
-
-    if (pointerId) wrapper.setPointerCapture(pointerId)
-  }
   function endDragging (e: PointerEvent) {
     const { pointerId, clientX, clientY } = e
     if (!isMiniplayer || pointerId !== activePointer) return
-    activePointer = null
-    if (dragging && $hasActive && isOverDropTarget(e)) {
-      $bottom = dockedBottom
-      $right = dockedRight
-      dragging = false
-      overDropTarget = false
-      wrapper.releasePointerCapture(pointerId)
+    if (!dragging) {
+      openPlayer()
+    } else if ($hasActive && isOverDropTarget(e)) {
+      // the dock is left as it was, so the next miniplayer opens where this one lived
       closePlayer()
-      return
+    } else {
+      $dock = { top: clientY <= window.innerHeight / 2, left: clientX <= window.innerWidth / 2 }
     }
-    overDropTarget = false
-    if (!dragging) openPlayer()
-    const istop = window.innerHeight / 2 - clientY >= 0
-    const isleft = window.innerWidth / 2 - clientX >= 0
-    $bottom = istop ? '-100vb' : '0px'
-    $right = isleft ? '-100vi' : '100%'
-    dragging = false
-    if (pointerId) wrapper.releasePointerCapture(pointerId)
+    resetDrag()
+    if (wrapper.hasPointerCapture(pointerId)) wrapper.releasePointerCapture(pointerId)
   }
+
+  const session = server.session
 </script>
 
 <div class={cn('size-full', isMiniplayer && 'z-[49] absolute top-0 left-0 pointer-events-none cursor-pointer touch-none')}
@@ -164,41 +155,43 @@
   on:pointerdown={startDragging}
   on:pointerup={endDragging}
   on:pointermove|self={calculatePosition}
-  on:pointerleave|self={endHover}
-  on:pointercancel={endHover}>
+  on:pointercancel={resetDrag}
+  on:lostpointercapture|self={resetDrag}>
   <div class={cn(
     'w-full flex relative',
     isMiniplayer ? 'pointer-events-auto max-w-[22rem] px-4 absolute bottom-0 right-0 [&>*]:rounded-lg [&>*]:overflow-clip miniplayer transition-transform duration-[500ms] ease-[cubic-bezier(0.3,1.5,0.8,1)]' : 'size-full',
     dragging && isMiniplayer && 'dragging',
     overDropTarget && 'over-drop-target',
     !$isPlaying && !SUPPORTS.isAndroidTV && 'paused desktop:select:paused-show mobile:active:paused-show mobile:focus-visible:paused-show focus-within:paused-show'
-  )} style:--top={$bottom} style:--left={$right}>
-    {#if $active}
-      {#await $active}
-        <div class='relative w-full bg-black {isMiniplayer ? 'aspect-video' : 'h-full'}' on:click={openPlayer}>
-          {#if $playerLoading}
-            <LogoLoader media={$playerLoading.media} />
-          {:else}
-            <div class='absolute inset-0 grid place-items-center'>
-              <div class='border-[3px] rounded-[50%] w-10 h-10 drop-shadow-lg border-transparent border-t-primary animate-spin' />
+  )} style:--top={top} style:--left={left} bind:this={miniplayer}>
+    {#key $session}
+      {#if $active}
+        {#await $active}
+          <div class='relative w-full bg-black {isMiniplayer ? 'aspect-video' : 'h-full'}' on:click={openPlayer}>
+            {#if $playerLoading}
+              <LogoLoader media={$playerLoading.media} />
+            {:else}
+              <div class='absolute inset-0 grid place-items-center'>
+                <div class='border-[3px] rounded-[50%] w-10 h-10 drop-shadow-lg border-transparent border-t-primary animate-spin' />
+              </div>
+            {/if}
+          </div>
+        {:then mediaInfo}
+          {#if mediaInfo}
+            <div class='size-full player-shell' use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
+              <Mediahandler {mediaInfo} />
             </div>
           {/if}
-        </div>
-      {:then mediaInfo}
-        {#if mediaInfo}
-          <div class='size-full player-shell' use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
-            <Mediahandler {mediaInfo} />
-          </div>
-        {/if}
-      {:catch error}
-        {#if !isMiniplayer}
-          <div class='w-full flex flex-col gap-2 justify-center items-center bg-background h-full text-center text-foreground'>
-            Failed to load torrent.<br />
-            <span class='text-muted-foreground text-sm'>{error instanceof Error ? error.message : 'Unknown error'}</span>
-          </div>
-        {/if}
-      {/await}
-    {/if}
+        {:catch error}
+          {#if !isMiniplayer}
+            <div class='w-full flex flex-col gap-2 justify-center items-center bg-background h-full text-center text-foreground'>
+              Failed to load torrent.<br />
+              <span class='text-muted-foreground text-sm'>{error instanceof Error ? error.message : 'Unknown error'}</span>
+            </div>
+          {/if}
+        {/await}
+      {/if}
+    {/key}
   </div>
 </div>
 
@@ -283,14 +276,14 @@
   .dragging {
     transform: translate3d(
       clamp(
-        calc(-100vi + 10%),
+        calc(-100vi + 100%),
         calc(-100vi + 100% + var(--left)),
-        90%
+        0px
       ),
       clamp(
-        calc(-100vb + 10%),
+        calc(-100vb + 100% + 1rem),
         calc(-100vb + 100% + var(--top)),
-        90%
+        -1rem
       ),
       0
     ) !important;

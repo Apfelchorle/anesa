@@ -69,6 +69,8 @@ export const server = new class ServerClient {
   last = persisted<{ media: Media, id: string, episode: number } | null>('last-torrent', null)
   active = writable<Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] } | null>>()
   hasActive = writable(false)
+  /** Changes on every close, so the next open mounts a fresh player. */
+  session = writable(0)
   downloaded = writable(new Set<string>())
   _inflight = new Map<string, Promise<{ media: Media, id: string, episode: number, files: TorrentFile[] }>>()
   _playGeneration = 0
@@ -157,6 +159,9 @@ export const server = new class ServerClient {
   /** Stop the current player/miniplayer without deleting downloaded data. */
   close () {
     this._playGeneration += 1
+    // a load started before this close must never be reused by a later play
+    this._inflight.clear()
+    this.session.value = this._playGeneration
     this.hasActive.value = false
     this.active.value = Promise.resolve(null)
     this.last.set(null)
