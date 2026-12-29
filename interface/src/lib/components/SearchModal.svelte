@@ -62,9 +62,6 @@
 
 <script lang='ts'>
   import Folder from '@lucide/svelte/icons/folder'
-  import { flip } from 'svelte/animate'
-  import { quartInOut } from 'svelte/easing'
-
   import ProgressButton from './ui/button/progress-button.svelte'
   import { Banner } from './ui/img'
   import { Label } from './ui/label'
@@ -93,17 +90,32 @@
   let errors: ExtensionError[] = []
 
   async function processResults (iterable: ReturnType<typeof extensions.torrentResults>) {
-    concatResults = errors = []
-    for await (const { results, error } of iterable) {
-      if (iterable !== searchResGenerator) return { results: [], errors: [] }
-      concatResults = extensions.dedupe([...concatResults, ...results])
-      if (error) {
-        errors.push(error)
-        errors = errors
-      }
+    concatResults = []
+    errors = []
+    // extensions can stream many small batches, so repaint the list a few times a second at most
+    let collected: StreamedTorrentResult[] = []
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const publish = () => {
+      clearTimeout(timer)
+      timer = undefined
+      if (iterable === searchResGenerator) concatResults = collected
     }
 
-    return { results: concatResults, errors }
+    try {
+      for await (const { results, error } of iterable) {
+        if (iterable !== searchResGenerator) return { results: [], errors: [] }
+        collected = extensions.dedupe([...collected, ...results])
+        timer ??= setTimeout(publish, 250)
+        if (error) {
+          errors.push(error)
+          errors = errors
+        }
+      }
+    } finally {
+      publish()
+    }
+
+    return { results: collected, errors }
   }
 
   function close (state = false) {
@@ -265,7 +277,7 @@
 <svelte:window on:drop={handleTransfer} on:paste={handleTransfer} />
 
 <Dialog.Root bind:open onOpenChange={close} portal='#episodeListTarget'>
-  <Dialog.Content class='glass-strong h-full max-w-5xl w-full max-h-full 2xs:max-h-[calc(100%-1rem)] border-b-0 rounded-t-2xl 2xs:rounded-2xl 2xs:mt-2 p-0 items-center flex-col flex overflow-clip z-[100] gap-0'>
+  <Dialog.Content class='[backdrop-filter:none] [-webkit-backdrop-filter:none] bg-popover h-full max-w-5xl w-full max-h-full 2xs:max-h-[calc(100%-1rem)] border-b-0 rounded-t-2xl 2xs:rounded-2xl 2xs:mt-2 p-0 items-center flex-col flex overflow-clip z-[100] gap-0'>
     {#if $searchStore}
       <div class='absolute top-0 left-0 size-full max-h-36 overflow-hidden flex items-end'>
         <Banner media={$searchStore.media} class='object-cover size-full absolute bottom-[0.5px] left-0 -z-10 opacity-40' />
@@ -319,11 +331,10 @@
         <div class='h-full overflow-y-auto px-4 sm:px-6 pt-2' role='menu' tabindex='-1' on:keydown={stopAnimation} on:focusin={stopAnimation} on:pointerenter={stopAnimation} on:pointermove={stopAnimation} use:dragScroll style:--custom={$searchStore.media.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
           {#if $searchStore.media}
             {#each filterAndSortResults(concatResults, inputText, $downloaded) as result (result.hash)}
-              <div class='glass-soft p-3 flex cursor-pointer mb-2 relative overflow-hidden group/card select:ring-1 select:ring-custom select:bg-foreground/10 transition-[background-color,box-shadow,border-color] duration-200 [content-visibility:auto] [contain-intrinsic-height:auto_106px]'
+              <div class='panel p-3 flex cursor-pointer mb-2 relative overflow-hidden group/card select:ring-1 select:ring-custom select:bg-foreground/10 transition-[background-color,box-shadow,border-color] duration-200 [content-visibility:auto] [contain-intrinsic-height:auto_106px]'
                 class:opacity-40={result.accuracy === 'low'}
                 use:click={(event) => activate(result, event)}
-                title={result.parseObject.file_name[0]}
-                animate:flip={{ duration: 400, easing: quartInOut }}>
+                title={result.parseObject.file_name[0]}>
                 {#if result.accuracy === 'high' || result.accuracy === 'medium'}
                   <BadgeCheck class={cn('absolute top-4 left-4 md:top-3 md:left-3 mix-blend-difference', result.accuracy === 'high' ? 'text-[#53da33]' : 'text-muted-foreground/20')} fill='currentColor' color='#000' size='1.2rem' />
                 {/if}
@@ -396,8 +407,8 @@
             {/each}
           {/if}
           {#await searchResult}
-            {#each Array.from({ length: 12 }) as _, i (i)}
-              <div class='glass-soft p-3 h-[106px] flex cursor-pointer mb-2 relative overflow-hidden flex-col justify-between [content-visibility:auto] [contain-intrinsic-height:auto_106px]'>
+            {#each Array.from({ length: concatResults.length ? 0 : 6 }) as _, i (i)}
+              <div class='panel p-3 h-[106px] flex cursor-pointer mb-2 relative overflow-hidden flex-col justify-between [content-visibility:auto] [contain-intrinsic-height:auto_106px]'>
                 <div class='h-4 w-40 bg-primary/5 animate-pulse rounded mt-2' />
                 <div class='bg-primary/5 animate-pulse rounded h-2 w-28 mt-1' />
                 <div class='flex justify-between mb-1'>
