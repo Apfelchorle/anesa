@@ -12,7 +12,7 @@
   $$restProps
 </script>
 
-<a class={cn('node w-[150px] text-xs text-center border bg-[#111] rounded-sm cursor-pointer block font-semibold transition-colors overflow-clip [--xy-handle-background-color:none] [--xy-handle-border-color:none]', data.current ? 'border-custom text-custom' : 'border-[#111] text-foreground')} href='/#/app/anime/{data.id}'>
+<a class={cn('node w-[150px] text-xs text-center border bg-[#111] rounded-sm cursor-pointer block font-semibold transition-colors overflow-clip [--xy-handle-background-color:none] [--xy-handle-border-color:none]', data.current ? 'border-custom text-custom' : 'border-[#111] text-foreground')} href='/#/app/{data.media?.type === 'MANGA' ? 'manga' : 'anime'}/{data.id}'>
   <div class='relative'>
     <Handle type='target' position={targetPosition} />
     {#if data.media}
@@ -26,7 +26,15 @@
           {format(media)}
         </div>
         <div>
-          {#if episodes}
+          {#if media.type === 'MANGA'}
+            {#if media.chapters}
+              {media.chapters} Chapters
+            {:else if media.volumes}
+              {media.volumes} Volumes
+            {:else}
+              {status(media)}
+            {/if}
+          {:else if episodes}
             {episodes} Episodes
           {:else}
             {status(media)}

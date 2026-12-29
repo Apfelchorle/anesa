@@ -6,8 +6,8 @@
   import YoutubeIframe from './YoutubeIframe.svelte'
   import Videoframe from './videoframe.svelte'
 
-  import { desc, duration, format, season, title, type Media } from '#lib/modules/anilist'
-  import { list, of } from '#lib/modules/auth'
+  import { desc, duration, format, season, status as mediaStatus, title, type Media } from '#lib/modules/anilist'
+  import { list, mangaOf, of } from '#lib/modules/auth'
   import { settings, SUPPORTS } from '#lib/modules/settings'
   import { cn, type TraceAnime } from '#lib/utils'
 
@@ -23,14 +23,15 @@
     hideFrame = e.detail
   }
 
+  $: isManga = media.type === 'MANGA'
   $: status = list(media)
-  $: ofStore = of(media)
+  $: ofStore = isManga ? mangaOf(media) : of(media)
   $: spoiler = $settings.hideSpoilers && ['CURRENT', 'PLANNING'].includes($status!)
 </script>
 
 <div class={cn('!absolute w-[17.5rem] h-80 left-1/2 right-1/2 top-0 bottom-0 m-auto bg-muted z-30 rounded cursor-pointer absolute-container', className)}>
   <div class='h-[45%] banner relative bg-background rounded-t'>
-    {#if trace}
+    {#if trace && !isManga}
       {#if !SUPPORTS.isUnderPowered}
         <Load src={trace.image} alt={media.title?.english} class={cn('object-cover size-full blur-2xl saturate-200 absolute -z-10', hideFrame === false && 'hidden')} />
       {/if}
@@ -41,7 +42,7 @@
         <Banner {media} class={cn('object-cover size-full !blur-2xl !saturate-200 absolute -z-10', hideFrame === false && 'hidden')} />
       {/if}
       <Banner {media} class='object-cover size-full rounded-t' />
-      {#if media.trailer?.id && !hideFrame && !SUPPORTS.isUnderPowered}
+      {#if !isManga && media.trailer?.id && !hideFrame && !SUPPORTS.isUnderPowered}
         <YoutubeIframe id={media.trailer.id} on:hide={hide} />
       {/if}
     {/if}
@@ -51,19 +52,24 @@
       {title(media)}
     </div>
     <div class='flex flex-row'>
-      <PlayButton {media} class='grow' />
-      <FavoriteButton {media} class='ml-2' />
-      <BookmarkButton {media} class='ml-2' />
+      {#if isManga}
+        <FavoriteButton {media} class='mr-2 grow' />
+        <BookmarkButton {media} class='grow' />
+      {:else}
+        <PlayButton {media} class='grow' />
+        <FavoriteButton {media} class='ml-2' />
+        <BookmarkButton {media} class='ml-2' />
+      {/if}
     </div>
     <div class='details text-foreground capitalize pt-3 pb-2 flex text-[11px] overflow-clip text-ellipsis text-nowrap'>
       <span class='text-nowrap flex items-center'>
         {format(media)}
       </span>
       <span class='text-nowrap flex items-center'>
-        {$ofStore ?? duration(media) ?? 'N/A' }
+        {isManga ? ($ofStore ?? mediaStatus(media)) : ($ofStore ?? duration(media) ?? 'N/A')}
       </span>
       <span class='text-nowrap flex items-center'>
-        {season(media)}
+        {isManga ? mediaStatus(media) : season(media)}
       </span>
       {#if media.weightedScore && !spoiler}
         <span class='text-nowrap flex items-center text-ellipsis'>

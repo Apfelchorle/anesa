@@ -29,7 +29,7 @@
   $: debounced = $bannerSrc
 
   afterNavigate(() => {
-    if ($page.route.id === '/app/home' || $page.route.id?.startsWith('/app/anime/')) return
+    if ($page.route.id === '/app/home' || $page.route.id?.startsWith('/app/anime/') || $page.route.id?.startsWith('/app/manga/')) return
     bannerSrc.value = null
   })
 </script>

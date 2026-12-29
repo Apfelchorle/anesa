@@ -15,7 +15,7 @@
   import { breakpoints, since } from '#lib/utils'
 
   export let media: Media
-  export let initial: ReturnType<typeof client.animePage>
+  export let initial: ReturnType<typeof client.mediaPage>
 
   let currentPage = 1
 
@@ -53,7 +53,7 @@
       {:else}
         {#each $threads.data?.threads?.threads ?? [] as thread, i (thread?.id ?? i)}
           {#if thread}
-            <a href='/#/app/anime/{media.id}/thread/{thread.id}' class='glass-soft hover:bg-foreground/8 focus-visible:ring-ring focus-visible:ring-2 flex w-full max-h-28 relative overflow-hidden cursor-pointer transition-[background-color,box-shadow,border-color] duration-200 text-secondary-foreground'>
+            <a href='/#/app/{media.type === 'MANGA' ? 'manga' : 'anime'}/{media.id}/thread/{thread.id}' class='glass-soft hover:bg-foreground/8 focus-visible:ring-ring focus-visible:ring-2 flex w-full max-h-28 relative overflow-hidden cursor-pointer transition-[background-color,box-shadow,border-color] duration-200 text-secondary-foreground'>
               <div class='flex-grow py-3 px-4 flex flex-col'>
                 <div class='flex w-full justify-between text-[12.8px]'>
                   <Tooltip.Root>
@@ -87,7 +87,7 @@
                     {since(new Date(thread.createdAt * 1000))}
                   </div>
                   <div class='ml-auto inline-flex flex-wrap gap-2 items-end'>
-                    {#each thread.categories?.filter(category => category?.name !== 'Anime') ?? [] as category, i (category?.id ?? i)}
+                    {#each thread.categories?.filter(category => category?.name !== 'Anime' && category?.name !== 'Manga') ?? [] as category, i (category?.id ?? i)}
                       <div class='rounded px-3 py-0.5 font-bold flex items-center' style:background={media.coverImage?.color ?? '#27272a'}>
                         <div class='text-contrast'>
                           {category?.name}

@@ -14,9 +14,9 @@
       link ({ href, title, text }) {
         const titleAttr = title ? ` title="${title}"` : ''
 
-        const animeURL = 'https://anilist.co/anime/'
-        if (href.startsWith(animeURL)) {
-          return `<a href="/#/app/anime/${href.slice(animeURL.length, href.indexOf('/', animeURL.length))}" ${titleAttr}>${text}</a>`
+        const mediaMatch = /^https:\/\/anilist\.co\/(anime|manga)\/(\d+)/.exec(href)
+        if (mediaMatch) {
+          return `<a href="/#/app/${mediaMatch[1]}/${mediaMatch[2]}" ${titleAttr}>${text}</a>`
         }
 
         return `<a href="${href}" target="_blank" rel="noopener noreferrer" ${titleAttr}>${text}</a>`

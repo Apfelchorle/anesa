@@ -1,0 +1,175 @@
+<script lang='ts'>
+  import Check from '@lucide/svelte/icons/check'
+  import Maximize2 from '@lucide/svelte/icons/maximize-2'
+  import Share2 from '@lucide/svelte/icons/share-2'
+
+  import type { LayoutData } from './$types'
+
+  import EntryEditor from '#lib/components/EntryEditor.svelte'
+  import Anilist from '#lib/components/icons/Anilist.svelte'
+  import MyAnimeList from '#lib/components/icons/MyAnimeList.svelte'
+  import { bannerSrc, hideBanner } from '#lib/components/ui/banner'
+  import { Button } from '#lib/components/ui/button'
+  import { BookmarkButton, FavoriteButton, TransitionButton } from '#lib/components/ui/button/extra'
+  import * as Dialog from '#lib/components/ui/dialog'
+  import { Load } from '#lib/components/ui/img'
+  import { Profile } from '#lib/components/ui/profile'
+  import { cover, desc, format, status, title, getBGColorForRating, client } from '#lib/modules/anilist'
+  import { list, mangaOf } from '#lib/modules/auth'
+  import native from '#lib/modules/native'
+  import { dragScroll } from '#lib/modules/navigate'
+  import { settings, SUPPORTS } from '#lib/modules/settings'
+  import { cn, colors } from '#lib/utils'
+  import { goto } from '$app/navigation'
+
+  export let data: LayoutData
+
+  $: manga = data.manga
+  $: info = data.info
+  $: media = $info.data?.Media ?? $manga.Media!
+
+  $: bannerSrc.value = media
+  hideBanner.value = false
+
+  function share () {
+    native.share({
+      title: `Read on Anesa - ${media.title?.romaji ?? ''}`,
+      text: desc(media),
+      url: `https://hayase.watch/manga/${media.id}`
+    })
+  }
+
+  function handleScroll (e: Event) {
+    const target = e.target as HTMLDivElement
+    hideBanner.value = target.scrollTop > 100
+  }
+
+  const viewer = client.client.viewer
+
+  $: followerEntries = ($viewer?.viewer?.id && $info.data?.following?.mediaList?.filter(e => e?.user?.id !== $viewer.viewer?.id)) || []
+
+  $: nativeTitle = media.title?.native ?? media.title?.romaji ?? ''
+  $: romajiTitle = media.title?.romaji ?? media.title?.native ?? ''
+
+  $: ({ r, g, b } = colors(media.coverImage?.color ?? undefined))
+
+  $: listStore = list(media)
+  $: ofStore = mangaOf(media)
+  $: spoiler = $settings.hideSpoilers && ['CURRENT', 'PLANNING'].includes($listStore!)
+  $: underPoweredSpoiler = spoiler && SUPPORTS.isUnderPowered
+
+  interface Tag {
+    id?: number | null
+    rank?: number | null
+  }
+  function sortTags (a?: Tag | null, b?: Tag | null) {
+    if ((b?.rank ?? 0) > (a?.rank ?? 0)) return 1
+    if ((b?.rank ?? 0) < (a?.rank ?? 0)) return -1
+    return (a?.id ?? 0) - (b?.id ?? 0)
+  }
+</script>
+
+<div class='min-w-0 -ml-14 pl-14 grow items-center flex flex-col h-full overflow-y-auto pb-10 supports-[anchor-scope:--card]:relative' use:dragScroll on:scroll={handleScroll} style:--custom={media.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
+  <div class='gap-4 md:gap-6 w-full pt-4 md:pt-32 flex flex-col items-center justify-center max-w-[1600px] 2xs:px-3 xl:px-14'>
+    <div class='flex flex-col md:flex-row w-full items-center md:items-end gap-5 pt-12'>
+      <Dialog.Root portal='#root'>
+        <Dialog.Trigger class='shrink-0 w-[180px] h-[256px] rounded-xl overflow-hidden relative group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background'>
+          <div class='absolute flex-center size-full bg-background/0 group-hover:bg-background/50 group-focus-visible:bg-background/50 group-active:bg-background/60 duration-300 text-foreground transition-colors ease-out'>
+            <Maximize2 class='size-10 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 duration-300 transition-opacity ease-out' />
+          </div>
+          <Load src={cover(media)} color={media.coverImage?.color} class='size-full object-cover' />
+        </Dialog.Trigger>
+        <Dialog.Content class='flex justify-center p-0 overflow-clip'>
+          <Load src={cover(media)} color={media.coverImage?.color} class='size-full object-cover' />
+        </Dialog.Content>
+      </Dialog.Root>
+      <div class='flex flex-col gap-4 items-center md:items-start justify-end w-full'>
+        <div class='flex flex-col gap-1.5 text-center md:text-start w-full'>
+          <h2 class='line-clamp-1 text-base md:text-lg font-light text-muted-foreground select-all'>{media.title?.romaji?.toLowerCase().trim() === title(media).toLowerCase().trim() ? nativeTitle : romajiTitle}</h2>
+          <h1 class='font-black text-3xl md:text-4xl line-clamp-2 text-foreground select-all'>{title(media)}</h1>
+          <div class='flex-wrap w-full justify-start md:pt-1 gap-2 hidden md:flex'>
+            <div class='rounded px-3.5 font-bold bg-custom text-contrast'>
+              {$ofStore ?? 'N/A'}
+            </div>
+            {#if media.chapters && media.volumes}
+              <div class='rounded px-3.5 font-bold bg-custom text-contrast'>
+                {media.volumes} Volume{media.volumes === 1 ? '' : 's'}
+              </div>
+            {/if}
+            <Button class='rounded px-3.5 font-bold bg-custom text-contrast h-6 py-0 text-base' on:click={() => goto('/#/app/manga', { state: { search: { format: [media.format] } } })}>
+              {format(media)}
+            </Button>
+            <Button class='rounded px-3.5 font-bold bg-custom text-contrast h-6 py-0 text-base' on:click={() => goto('/#/app/manga', { state: { search: { status: [media.status] } } })}>
+              {status(media)}
+            </Button>
+            {#if media.weightedScore && !underPoweredSpoiler}
+              <Button class={cn('rounded px-3.5 font-bold text-contrast h-6 py-0 text-base', getBGColorForRating(spoiler ? 100 : media.weightedScore))} on:click={() => goto('/#/app/manga', { state: { search: { sort: ['SCORE_DESC'] } } })}>
+                <span class={cn(spoiler && 'blur-[3px]')}>
+                  {spoiler ? 50 : media.weightedScore}%
+                </span>
+              </Button>
+            {/if}
+          </div>
+          <div class='md:block hidden relative pb-6 md:pt-2 md:pb-0'>
+            <div class='line-clamp-4 md:text-start text-center text-sm md:text-md font-light antialiased whitespace-pre-wrap text-muted-foreground'>{desc(media)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class='flex gap-2 items-center justify-center md:justify-start md:self-start w-full overflow-x-clip [&>*]:flex-shrink-0'>
+      <div class='flex md:mr-3 !shrink'>
+        {#key media}
+          <EntryEditor {media} />
+        {/key}
+      </div>
+      <FavoriteButton {media} variant='secondary' size='icon' class='min-[380px]:-order-1 md:order-none' />
+      <BookmarkButton {media} variant='secondary' size='icon' class='min-[380px]:-order-2 md:order-none' />
+      <TransitionButton size='icon' variant='secondary' on:click={share} ariaLabel='Share manga' class='hidden min-[380px]:flex'>
+        <div slot='base'>
+          <Share2 class='size-4' />
+        </div>
+        <div slot='transition'>
+          <Check class='size-4' />
+        </div>
+      </TransitionButton>
+      <Button size='icon' variant='secondary' class='hidden md:flex' aria-label='Open on AniList' on:click={() => native.openURL(`https://anilist.co/manga/${media.id}`)}>
+        <Anilist class='size-4' />
+      </Button>
+      {#if media.idMal}
+        <Button size='icon' variant='secondary' class='hidden md:flex' aria-label='Open on MyAnimeList' on:click={() => native.openURL(`https://myanimelist.net/manga/${media.idMal}`)}>
+          <MyAnimeList class='size-4 flex-center' />
+        </Button>
+      {/if}
+      <div class='-space-x-1 md:ml-3 hidden md:flex'>
+        {#each followerEntries as followerEntry, i (followerEntry?.user?.id ?? i)}
+          {#if followerEntry?.user}
+            <Profile user={followerEntry.user} />
+          {/if}
+        {/each}
+      </div>
+    </div>
+    <div class='flex gap-2 items-center justify-start self-start w-full overflow-x-auto' use:dragScroll>
+      {#each media.genres ?? [] as genre (genre)}
+        <Button variant='secondary' class='h-7 text-nowrap' on:click={() => goto('/#/app/manga', { state: { search: { genre: [genre] } } })}>
+          {genre}
+        </Button>
+      {/each}
+      {#each media.tags?.sort(sortTags) ?? [] as tag, i (tag?.id ?? i)}
+        {@const spoiler = !!tag?.isMediaSpoiler || !!tag?.isGeneralSpoiler}
+        {@const underPoweredSpoiler = spoiler && SUPPORTS.isUnderPowered}
+        {@const hide = tag?.isAdult && !$settings.showHentai}
+        {#if !hide && tag}
+          <Button variant='secondary' class={cn(
+            'h-7 text-nowrap bg-secondary/40 text-muted-foreground shadow-xs border-2 border-dashed border-secondary',
+            underPoweredSpoiler && 'text-transparent'
+          )} on:click={() => goto('/#/app/manga', { state: { search: { tag: [tag.name] } } })}>
+            <span class={cn(spoiler && !underPoweredSpoiler && 'blur-[6px] transition-[filter]')}>
+              {tag.name}
+            </span>
+          </Button>
+        {/if}
+      {/each}
+    </div>
+    <slot />
+  </div>
+</div>

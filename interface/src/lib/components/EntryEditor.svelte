@@ -7,13 +7,13 @@
   import { Input } from '#lib/components/ui/input'
   import * as Select from '#lib/components/ui/select'
   import { banner, cover, title, type Media } from '#lib/modules/anilist'
-  import { list, progress as _progress, score as _score, repeat as _repeat, authAggregator, lists } from '#lib/modules/auth'
+  import { list, progress as _progress, progressVolumes as _progressVolumes, score as _score, repeat as _repeat, authAggregator, lists } from '#lib/modules/auth'
   import { dragScroll } from '#lib/modules/navigate'
-  import { breakpoints } from '#lib/utils'
+  import { breakpoints, cn } from '#lib/utils'
 
   export let media: Media
 
-  const STATUS_LABELS = {
+  const ANIME_STATUS_LABELS = {
     CURRENT: 'Watching',
     PLANNING: 'Plan to Watch',
     COMPLETED: 'Completed',
@@ -22,16 +22,30 @@
     REPEATING: 'Re-Watching'
   }
 
+  const MANGA_STATUS_LABELS = {
+    CURRENT: 'Reading',
+    PLANNING: 'Plan to Read',
+    COMPLETED: 'Completed',
+    PAUSED: 'Paused',
+    DROPPED: 'Dropped',
+    REPEATING: 'Re-Reading'
+  }
+
+  const isManga = media.type === 'MANGA'
+  const statusLabels = isManga ? MANGA_STATUS_LABELS : ANIME_STATUS_LABELS
+
   const listStore = list(media)
   const listsStore = lists(media)
   const scoreStore = _score(media)
   const progressStore = _progress(media)
+  const progressVolumesStore = _progressVolumes(media)
   const repeatStore = _repeat(media)
 
-  let status = { value: $listStore ?? 'CURRENT', label: STATUS_LABELS[$listStore ?? 'CURRENT'] }
+  let status = { value: $listStore ?? 'CURRENT', label: statusLabels[$listStore ?? 'CURRENT'] }
   let score = { value: Number($scoreStore ?? 0), label: '' + ($scoreStore ?? 0) }
 
   let progress = $progressStore ?? 0
+  let progressVolumes = $progressVolumesStore ?? 0
   let repeat = $repeatStore ?? 0
 
   function deleteEntry () {
@@ -39,13 +53,21 @@
   }
 
   function saveEntry () {
-    authAggregator.entry({ id: media.id, score: Number(score.value) * 10, repeat: Number(repeat), progress: Number(progress), status: status.value, lists: $listsStore?.filter(({ enabled }) => enabled).map(({ name }) => name) }, media.type === 'MANGA' ? 'MANGA' : 'ANIME')
+    authAggregator.entry({
+      id: media.id,
+      score: Number(score.value) * 10,
+      repeat: Number(repeat),
+      progress: Number(progress),
+      progressVolumes: isManga ? Number(progressVolumes) : undefined,
+      status: status.value,
+      lists: $listsStore?.filter(({ enabled }) => enabled).map(({ name }) => name)
+    }, isManga ? 'MANGA' : 'ANIME')
   }
 </script>
 
 <Dialog.Root portal='#root'>
   <Dialog.Trigger let:builder asChild>
-    <Button size='icon' class='rounded-l-none bg-custom-400 select:!bg-custom-700 shrink-0 text-contrast animated-icon' aria-label='Edit list entry' builders={[builder]}>
+    <Button size='icon' class={cn('bg-custom-400 shrink-0 text-contrast animated-icon', isManga ? 'rounded-md' : 'rounded-l-none')} aria-label='Edit list entry' builders={[builder]}>
       <PencilLine class='size-4' />
     </Button>
   </Dialog.Trigger>
@@ -66,12 +88,12 @@
                 <Select.Value placeholder='Status' />
               </Select.Trigger>
               <Select.Content sameWidth={true}>
-                <Select.Item value='CURRENT'>Watching</Select.Item>
-                <Select.Item value='PLANNING'>Plan to Watch</Select.Item>
-                <Select.Item value='COMPLETED'>Completed</Select.Item>
-                <Select.Item value='PAUSED'>Paused</Select.Item>
-                <Select.Item value='DROPPED'>Dropped</Select.Item>
-                <Select.Item value='REPEATING'>Re-Watching</Select.Item>
+                <Select.Item value='CURRENT'>{statusLabels.CURRENT}</Select.Item>
+                <Select.Item value='PLANNING'>{statusLabels.PLANNING}</Select.Item>
+                <Select.Item value='COMPLETED'>{statusLabels.COMPLETED}</Select.Item>
+                <Select.Item value='PAUSED'>{statusLabels.PAUSED}</Select.Item>
+                <Select.Item value='DROPPED'>{statusLabels.DROPPED}</Select.Item>
+                <Select.Item value='REPEATING'>{statusLabels.REPEATING}</Select.Item>
               </Select.Content>
             </Select.Root>
           </div>
@@ -97,11 +119,17 @@
             </Select.Root>
           </div>
           <div class='mt-1 flex flex-col'>
-            <div class='font-bold text-muted-foreground text-sm mb-2'>Progress</div>
-            <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' min='0' max='Infinity' bind:value={progress} />
+            <div class='font-bold text-muted-foreground text-sm mb-2'>{isManga ? 'Chapters' : 'Progress'}</div>
+            <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' min='0' max={isManga ? (media.chapters ?? 'Infinity') : 'Infinity'} bind:value={progress} />
           </div>
+          {#if isManga}
+            <div class='mt-1 flex flex-col'>
+              <div class='font-bold text-muted-foreground text-sm mb-2'>Volumes</div>
+              <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' min='0' max={media.volumes ?? 'Infinity'} bind:value={progressVolumes} />
+            </div>
+          {/if}
           <div class='mt-1 flex flex-col'>
-            <div class='font-bold text-muted-foreground text-sm mb-2'>Rewatched Times</div>
+            <div class='font-bold text-muted-foreground text-sm mb-2'>{isManga ? 'Re-read Times' : 'Rewatched Times'}</div>
             <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' min='0' max='Infinity' bind:value={repeat} />
           </div>
         </div>

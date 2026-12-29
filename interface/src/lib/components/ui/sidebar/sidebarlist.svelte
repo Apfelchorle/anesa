@@ -1,4 +1,5 @@
 <script lang='ts'>
+  import BookOpen from '@lucide/svelte/icons/book-open'
   import Heart from '@lucide/svelte/icons/heart'
   import Play from '@lucide/svelte/icons/play'
 
@@ -58,6 +59,9 @@
 </SidebarButton>
 <SidebarButton href='/#/app/search' class='animated-icon' {size} label='Search' aria-label='Search'>
   <Search size={18} />
+</SidebarButton>
+<SidebarButton href='/#/app/manga' class='animated-icon' {size} label='Manga' aria-label='Manga'>
+  <BookOpen size={18} />
 </SidebarButton>
 <SidebarButton href='/#/app/schedule' class='animated-icon' {size} label='Schedule' aria-label='Schedule'>
   <Calendar size={18} />

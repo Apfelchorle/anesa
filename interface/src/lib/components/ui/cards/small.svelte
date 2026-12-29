@@ -1,4 +1,5 @@
 <script lang='ts'>
+  import BookOpen from '@lucide/svelte/icons/book-open'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Tv from '@lucide/svelte/icons/tv'
 
@@ -23,8 +24,10 @@
 
   let hidden = true
 
+  $: isManga = media.type === 'MANGA'
+
   function onclick () {
-    goto(`/#/app/anime/${media.id}`)
+    goto(`/#/app/${isManga ? 'manga' : 'anime'}/${media.id}`)
   }
   function onhover (state: boolean) {
     hidden = !state
@@ -54,11 +57,15 @@
     <div class='flex text-muted-foreground mt-auto pt-2 justify-between'>
       <div class='flex text-xs font-medium'>
         <CalendarDays class='w-[1rem] h-[1rem] mr-1 -ml-0.5' />
-        {media.seasonYear ?? media.startDate?.year ?? 'TBA'}
+        {isManga ? (media.startDate?.year ?? 'TBA') : (media.seasonYear ?? media.startDate?.year ?? 'TBA')}
       </div>
       <div class='flex text-xs font-medium'>
         {format(media)}
-        <Tv class='w-[1rem] h-[1rem] ml-1 -mr-0.5' />
+        {#if isManga}
+          <BookOpen class='w-[1rem] h-[1rem] ml-1 -mr-0.5' />
+        {:else}
+          <Tv class='w-[1rem] h-[1rem] ml-1 -mr-0.5' />
+        {/if}
       </div>
     </div>
   </div>

@@ -31,7 +31,9 @@
   $: id = media.id
 </script>
 
-{#if $breakpoints.md}
+{#if media.type === 'MANGA'}
+  <Load src={banner(media)} alt={title(media)} class={className} />
+{:else if $breakpoints.md}
   {#await episodesCached(id) then metadata}
     {@const banner = metadata?.backdrops?.sort((a, b) => b.vote_average - a.vote_average).find(i => i.iso_639_1 == null && i.aspect_ratio > 1.2)?.file_path}
     {@const cover = metadata?.posters?.sort((a, b) => b.vote_average - a.vote_average).find(i => i.iso_639_1 == null && i.aspect_ratio > 1.2)?.file_path}

@@ -8,7 +8,7 @@
 
   import { SkeletonCard, SmallCard } from '#lib/components/ui/cards'
 
-  export let query: ReturnType<typeof client.animePage>
+  export let query: ReturnType<typeof client.mediaPage>
 
   $: paused = query.isPaused$
 

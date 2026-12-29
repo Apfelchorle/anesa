@@ -9,7 +9,7 @@
 
   import { client, desc, duration, format, getTextColorForRating, season, status, title, type Media } from '#lib/modules/anilist'
   import { episodesCached } from '#lib/modules/anizip'
-  import { of } from '#lib/modules/auth'
+  import { mangaOf, of } from '#lib/modules/auth'
   import { click } from '#lib/modules/navigate'
   import { colors } from '#lib/utils'
   import { goto } from '$app/navigation'
@@ -28,7 +28,9 @@
   $: current = shuffled[currentIndex]
   $: currentId = current?.id
 
-  $: ofStore = of(current!)
+  $: isManga = current?.type === 'MANGA'
+  $: filterRoute = isManga ? '/#/app/manga' : '/#/app/search'
+  $: ofStore = isManga ? mangaOf(current!) : of(current!)
 
   $: if (current) bannerSrc.value = current
 
@@ -74,45 +76,51 @@
   {/if}
   <div class='lg:pl-4 pb-2 grid grid-cols-1 lg:grid-cols-2 mt-auto w-full max-h-full' style:--custom={current.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
     <div class='w-full flex flex-col items-center text-center lg:items-start lg:text-left justify-end gap-4'>
-      <a class='text-foreground font-black text-3xl lg:text-4xl line-clamp-2 w-[900px] max-w-[85%] leading-tight text-balance fade-in hover:text-muted-foreground hover:underline cursor-pointer text-shadow-lg' href='/#/app/anime/{current.id}'>
-        {#await episodesCached(currentId) then metadata}
-          {@const src = metadata?.logos?.sort((a, b) => b.vote_average - a.vote_average).find(i => i.iso_639_1 === 'en' && i.aspect_ratio > 1.2)?.file_path}
-          {#if src}
-            <div class='w-full flex justify-center lg:justify-start'>
-              <Load {src} alt={title(current)} class='drop-shadow-lg w-[30rem]' />
-            </div>
-          {:else}
-            {title(current)}
-          {/if}
-        {:catch error}
+      <a class='text-foreground font-black text-3xl lg:text-4xl line-clamp-2 w-[900px] max-w-[85%] leading-tight text-balance fade-in hover:text-muted-foreground hover:underline cursor-pointer text-shadow-lg' href='/#/app/{isManga ? 'manga' : 'anime'}/{current.id}'>
+        {#if isManga}
           {title(current)}
-        {/await}
+        {:else}
+          {#await episodesCached(currentId) then metadata}
+            {@const src = metadata?.logos?.sort((a, b) => b.vote_average - a.vote_average).find(i => i.iso_639_1 === 'en' && i.aspect_ratio > 1.2)?.file_path}
+            {#if src}
+              <div class='w-full flex justify-center lg:justify-start'>
+                <Load {src} alt={title(current)} class='drop-shadow-lg w-[30rem]' />
+              </div>
+            {:else}
+              {title(current)}
+            {/if}
+          {:catch error}
+            {title(current)}
+          {/await}
+        {/if}
       </a>
       <div class='hidden sm:flex gap-2 items-center lg:self-start flex-nowrap max-w-full lg:place-content-start font-bold'>
         <div class='rounded px-3.5 !text-custom h-7 text-nowrap bg-primary/10 text-sm inline-flex items-center'>
           {$ofStore ?? duration(current) ?? 'N/A'}
         </div>
-        <Button class='!text-custom select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold' on:click={() => goto('/#/app/search', { state: { search: { format: [current?.format ?? null] } } })}>
+        <Button class='!text-custom h-7 text-nowrap bg-primary/10 font-bold' on:click={() => goto(filterRoute, { state: { search: { format: [current?.format ?? null] } } })}>
           {format(current)}
         </Button>
-        <Button class='!text-custom select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold' on:click={() => goto('/#/app/search', { state: { search: { status: [current?.status ?? null] } } })}>
+        <Button class='!text-custom h-7 text-nowrap bg-primary/10 font-bold' on:click={() => goto(filterRoute, { state: { search: { status: [current?.status ?? null] } } })}>
           {status(current)}
         </Button>
-        {#if season(current)}
-          <Button class='!text-custom select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold capitalize' on:click={() => goto('/#/app/search', { state: { search: { season: current?.season ?? null, seasonYear: current?.seasonYear ?? null } } })}>
+        {#if !isManga && season(current)}
+          <Button class='!text-custom h-7 text-nowrap bg-primary/10 font-bold capitalize' on:click={() => goto(filterRoute, { state: { search: { season: current?.season ?? null, seasonYear: current?.seasonYear ?? null } } })}>
             {season(current)}
           </Button>
         {/if}
         {#if current.weightedScore}
-          <Button class='select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold {getTextColorForRating(current.weightedScore)}' on:click={() => goto('/#/app/search', { state: { search: { sort: ['SCORE_DESC'] } } })}>
+          <Button class='h-7 text-nowrap bg-primary/10 font-bold {getTextColorForRating(current.weightedScore)}' on:click={() => goto(filterRoute, { state: { search: { sort: ['SCORE_DESC'] } } })}>
             {current.weightedScore}%
           </Button>
         {/if}
       </div>
       <div class='flex flex-row w-[280px] max-w-full'>
-        <PlayButton media={current} size='default' class='grow bg-custom select:!bg-custom-600 text-contrast mr-2' />
-        <FavoriteButton media={current} class='ml-2 select:!text-custom' variant='ghost' size='icon' />
-        <BookmarkButton media={current} class='ml-2 select:!text-custom' variant='ghost' size='icon' />
+        {#if !isManga}
+          <PlayButton media={current} size='default' class='grow bg-custom text-contrast mr-2' />
+        {/if}
+        <FavoriteButton media={current} class={isManga ? 'grow' : 'ml-2'} variant='ghost' size='icon' />
+        <BookmarkButton media={current} class={isManga ? 'ml-2 grow' : 'ml-2'} variant='ghost' size='icon' />
       </div>
     </div>
     <div class='flex flex-col self-end lg:items-end items-center lg:pr-5 w-full min-w-0'>
@@ -121,7 +129,7 @@
       </div>
       <div class='hidden lg:flex gap-2 items-center lg:self-end pt-4 flex-nowrap max-w-full lg:place-content-end'>
         {#each current.genres ?? [] as genre (genre)}
-          <Button variant='ghost' class='!text-custom select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold' on:click={() => goto('/#/app/search', { state: { search: { genre: [genre] } } })}>
+          <Button variant='ghost' class='!text-custom h-7 text-nowrap bg-primary/10 font-bold' on:click={() => goto(filterRoute, { state: { search: { genre: [genre] } } })}>
             {genre}
           </Button>
         {/each}
