@@ -1,13 +1,17 @@
-//! Casting device discovery (Phase 7).
+//! Casting device discovery and playback.
 //!
-//! Chromecast devices are announced over mDNS (`_googlecast._tcp.local.`);
-//! DLNA renderers over SSDP. Discovery is the first slice; connecting and
-//! loading media follow.
+//! Mirrors Hayase's casting stack: Chromecast mDNS + DIAL discovery with
+//! CASTV2 `F433D22E` UrlCast playback, and DLNA MediaRenderer discovery with
+//! SOAP AVTransport playback.
 
 pub mod castv2;
 pub mod chromecast;
+pub mod dlna;
 pub mod session;
+pub mod ssdp;
 
 pub use castv2::{CastConnection, CastMessage, Payload};
 pub use chromecast::{CastDevice, Discovery};
-pub use session::{cast_host, Application, CastSession, MediaStatus, Sessions};
+pub use session::{
+    cast_host, parse_display_target, Application, CastSession, CastTarget, MediaStatus, Sessions,
+};

@@ -2,9 +2,9 @@
 //!
 //! Replaces the WebTorrent `createServer()` endpoint from
 //! `hayase-torrent-client/index.ts`. Differences / hardening:
-//! - Binds loopback only (`127.0.0.1:0`).
-//! - Every URL contains a random per-session token, so unrelated local apps or
-//!   web pages cannot enumerate/download torrent files from the server.
+//! - Binds all IPv4 interfaces so LAN cast devices can fetch media/attachments.
+//! - Every URL contains a random per-session token, so unrelated local apps,
+//!   web pages, or LAN peers cannot enumerate/download torrent files without it.
 //! - Only files that exist in the torrent metadata are served; the route takes
 //!   an infohash + numeric file id, never a filesystem path.
 //! - Supports HTTP Range requests (required for seeking in video players).

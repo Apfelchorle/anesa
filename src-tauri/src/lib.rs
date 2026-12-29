@@ -151,8 +151,11 @@ pub fn run() {
             app.manage(net_state);
             app.manage(torrent_state);
             app.manage(remote_state);
-            app.manage(cast::Discovery::default());
-            app.manage(cast::Sessions::default());
+            let cast_discovery = cast::Discovery::default();
+            cast_discovery.start(|_| {});
+            let cast_sessions = cast::Sessions::new(cast_discovery.clone());
+            app.manage(cast_discovery);
+            app.manage(cast_sessions);
             app.manage(PlayerState::default());
             app.manage(discord::DiscordState::new());
 

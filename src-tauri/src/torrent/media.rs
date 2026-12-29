@@ -424,8 +424,21 @@ pub fn attachment_url(
     att_id: usize,
     filename: &str,
 ) -> String {
+    attachment_url_for_host("127.0.0.1", port, token, hash, file_id, att_id, filename)
+}
+
+/// Build a streaming/attachment URL for a specific host (e.g. the LAN IP).
+pub fn attachment_url_for_host(
+    host: &str,
+    port: u16,
+    token: &str,
+    hash: &str,
+    file_id: usize,
+    att_id: usize,
+    filename: &str,
+) -> String {
     let encoded =
         percent_encoding::utf8_percent_encode(filename, percent_encoding::NON_ALPHANUMERIC)
             .to_string();
-    format!("http://127.0.0.1:{port}/attachment/{token}/{hash}/{file_id}/{att_id}/{encoded}")
+    format!("http://{host}:{port}/attachment/{token}/{hash}/{file_id}/{att_id}/{encoded}")
 }

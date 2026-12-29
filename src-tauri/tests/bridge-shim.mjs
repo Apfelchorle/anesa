@@ -191,6 +191,26 @@ const discovered = []
 await window.native.getDisplays(devices => discovered.push(devices))
 assert.deepEqual(discovered, [[{ friendlyName: 'Living Room TV', host: 'cast://192.168.1.20' }]])
 
+// Cast playback forwards the full media object plus hash/file id.
+const castMedia = {
+  contentId: 'http://192.168.1.20:9000/stream/token/hash/0/episode.mkv',
+  contentType: 'video/x-matroska',
+  streamType: 'BUFFERED',
+  metadata: { title: 'Episode 1', episodeNumber: 1 },
+  customData: { hash: 'a'.repeat(40), id: 0 }
+}
+await window.native.castPlay('cast://192.168.1.20', 'a'.repeat(40), 0, castMedia)
+const castCall = calls.find(call => call.cmd === 'cast_play')
+assert.deepEqual(castCall.args, {
+  host: 'cast://192.168.1.20',
+  hash: 'a'.repeat(40),
+  id: 0,
+  media: castMedia
+})
+await assert.rejects(window.native.castPlay('cast://192.168.1.20', 'a'.repeat(40), 0, {}), /media URL/)
+await window.native.castClose('dlna://192.168.1.40')
+assert.deepEqual(calls.at(-1), { cmd: 'cast_close', args: { host: 'dlna://192.168.1.40' } })
+
 // Authorize deep links resolve pending AniList code/PKCE and legacy implicit
 // flow requests according to their OAuth state parameter.
 function emitNavigate (payload) {

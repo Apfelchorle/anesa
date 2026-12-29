@@ -917,12 +917,15 @@ pub async fn cast_discover(
 #[tauri::command]
 pub async fn cast_play(
     host: String,
-    url: String,
-    content_type: String,
+    hash: String,
+    id: usize,
+    media: Value,
+    torrent: State<'_, TorrentState>,
     sessions: State<'_, crate::cast::Sessions>,
 ) -> Result<(), String> {
-    let host = crate::cast::cast_host(&host)?;
-    sessions.play(&host, &url, &content_type).await
+    validate_infohash(&hash)?;
+    let backend = torrent.backend();
+    sessions.play(&host, backend, &hash, id, media).await
 }
 
 #[tauri::command]
@@ -930,9 +933,7 @@ pub async fn cast_close(
     host: String,
     sessions: State<'_, crate::cast::Sessions>,
 ) -> Result<(), String> {
-    let host = crate::cast::cast_host(&host)?;
-    sessions.close(&host).await;
-    Ok(())
+    sessions.close(&host).await
 }
 
 #[tauri::command]

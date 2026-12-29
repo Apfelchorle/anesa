@@ -58,6 +58,8 @@ axum-server = { version = "0.9", features = ["tls-rustls"] }
 mdns-sd = "0.22"
 rustls = "0.23"
 tokio-rustls = "0.26"
+if-addrs = "0.15"
+xmltree = "0.10"
 
 [features]
 default = ["custom-protocol"]

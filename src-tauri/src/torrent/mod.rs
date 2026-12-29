@@ -246,6 +246,9 @@ pub struct Attachment {
     pub mimetype: String,
     pub id: usize,
     pub url: String,
+    /// LAN-reachable URL used by cast devices.
+    #[serde(default)]
+    pub lan: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

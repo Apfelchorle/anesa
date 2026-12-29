@@ -507,8 +507,7 @@
     castPlay: function (host, hash, id, media) {
       var contentId = media && (media.contentId || media.url)
       if (!contentId) return Promise.reject(new Error('castPlay requires a media URL'))
-      var contentType = (media && media.contentType) || 'video/mp4'
-      return invoke('cast_play', { host: String(host), url: String(contentId), contentType: String(contentType) })
+      return invoke('cast_play', { host: String(host), hash: String(hash), id: id, media: media })
     },
     castClose: function (host) {
       return invoke('cast_close', { host: String(host) })

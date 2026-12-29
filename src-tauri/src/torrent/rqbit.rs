@@ -1558,6 +1558,7 @@ impl TorrentBackend for RqbitBackend {
         let meta = self.ensure_media_meta(hash, id).await?;
         let port = self.stream_port;
         let token = &self.stream_token;
+        let lan_ip = local_lan_ip();
         let mut out = Vec::with_capacity(meta.attachment_ids.len());
         for att_id in meta.attachment_ids {
             if let Some(att) = self
@@ -1572,6 +1573,9 @@ impl TorrentBackend for RqbitBackend {
                     mimetype: att.mime.clone(),
                     id: att_id,
                     url: super::media::attachment_url(port, token, hash, id, att_id, &att.name),
+                    lan: super::media::attachment_url_for_host(
+                        &lan_ip, port, token, hash, id, att_id, &att.name,
+                    ),
                 });
             }
         }
@@ -1672,7 +1676,10 @@ pub async fn start_rqbit(
         nat::spawn_keepalive(nat_state.clone(), listen.port());
     }
 
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+    // Bind on all IPv4 interfaces so cast devices on the LAN can reach the
+    // token-protected stream/attachment routes. Every route still requires the
+    // random per-session token and validates hashes/file ids.
+    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0))
         .await
         .map_err(|e| format!("Failed to bind streaming server: {e}"))?;
     let stream_port = listener

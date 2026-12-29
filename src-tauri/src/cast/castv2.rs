@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::{pki_types, ClientConfig, DigitallySignedStruct, SignatureScheme};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
@@ -25,6 +25,7 @@ pub mod namespace {
     pub const RECEIVER: &str = "urn:x-cast:com.google.cast.receiver";
     pub const MEDIA: &str = "urn:x-cast:com.google.cast.media";
     pub const WEB_RECEIVER: &str = "urn:x-cast:com.google.cast.web";
+    pub const URL_CAST: &str = "urn:x-cast:com.url.cast";
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -259,42 +260,87 @@ impl CastConnection {
         Ok(Self { stream })
     }
 
+    /// Split the connection into independent read and write halves. Used by
+    /// the request-response/heartbeat actor in the session layer.
+    pub fn into_split(
+        self,
+    ) -> (
+        CastReader<tokio::io::ReadHalf<tokio_rustls::client::TlsStream<TcpStream>>>,
+        CastWriter<tokio::io::WriteHalf<tokio_rustls::client::TlsStream<TcpStream>>>,
+    ) {
+        let (reader, writer) = tokio::io::split(self.stream);
+        (CastReader { stream: reader }, CastWriter { stream: writer })
+    }
+
     /// Write one length-prefixed frame.
     pub async fn send(&mut self, message: &CastMessage) -> Result<(), String> {
-        let body = message.encode();
-        let len = u32::try_from(body.len()).map_err(|_| "Frame is too large")?;
-        self.stream
-            .write_all(&len.to_be_bytes())
-            .await
-            .map_err(|error| format!("Failed to write cast frame header: {error}"))?;
-        self.stream
-            .write_all(&body)
-            .await
-            .map_err(|error| format!("Failed to write cast frame: {error}"))?;
-        self.stream
-            .flush()
-            .await
-            .map_err(|error| format!("Failed to flush cast frame: {error}"))
+        write_frame(&mut self.stream, message).await
     }
 
     /// Read one length-prefixed frame and decode it.
     pub async fn recv(&mut self) -> Result<CastMessage, String> {
-        let mut header = [0u8; 4];
-        self.stream
-            .read_exact(&mut header)
-            .await
-            .map_err(|error| format!("Failed to read cast frame header: {error}"))?;
-        let len = u32::from_be_bytes(header) as usize;
-        if len == 0 || len > MAX_FRAME_BYTES {
-            return Err(format!("Invalid cast frame length: {len}"));
-        }
-        let mut body = vec![0u8; len];
-        self.stream
-            .read_exact(&mut body)
-            .await
-            .map_err(|error| format!("Failed to read cast frame: {error}"))?;
-        CastMessage::decode(&body)
+        read_frame(&mut self.stream).await
     }
+}
+
+/// Read half of a CASTV2 connection.
+pub struct CastReader<R> {
+    stream: R,
+}
+
+impl<R: AsyncRead + Unpin> CastReader<R> {
+    pub async fn recv(&mut self) -> Result<CastMessage, String> {
+        read_frame(&mut self.stream).await
+    }
+}
+
+/// Write half of a CASTV2 connection.
+pub struct CastWriter<W> {
+    stream: W,
+}
+
+impl<W: AsyncWrite + Unpin> CastWriter<W> {
+    pub async fn send(&mut self, message: &CastMessage) -> Result<(), String> {
+        write_frame(&mut self.stream, message).await
+    }
+}
+
+async fn write_frame<W: AsyncWrite + Unpin>(
+    stream: &mut W,
+    message: &CastMessage,
+) -> Result<(), String> {
+    let body = message.encode();
+    let len = u32::try_from(body.len()).map_err(|_| "Frame is too large")?;
+    stream
+        .write_all(&len.to_be_bytes())
+        .await
+        .map_err(|error| format!("Failed to write cast frame header: {error}"))?;
+    stream
+        .write_all(&body)
+        .await
+        .map_err(|error| format!("Failed to write cast frame: {error}"))?;
+    stream
+        .flush()
+        .await
+        .map_err(|error| format!("Failed to flush cast frame: {error}"))
+}
+
+async fn read_frame<R: AsyncRead + Unpin>(stream: &mut R) -> Result<CastMessage, String> {
+    let mut header = [0u8; 4];
+    stream
+        .read_exact(&mut header)
+        .await
+        .map_err(|error| format!("Failed to read cast frame header: {error}"))?;
+    let len = u32::from_be_bytes(header) as usize;
+    if len == 0 || len > MAX_FRAME_BYTES {
+        return Err(format!("Invalid cast frame length: {len}"));
+    }
+    let mut body = vec![0u8; len];
+    stream
+        .read_exact(&mut body)
+        .await
+        .map_err(|error| format!("Failed to read cast frame: {error}"))?;
+    CastMessage::decode(&body)
 }
 
 #[cfg(test)]
