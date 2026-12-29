@@ -150,6 +150,9 @@
 <SettingCard let:id title='Hide Spoilers' description='Hides potential spoilers such as titles, descriptions, episode images and ratings throughout the app.'>
   <Switch {id} bind:checked={$settings.hideSpoilers} />
 </SettingCard>
+<SettingCard let:id title='Watch Time' description='Shows estimated watch time on anime pages and your AniList watch time total on the Accounts card. Disabling also stops the extra watch-time lookup.'>
+  <Switch {id} bind:checked={$settings.showWatchTime} />
+</SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Theme</div>
 <SettingCard let:id title='Legacy UI' description='Use a flatter classic interface with square corners, no glass blur, no decorative motion and no view transitions. Applies instantly.'>

@@ -7,6 +7,7 @@
   import type { LayoutData } from './$types'
 
   import EntryEditor from '#lib/components/EntryEditor.svelte'
+  import WatchTime from '#lib/components/WatchTime.svelte'
   import Anilist from '#lib/components/icons/Anilist.svelte'
   import MyAnimeList from '#lib/components/icons/MyAnimeList.svelte'
   import SquiggleArrow from '#lib/components/icons/SquiggleArrow.svelte'
@@ -99,6 +100,7 @@
         <div class='flex flex-col gap-1.5 text-center md:text-start w-full'>
           <h2 class='line-clamp-1 text-base md:text-lg font-light text-muted-foreground select-all'>{media.title?.romaji?.toLowerCase().trim() === title(media).toLowerCase().trim() ? nativeTitle : romajiTitle}</h2>
           <h1 class='font-black text-3xl md:text-4xl line-clamp-2 text-foreground select-all'>{title(media)}</h1>
+          <WatchTime {media} />
           <div class='flex-wrap w-full justify-start md:pt-1 gap-2 hidden md:flex'>
             <div class='rounded px-3.5 font-bold bg-custom text-contrast'>
               {$ofStore ?? duration(media) ?? 'N/A'}

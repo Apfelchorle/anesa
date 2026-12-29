@@ -5,6 +5,7 @@
   import { toast } from 'svelte-sonner'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
+  import WatchTime from '#lib/components/WatchTime.svelte'
   import Anilist from '#lib/components/icons/Anilist.svelte'
   import Kitsu from '#lib/components/icons/Kitsu.svelte'
   import MyAnimeList from '#lib/components/icons/MyAnimeList.svelte'
@@ -103,6 +104,7 @@
           </div>
         </div>
       </div>
+      <WatchTime />
     {:else}
       <div>Not logged in</div>
     {/if}

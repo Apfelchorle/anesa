@@ -53,6 +53,7 @@ export default {
   showHentai: false,
   hideSpoilers: false,
   releaseNotifications: true,
+  showWatchTime: true,
   theme: 'default' as 'default' | 'light' | 'catppuccin' | 'dracula' | 'gruvbox' | 'lavender' | 'system' | 'custom',
   customThemeColors: {
     '--custom-background': '#000000',
