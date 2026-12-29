@@ -3,6 +3,8 @@
   import { onDestroy, onMount } from 'svelte'
   import { get } from 'svelte/store'
 
+  import WaterLogo from './waterLogo.svelte'
+
   import type { Media } from '#lib/modules/anilist'
 
   import { page } from '#lib/app-state'
@@ -140,17 +142,15 @@
     <img src={cover(media)} alt='' aria-hidden='true' class='pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-15 blur-2xl' />
   {/if}
   <div class='relative flex w-full max-w-[28rem] flex-col items-center gap-6'>
-    <!-- a faint copy of the logo, with a bright copy on top that fills from left to right -->
     <div
-      class='logo-pulse grid w-full place-items-center'
+      class='grid w-full place-items-center'
       role='progressbar'
       aria-label='Loading {mediaTitle}'
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress * 100)}>
       {#if logo}
-        <img src={logo} alt='' class='col-start-1 row-start-1 max-h-60 max-w-full select-none opacity-20' />
-        <img src={logo} alt={mediaTitle} class='col-start-1 row-start-1 max-h-60 max-w-full select-none transition-[clip-path] duration-200 ease-out' style='clip-path: inset(0 {100 - progress * 100}% 0 0)' />
+        <WaterLogo src={logo} alt={mediaTitle} level={progress} class='max-h-60 max-w-full' />
       {:else}
         <div class='text-center text-3xl font-black tracking-tight text-foreground'>{mediaTitle}</div>
       {/if}
@@ -185,22 +185,6 @@
         opacity: 1;
         scale: 1;
         filter: blur(0);
-      }
-    }
-
-    .logo-pulse {
-      animation: logo-pulse 2s ease-in-out infinite;
-    }
-
-    @keyframes logo-pulse {
-      0%, 100% {
-        opacity: 0.4;
-        scale: 1;
-      }
-
-      50% {
-        opacity: 1;
-        scale: 1.05;
       }
     }
   }

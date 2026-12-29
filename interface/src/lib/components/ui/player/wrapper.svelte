@@ -15,6 +15,7 @@
   import { persisted } from 'svelte-persisted-store'
 
   import LoadingOverlay from './loadingOverlay.svelte'
+  import LogoLoader from './logoLoader.svelte'
   import Mediahandler from './mediahandler.svelte'
 
   import { page } from '#lib/app-state'
@@ -154,10 +155,14 @@
     {/if}
     {#if $active}
       {#await $active}
-        <div class='w-full flex flex-col gap-2 justify-center items-center bg-background {isMiniplayer ? 'aspect-video' : 'h-full' } text-center text-foreground' on:click={openPlayer}>
-          <div class='border-[3px] rounded-[50%] w-10 h-10 drop-shadow-lg border-transparent border-t-primary animate-spin' />
-          Loading torrent metadata,<br />
-          this might take a minute...
+        <div class='relative w-full bg-black {isMiniplayer ? 'aspect-video' : 'h-full'}' on:click={openPlayer}>
+          {#if $playerLoading}
+            <LogoLoader media={$playerLoading.media} />
+          {:else}
+            <div class='absolute inset-0 grid place-items-center'>
+              <div class='border-[3px] rounded-[50%] w-10 h-10 drop-shadow-lg border-transparent border-t-primary animate-spin' />
+            </div>
+          {/if}
         </div>
       {:then mediaInfo}
         {#if mediaInfo}

@@ -33,6 +33,7 @@
   import DownloadStats from './downloadstats.svelte'
   import EpisodesModal from './episodesmodal.svelte'
   import { condition, loadWithDefaults } from './keybinds.svelte'
+  import LogoLoader from './logoLoader.svelte'
   import Options from './options.svelte'
   import PictureInPicture from './pip'
   import Seekbar from './seekbar.svelte'
@@ -217,6 +218,21 @@
   $: $isPlaying = !paused
 
   $: buffering = readyState < 3 && !paused
+
+  // the logo loader stays up until HAVE_ENOUGH_DATA, for each new file.
+  // the custom engine never reports more than HAVE_FUTURE_DATA, so that is its limit
+  let shownUrl: string | undefined
+  function showVideo () {
+    shownUrl = mediaInfo.file.url
+  }
+  $: if (readyState >= (useMediaBunnyPlayback ? 3 : 4)) showVideo()
+  // a slow stream can play for a long time at HAVE_FUTURE_DATA, don't cover video which is already playing
+  let playingTimer: ReturnType<typeof setTimeout> | undefined
+  function watchPlaying (playing: boolean) {
+    clearTimeout(playingTimer)
+    if (playing) playingTimer = setTimeout(showVideo, 3000)
+  }
+  $: watchPlaying(readyState === 3 && !paused)
   $: immersed = (!buffering && !paused && !ended && !pictureInPictureElement && !pointerMoving) || fastForwarding
   $: isMiniplayer = $page.route.id !== '/app/player'
 
@@ -933,7 +949,12 @@
       on:loadedmetadata={autoPlay}
       on:pointermove={() => resetMove()}
       on:contextmenu={openSettings}
+      on:error={showVideo}
     />
+  {/if}
+  <!-- sits below the controls, so they stay usable while loading -->
+  {#if shownUrl !== mediaInfo.file.url}
+    <LogoLoader media={mediaInfo.media} />
   {/if}
   {#if !isMiniplayer}
     <div class='absolute size-full flex items-center justify-center top-0 pointer-events-none'>
@@ -983,7 +1004,7 @@
           <div class='h-full w-1/4 pointer-events-auto' use:holdToFF={'pointer'} use:customDoubleClick={{ double: () => seek(Number($settings.playerSeek)), single: mobilePlayPause }} />
         </div>
       {/if}
-      {#if buffering}
+      {#if buffering && shownUrl === mediaInfo.file.url}
         <div in:fade={{ duration: 200, delay: 500 }} out:fade={{ duration: 200 }}>
           <div class='border-[3px] rounded-[50%] w-10 h-10 drop-shadow-lg border-transparent border-t-foreground animate-spin' />
         </div>

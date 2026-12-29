@@ -63,16 +63,20 @@
   <Calendar size={18} />
 </SidebarButton>
 <SidebarButton href='/#/app/w2g' class='animated-icon' {size} label='Together' aria-label='Watch Together'>
-  <Users size={18} />
-  {#if $w2globby}
-    <StatusDot class='top-1 right-1 absolute !me-0' variant='COMPLETED' />
-  {/if}
+  <span class='relative'>
+    <Users size={18} />
+    {#if $w2globby}
+      <StatusDot class='-top-1 -right-1.5 absolute !me-0' variant='COMPLETED' />
+    {/if}
+  </span>
 </SidebarButton>
 <SidebarButton href='/#/app/chat' class='animated-icon' {size} label='Chat' aria-label='Global Chat'>
-  <Messages size={18} />
-  {#if $irc}
-    <StatusDot class='top-1 right-1 absolute !me-0' variant='COMPLETED' />
-  {/if}
+  <span class='relative'>
+    <Messages size={18} />
+    {#if $irc}
+      <StatusDot class='-top-1 -right-1.5 absolute !me-0' variant='COMPLETED' />
+    {/if}
+  </span>
 </SidebarButton>
 <SidebarButton href='/#/app/client' class='animated-icon' {size} label='Client' aria-label='Client'>
   <Download size={18} />
