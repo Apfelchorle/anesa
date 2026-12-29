@@ -24,6 +24,9 @@
 
   let hidden = true
 
+  // time the cover has to expand before the preview card opens
+  const PREVIEW_DELAY = 350
+
   $: isManga = media.type === 'MANGA'
 
   function onclick () {
@@ -37,15 +40,15 @@
   export let first = false
 </script>
 
-<div class='text-foreground cursor-pointer shrink-0 relative supports-[anchor-scope:--card]:static pointer-events-auto active:z-[10] focus-visible:z-[10] [anchor-scope:--card] [anchor-name:--card] [contain-intrinsic-size:auto_11.5rem_auto_323px]'
+<div class='small-card text-foreground cursor-pointer shrink-0 relative supports-[anchor-scope:--card]:static pointer-events-auto active:z-[10] focus-visible:z-[10] [anchor-scope:--card] [anchor-name:--card] [contain-intrinsic-size:auto_11.5rem_auto_323px]'
   class:no-scale={!hidden && hoverable}
   style:content-visibility={hidden ? 'auto' : 'visible'}
-  use:hover={[onclick, onhover]}>
+  use:hover={[onclick, onhover, PREVIEW_DELAY]}>
   {#if !hidden && hoverable}
     <PreviewCard {media} class={cn(first && 'left-36 md:left-1/2')} />
   {/if}
   <div class='animate-[load-in_0.3s_ease_0s_1] w-[11.5rem] h-[323px] flex flex-col p-4'>
-    <div class='h-[13.5rem]'>
+    <div class='cover h-[13.5rem]'>
       <Load src={coverMedium(media)} alt='cover' class='object-cover size-full rounded' color={media.coverImage?.color} />
     </div>
     <div class='pt-3 font-black text-[.8rem] line-clamp-2'>
@@ -70,3 +73,21 @@
     </div>
   </div>
 </div>
+
+<style>
+  .cover {
+    transition: scale 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .small-card:hover .cover {
+      scale: 1.07;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cover {
+      transition: none;
+    }
+  }
+</style>

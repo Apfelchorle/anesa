@@ -75,7 +75,7 @@ let lastHoverElement: ((_: boolean) => unknown) | null = null
 /**
  * Adds hover and click event listeners to the specified node.
  */
-export function hover (node: HTMLElement, [cb = noop, hoverUpdate = noop]: [typeof noop, (_: boolean) => void]) {
+export function hover (node: HTMLElement, [cb = noop, hoverUpdate = noop, delay = HOVER_TIME]: [typeof noop, (_: boolean) => void, number?]) {
   const ctrl = new AbortController()
   let hoverTimer: ReturnType<typeof setTimeout>
   function cleanupTimer () {
@@ -123,7 +123,7 @@ export function hover (node: HTMLElement, [cb = noop, hoverUpdate = noop]: [type
     if (inputType.value === 'touch') return
     if (inputType.value === 'mouse') {
       cleanupTimer()
-      hoverTimer = setTimeout(hoverElement, HOVER_TIME)
+      hoverTimer = setTimeout(hoverElement, delay)
     } else {
       hoverElement()
     }
@@ -152,9 +152,10 @@ export function hover (node: HTMLElement, [cb = noop, hoverUpdate = noop]: [type
       if (Math.abs(e.movementY) > 0) {
         unhoverLastElement()
       }
-    } else if (inputType.value === 'mouse' && hoverTimer) {
+    } else if (inputType.value === 'mouse' && hoverTimer && delay === HOVER_TIME) {
+      // longer delays count from pointerenter, so a moving mouse does not hold them off
       cleanupTimer()
-      hoverTimer = setTimeout(hoverElement, HOVER_TIME)
+      hoverTimer = setTimeout(hoverElement, delay)
     }
   }, ctrl)
   node.addEventListener('drag', () => {

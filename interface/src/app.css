@@ -590,10 +590,12 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
   }
 
   .glass-button-primary {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 92%, white 8%), var(--primary));
+    /* keep colour and sheen separate: a bg-* utility only replaces background-color */
+    background-color: var(--primary);
+    background-image: linear-gradient(180deg, color-mix(in srgb, white 8%, transparent), transparent);
     color: var(--primary-foreground);
-    border: 1px solid color-mix(in srgb, var(--primary) 68%, white 24%);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 30%, transparent), 0 6px 18px -8px color-mix(in srgb, var(--primary) 55%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
+    border: 1px solid color-mix(in srgb, white 14%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 14%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
   }
 
   .glass-button-primary:hover:not(:disabled) {
@@ -637,7 +639,8 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
   }
 
   .glass-button-destructive {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--destructive) 88%, white 12%), var(--destructive));
+    background-color: var(--destructive);
+    background-image: linear-gradient(180deg, color-mix(in srgb, white 12%, transparent), transparent);
     color: var(--destructive-foreground);
     border: 1px solid color-mix(in srgb, var(--destructive) 65%, white 20%);
     box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 24%, transparent), 0 6px 18px -10px color-mix(in srgb, var(--destructive) 70%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
