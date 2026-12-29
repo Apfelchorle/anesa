@@ -104,7 +104,10 @@ mod tests {
     #[test]
     fn reports_status_and_retry_after() {
         assert_eq!(failure(503, None), "Translation failed: 503");
-        assert_eq!(failure(429, Some("30")), "Translation failed: 429; retry-after=30");
+        assert_eq!(
+            failure(429, Some("30")),
+            "Translation failed: 429; retry-after=30"
+        );
     }
 
     #[test]
