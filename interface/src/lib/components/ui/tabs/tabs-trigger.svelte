@@ -10,6 +10,15 @@
   export let value: $$Props['value']
   export let indicator: $$Props['indicator'] = false
   export { className as class }
+
+  const tabKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
+
+  function handleKeydown (event: CustomEvent<{ originalEvent: KeyboardEvent }>) {
+    const original = event.detail?.originalEvent
+    if (!original || !tabKeys.has(original.key)) return
+    original.stopPropagation()
+    event.stopPropagation()
+  }
 </script>
 
 <TabsPrimitive.Trigger
@@ -21,9 +30,8 @@
   {value}
   {...$$restProps}
   on:click
-  on:keydown
+  on:keydown={handleKeydown}
   on:focus
-  on:keydown={e => e.preventDefault()}
 >
   <slot />
 </TabsPrimitive.Trigger>

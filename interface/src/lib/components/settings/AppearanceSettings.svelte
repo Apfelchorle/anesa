@@ -3,6 +3,7 @@
   import { toast } from 'svelte-sonner'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
+  import TabToggle from '#lib/components/TabToggle.svelte'
   import { Button } from '#lib/components/ui/button'
   import { SingleCombo } from '#lib/components/ui/combobox'
   import * as Dialog from '#lib/components/ui/dialog'
@@ -104,6 +105,11 @@
     NATIVE: 'Native (進撃の巨人)'
   } as const
 
+  const sidebarLogos = {
+    app: 'App Logo',
+    pfp: 'Profile Picture'
+  } as const
+
   function resetCustomTheme () {
     $settings.customThemeColors = { ...defaults.customThemeColors }
   }
@@ -143,6 +149,9 @@
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Display</div>
 <SettingCard title='Title Language' description='What language should anime titles be displayed in.' let:id>
   <SingleCombo bind:value={$settings.titleType} items={titleTypes} {id} class='w-60 shrink-0' />
+</SettingCard>
+<SettingCard let:id title='Sidebar Logo' description='What the sidebar logo should be: the app logo or your profile picture.'>
+  <SingleCombo bind:value={$settings.sidebarLogo} items={sidebarLogos} {id} class='w-60 shrink-0' />
 </SettingCard>
 <SettingCard let:id title='Show Hentai' description={'Shows hentai content throughout the app. If disabled all hentai content will be hidden and not shown in search results, but shown if present in your list.\n\nThis is also an AniList account setting, so make sure it is enabled in account settings as well to avoid inconsistencies.'}>
   <Switch {id} bind:checked={$settings.showHentai} />
@@ -200,6 +209,29 @@
     </div>
   </SettingCard>
 {/if}
+
+<div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Visible Tabs</div>
+<SettingCard class='md:flex-col md:items-start' title='Navigation Tabs' description='Choose which tabs appear in the sidebar and mobile menu. Settings and Support stay visible so you can always change them back.'>
+  <div class='grid w-full gap-2 sm:grid-cols-2 xl:grid-cols-3'>
+    <TabToggle id='toggle-home-tab' label='Home' description='Trending & seasonal picks' bind:checked={$settings.showHomeTab} />
+    <TabToggle id='toggle-search-tab' label='Search' description='Browse anime by filter' bind:checked={$settings.showSearchTab} />
+    <TabToggle id='toggle-manga-tab' label='Manga' description='Manga browse & search' bind:checked={$settings.showMangaTab} />
+    <TabToggle id='toggle-schedule-tab' label='Schedule' description='Weekly airing calendar' bind:checked={$settings.showScheduleTab} />
+    <TabToggle id='toggle-together-tab' label='Together' description='Watch together lobbies' bind:checked={$settings.showTogetherTab} />
+    <TabToggle id='toggle-chat-tab' label='Chat' description='Global chat' bind:checked={$settings.showChatTab} />
+    <TabToggle id='toggle-client-tab' label='Client' description='Torrents & downloads' bind:checked={$settings.showClientTab} />
+    <TabToggle id='toggle-notifications-tab' label='Notifications' description='Release notifications' bind:checked={$settings.showNotificationsTab} />
+    <TabToggle id='toggle-profile-tab' label='Profile' description='AniList profile shortcut' bind:checked={$settings.showProfileTab} />
+  </div>
+</SettingCard>
+<SettingCard class='md:flex-col md:items-start' title='Detail Page Tabs' description='Choose which extra sections appear on anime and manga pages. Episodes and Details stay available.'>
+  <div class='grid w-full gap-2 sm:grid-cols-2 xl:grid-cols-4'>
+    <TabToggle id='toggle-relations-tab' label='Relations' description='Sequels & related entries' bind:checked={$settings.showRelationsTab} />
+    <TabToggle id='toggle-threads-tab' label='Threads' description='Community discussions' bind:checked={$settings.showThreadsTab} />
+    <TabToggle id='toggle-themes-tab' label='Themes' description='Openings & endings (anime)' bind:checked={$settings.showThemesTab} />
+    <TabToggle id='toggle-recommendations-tab' label='Recommendations' description='Similar series picks' bind:checked={$settings.showRecommendationsTab} />
+  </div>
+</SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Layout</div>
 <SettingCard let:id title='Navigation Buttons' description="Show backwards/forwards navigation buttons for when mouse buttons aren't available.">

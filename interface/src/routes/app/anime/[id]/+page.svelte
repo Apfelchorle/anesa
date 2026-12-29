@@ -2,6 +2,7 @@
   import { SvelteFlowProvider } from '@xyflow/svelte'
   import { cubicInOut } from 'svelte/easing'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { get } from 'svelte/store'
   import { crossfade } from 'svelte/transition'
 
   import type { PageData } from './$types'
@@ -14,6 +15,7 @@
   import { Themes } from '#lib/components/ui/themes'
   import '@xyflow/svelte/dist/style.css'
   import { dragScroll } from '#lib/modules/navigate'
+  import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
 
   export let data: PageData
@@ -30,18 +32,28 @@
 
   $: eps = data.eps
 
-  const tabs = [
+  interface SectionTab {
+    value: string
+    label: string
+    setting?: 'showRelationsTab' | 'showThreadsTab' | 'showThemesTab' | 'showRecommendationsTab'
+  }
+
+  const sectionTabs: SectionTab[] = [
     { value: 'episodes', label: 'Episodes' },
-    { value: 'relations', label: 'Relations' },
-    { value: 'threads', label: 'Threads' },
-    { value: 'themes', label: 'Themes' },
-    { value: 'recommendations', label: 'Recommendations' }
+    { value: 'relations', label: 'Relations', setting: 'showRelationsTab' },
+    { value: 'threads', label: 'Threads', setting: 'showThreadsTab' },
+    { value: 'themes', label: 'Themes', setting: 'showThemesTab' },
+    { value: 'recommendations', label: 'Recommendations', setting: 'showRecommendationsTab' }
   ]
+
+  $: tabs = sectionTabs.filter(tab => !tab.setting || $settings[tab.setting])
 
   let value = 'episodes'
 
+  $: if (!tabs.some(tab => tab.value === value)) value = tabs[0]?.value ?? 'episodes'
+
   const [send, receive] = crossfade({
-    duration: () => (prefersReducedMotion.current ? 0 : 220),
+    duration: () => (prefersReducedMotion.current || get(settings).legacyUI ? 0 : 220),
     easing: cubicInOut
   })
 </script>
@@ -50,7 +62,7 @@
   <div class='flex justify-start overflow-x-auto' use:dragScroll>
     <Tabs.List orientation='horizontal'>
       {#each tabs as tab (tab.value)}
-        <Tabs.Trigger value={tab.value} tabindex={0} indicator class='px-8 data-[state=active]:text-contrast data-[state=active]:font-bold'>
+        <Tabs.Trigger value={tab.value} id={`tab-${tab.value}`} aria-controls={`panel-${tab.value}`} aria-selected={value === tab.value} indicator class='px-8 data-[state=active]:text-contrast data-[state=active]:font-bold'>
           {#if value === tab.value}
             <span class='absolute inset-0 rounded-lg bg-custom' aria-hidden='true' in:send={{ key: 'anime-tab' }} out:receive={{ key: 'anime-tab' }} />
           {/if}
@@ -59,14 +71,14 @@
       {/each}
     </Tabs.List>
   </div>
-  <Tabs.Content value='episodes' tabindex={-1}>
+  <Tabs.Content value='episodes' id='panel-episodes' aria-labelledby='tab-episodes' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         <EpisodesList {media} {eps} following={info} class='overflow-y-visible' />
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='relations' tabindex={-1}>
+  <Tabs.Content value='relations' id='panel-relations' aria-labelledby='tab-relations' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'relations'}
@@ -79,7 +91,7 @@
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='threads' tabindex={-1}>
+  <Tabs.Content value='threads' id='panel-threads' aria-labelledby='tab-threads' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'threads'}
@@ -90,7 +102,7 @@
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='themes' tabindex={-1}>
+  <Tabs.Content value='themes' id='panel-themes' aria-labelledby='tab-themes' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'themes'}
@@ -101,7 +113,7 @@
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='recommendations' tabindex={-1}>
+  <Tabs.Content value='recommendations' id='panel-recommendations' aria-labelledby='tab-recommendations' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'recommendations'}

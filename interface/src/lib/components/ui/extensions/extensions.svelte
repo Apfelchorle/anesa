@@ -56,8 +56,8 @@
 <Tabs.Root bind:value class='w-full'>
   <div class='flex justify-between items-center gap-3 sm:flex-row flex-col'>
     <Tabs.List class='grid w-full grid-cols-2 md:max-w-72'>
-      <Tabs.Trigger tabindex={0} value='extensions'>Extensions</Tabs.Trigger>
-      <Tabs.Trigger tabindex={0} value='repositories'>Repositories</Tabs.Trigger>
+      <Tabs.Trigger value='extensions' id='tab-extensions' aria-controls='panel-extensions' aria-selected={value === 'extensions'}>Extensions</Tabs.Trigger>
+      <Tabs.Trigger value='repositories' id='tab-repositories' aria-controls='panel-repositories' aria-selected={value === 'repositories'}>Repositories</Tabs.Trigger>
     </Tabs.List>
   </div>
   <div class='gap-3 flex py-3 sm:flex-row flex-col'>
@@ -81,7 +81,7 @@
       </Button>
     {/await}
   </div>
-  <Tabs.Content value='extensions' class='mt-0' tabindex={-1}>
+  <Tabs.Content value='extensions' id='panel-extensions' aria-labelledby='tab-extensions' class='mt-0' tabindex={-1}>
     <div class='flex flex-col gap-y-2 justify-center'>
       {#each Object.entries($savedConfigs) as [id, config] (id)}
         <ExtensionCard {config}>
@@ -139,7 +139,7 @@
       {/each}
     </div>
   </Tabs.Content>
-  <Tabs.Content value='repositories' class='mt-0' tabindex={-1}>
+  <Tabs.Content value='repositories' id='panel-repositories' aria-labelledby='tab-repositories' class='mt-0' tabindex={-1}>
     <div class='flex flex-col gap-y-2 justify-center'>
       {#each Object.entries(Object.groupBy(Object.values($savedConfigs), saved => saved.update ?? '')) as [id, extensions] (id) }
         {@const url = new URL(id)}

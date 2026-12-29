@@ -2,6 +2,7 @@
   import { SvelteFlowProvider } from '@xyflow/svelte'
   import { cubicInOut } from 'svelte/easing'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { get } from 'svelte/store'
   import { crossfade } from 'svelte/transition'
 
   import type { PageData } from './$types'
@@ -13,6 +14,7 @@
   import '@xyflow/svelte/dist/style.css'
   import { desc, format, status } from '#lib/modules/anilist'
   import { dragScroll } from '#lib/modules/navigate'
+  import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
 
   export let data: PageData
@@ -25,17 +27,27 @@
 
   $: mediaId = media.id
 
-  const tabs = [
+  interface SectionTab {
+    value: string
+    label: string
+    setting?: 'showRelationsTab' | 'showThreadsTab' | 'showRecommendationsTab'
+  }
+
+  const sectionTabs: SectionTab[] = [
     { value: 'details', label: 'Details' },
-    { value: 'relations', label: 'Relations' },
-    { value: 'threads', label: 'Threads' },
-    { value: 'recommendations', label: 'Recommendations' }
+    { value: 'relations', label: 'Relations', setting: 'showRelationsTab' },
+    { value: 'threads', label: 'Threads', setting: 'showThreadsTab' },
+    { value: 'recommendations', label: 'Recommendations', setting: 'showRecommendationsTab' }
   ]
+
+  $: tabs = sectionTabs.filter(tab => !tab.setting || $settings[tab.setting])
 
   let value = 'details'
 
+  $: if (!tabs.some(tab => tab.value === value)) value = tabs[0]?.value ?? 'details'
+
   const [send, receive] = crossfade({
-    duration: () => (prefersReducedMotion.current ? 0 : 220),
+    duration: () => (prefersReducedMotion.current || get(settings).legacyUI ? 0 : 220),
     easing: cubicInOut
   })
 
@@ -72,7 +84,7 @@
   <div class='flex justify-start overflow-x-auto' use:dragScroll>
     <Tabs.List orientation='horizontal'>
       {#each tabs as tab (tab.value)}
-        <Tabs.Trigger value={tab.value} tabindex={0} indicator class='px-8 data-[state=active]:text-contrast data-[state=active]:font-bold'>
+        <Tabs.Trigger value={tab.value} id={`tab-${tab.value}`} aria-controls={`panel-${tab.value}`} aria-selected={value === tab.value} indicator class='px-8 data-[state=active]:text-contrast data-[state=active]:font-bold'>
           {#if value === tab.value}
             <span class='absolute inset-0 rounded-lg bg-custom' aria-hidden='true' in:send={{ key: 'manga-tab' }} out:receive={{ key: 'manga-tab' }} />
           {/if}
@@ -81,7 +93,7 @@
       {/each}
     </Tabs.List>
   </div>
-  <Tabs.Content value='details' tabindex={-1}>
+  <Tabs.Content value='details' id='panel-details' aria-labelledby='tab-details' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'details'}
@@ -127,7 +139,7 @@
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='relations' tabindex={-1}>
+  <Tabs.Content value='relations' id='panel-relations' aria-labelledby='tab-relations' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'relations'}
@@ -140,7 +152,7 @@
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='threads' tabindex={-1}>
+  <Tabs.Content value='threads' id='panel-threads' aria-labelledby='tab-threads' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'threads'}
@@ -151,7 +163,7 @@
       </div>
     {/key}
   </Tabs.Content>
-  <Tabs.Content value='recommendations' tabindex={-1}>
+  <Tabs.Content value='recommendations' id='panel-recommendations' aria-labelledby='tab-recommendations' tabindex={-1}>
     {#key value}
       <div class='tab-panel-in'>
         {#if value === 'recommendations'}
