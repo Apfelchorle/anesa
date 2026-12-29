@@ -767,6 +767,7 @@ impl Sessions {
         }
     }
 
+    #[cfg(test)]
     fn with_port(discovery: Discovery, port: u16) -> Self {
         Self {
             discovery,
@@ -1182,23 +1183,12 @@ mod tests {
         tls.flush().await.unwrap();
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, Default)]
     struct MockDeviceLog {
         url_messages: Vec<Value>,
         load_media: Option<Value>,
         stop_session: Option<String>,
         closed: bool,
-    }
-
-    impl Default for MockDeviceLog {
-        fn default() -> Self {
-            Self {
-                url_messages: vec![],
-                load_media: None,
-                stop_session: None,
-                closed: false,
-            }
-        }
     }
 
     /// Mock UrlCast device: answers GET_STATUS, LAUNCH, LOAD, STOP, heartbeat,

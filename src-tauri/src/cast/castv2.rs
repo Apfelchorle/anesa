@@ -238,6 +238,12 @@ pub struct CastConnection {
     stream: tokio_rustls::client::TlsStream<TcpStream>,
 }
 
+pub type CastStream = tokio_rustls::client::TlsStream<TcpStream>;
+pub type SplitCastConnection = (
+    CastReader<tokio::io::ReadHalf<CastStream>>,
+    CastWriter<tokio::io::WriteHalf<CastStream>>,
+);
+
 impl CastConnection {
     /// Connect to a cast device. The device certificate is not verified.
     pub async fn connect(host: &str, port: u16) -> Result<Self, String> {
@@ -262,12 +268,7 @@ impl CastConnection {
 
     /// Split the connection into independent read and write halves. Used by
     /// the request-response/heartbeat actor in the session layer.
-    pub fn into_split(
-        self,
-    ) -> (
-        CastReader<tokio::io::ReadHalf<tokio_rustls::client::TlsStream<TcpStream>>>,
-        CastWriter<tokio::io::WriteHalf<tokio_rustls::client::TlsStream<TcpStream>>>,
-    ) {
+    pub fn into_split(self) -> SplitCastConnection {
         let (reader, writer) = tokio::io::split(self.stream);
         (CastReader { stream: reader }, CastWriter { stream: writer })
     }
