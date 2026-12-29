@@ -9,7 +9,6 @@
 </script>
 
 <script lang='ts'>
-  import CircleX from '@lucide/svelte/icons/circle-x'
   import { tick } from 'svelte'
   import { get } from 'svelte/store'
   import { persisted } from 'svelte-persisted-store'
@@ -17,6 +16,7 @@
   import LoadingOverlay from './loadingOverlay.svelte'
   import LogoLoader from './logoLoader.svelte'
   import Mediahandler from './mediahandler.svelte'
+  import MiniplayerDropZone from './miniplayerDropZone.svelte'
 
   import { page } from '#lib/app-state'
   import { isPlaying } from '#lib/modules/idle'
@@ -82,23 +82,39 @@
   let firstX = 0
   let firstY = 0
 
+  let dropTarget: HTMLDivElement | undefined
+  let overDropTarget = false
+  // where the miniplayer was docked before the drag, restored when it is dropped to close
+  let dockedBottom = '0px'
+  let dockedRight = '100%'
+
+  const DROP_RADIUS = 80
+
+  function isOverDropTarget ({ clientX, clientY }: PointerEvent) {
+    if (!dropTarget?.isConnected) return false
+    const { left, top, width, height } = dropTarget.getBoundingClientRect()
+    return Math.hypot(clientX - (left + width / 2), clientY - (top + height / 2)) <= DROP_RADIUS
+  }
+
   function calculatePosition (e: PointerEvent) {
-    if (!isMiniplayer) return
+    if (!isMiniplayer || e.pointerId !== activePointer) return
     if (firstX === 0) {
       firstX = e.offsetX
       firstY = e.offsetY
-    } else if (!dragging && Math.abs(firstX - e.offsetX) > 3 && Math.abs(firstY - e.offsetY) > 3) {
+    } else if (!dragging && Math.hypot(firstX - e.offsetX, firstY - e.offsetY) > 5) {
       dragging = true
     }
     if (!dragging) return
     $bottom = e.offsetY - initialY + 'px'
     $right = e.offsetX - initialX + 'px'
+    overDropTarget = isOverDropTarget(e)
   }
 
   function endHover () {
     if (!isMiniplayer) return
     activePointer = null
     dragging = false
+    overDropTarget = false
     firstX = 0
     firstY = 0
   }
@@ -112,12 +128,27 @@
     activePointer = pointerId
     initialX = offsetX
     initialY = offsetY
+    firstX = 0
+    firstY = 0
+    dockedBottom = $bottom
+    dockedRight = $right
 
     if (pointerId) wrapper.setPointerCapture(pointerId)
   }
-  function endDragging ({ pointerId, clientX, clientY }: PointerEvent) {
+  function endDragging (e: PointerEvent) {
+    const { pointerId, clientX, clientY } = e
     if (!isMiniplayer || pointerId !== activePointer) return
     activePointer = null
+    if (dragging && $hasActive && isOverDropTarget(e)) {
+      $bottom = dockedBottom
+      $right = dockedRight
+      dragging = false
+      overDropTarget = false
+      wrapper.releasePointerCapture(pointerId)
+      closePlayer()
+      return
+    }
+    overDropTarget = false
     if (!dragging) openPlayer()
     const istop = window.innerHeight / 2 - clientY >= 0
     const isleft = window.innerWidth / 2 - clientX >= 0
@@ -139,20 +170,9 @@
     'w-full flex relative',
     isMiniplayer ? 'pointer-events-auto max-w-[22rem] px-4 absolute bottom-0 right-0 [&>*]:rounded-lg [&>*]:overflow-clip miniplayer transition-transform duration-[500ms] ease-[cubic-bezier(0.3,1.5,0.8,1)]' : 'size-full',
     dragging && isMiniplayer && 'dragging',
+    overDropTarget && 'over-drop-target',
     !$isPlaying && !SUPPORTS.isAndroidTV && 'paused desktop:select:paused-show mobile:active:paused-show mobile:focus-visible:paused-show focus-within:paused-show'
   )} style:--top={$bottom} style:--left={$right}>
-    {#if isMiniplayer && $hasActive}
-      <button
-        type='button'
-        aria-label='Close miniplayer'
-        title='Close miniplayer'
-        class='press-feedback absolute top-1.5 right-1.5 z-30 grid size-8 place-items-center rounded-full border border-white/15 bg-black/65 text-white/90 shadow-md backdrop-blur-sm hover:bg-red-500 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
-        on:pointerdown|stopPropagation
-        on:pointerup|stopPropagation
-        on:click|stopPropagation={closePlayer}>
-        <CircleX size={16} aria-hidden='true' />
-      </button>
-    {/if}
     {#if $active}
       {#await $active}
         <div class='relative w-full bg-black {isMiniplayer ? 'aspect-video' : 'h-full'}' on:click={openPlayer}>
@@ -181,6 +201,10 @@
     {/if}
   </div>
 </div>
+
+{#if isMiniplayer && dragging && $hasActive}
+  <MiniplayerDropZone armed={overDropTarget} bind:target={dropTarget} />
+{/if}
 
 {#if $playerLoading && !$settings.legacyUI}
   <LoadingOverlay
@@ -243,6 +267,17 @@
       ),
       0
     );
+  }
+
+  /* the miniplayer melts toward the trash while it is over it */
+  .miniplayer > :global(*) {
+    transition: scale 450ms cubic-bezier(0.34, 1.8, 0.5, 1), opacity 200ms, border-radius 300ms;
+  }
+
+  .over-drop-target > :global(*) {
+    scale: 0.6;
+    opacity: 0.65;
+    border-radius: 2.5rem !important;
   }
 
   .dragging {
