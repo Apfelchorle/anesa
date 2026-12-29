@@ -3,6 +3,7 @@
 
   import { page } from '#lib/app-state'
   import SettingsNav from '#lib/components/SettingsNav.svelte'
+  import SettingsSearch from '#lib/components/settings/SettingsSearch.svelte'
   import { Button } from '#lib/components/ui/button'
   import { Separator } from '#lib/components/ui/separator'
   import { activityState, idleState, lockedState } from '#lib/modules/idle'
@@ -81,6 +82,7 @@
     </div>
   </div>
   <Separator class='my-3 md:my-6 max-w-[1440px] mx-auto' />
+  <SettingsSearch />
   <div class='flex flex-col lg:flex-row gap-x-12 grow min-h-0 overflow-y-auto lg:justify-center pb-10 md:pb-0' use:dragScroll>
     <aside class={cn('lg:grow lg:max-w-60 flex flex-col sticky top-0 w-full md:bg-background z-20 h-full', !current && 'hidden md:flex')}>
       <div class='panel relative mb-4 flex flex-col gap-2 overflow-hidden rounded-2xl p-4 text-secondary'>
