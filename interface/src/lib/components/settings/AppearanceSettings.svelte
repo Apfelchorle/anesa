@@ -144,7 +144,7 @@
   }
 
   // TypeScript casts are not allowed in markup, so narrow the tab value here.
-  function setDesignFromTab (key: TabDesignKey, mode: string) {
+  function setDesignFromTab (key: TabDesignKey | 'menuStyle', mode: string) {
     setDesign(key, mode as DesignMode)
   }
 
