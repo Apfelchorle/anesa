@@ -30,9 +30,14 @@
     for (const { mediaId } of entries) {
       if (requested.has(mediaId)) continue
       requested.add(mediaId)
-      // without it the row keeps the series cover
-      fetchEpisodes(mediaId).then(data => { details = { ...details, [mediaId]: data } }).catch(() => {})
+      loadSeries(mediaId)
     }
+  }
+
+  // apart from the loop, so its callback doesn't close over `details` there
+  function loadSeries (mediaId: number) {
+    // without it the row keeps the series cover
+    fetchEpisodes(mediaId).then(data => { details = { ...details, [mediaId]: data } }).catch(() => {})
   }
 
   function episodeOf (row: HistoryRow, known: typeof details) {
