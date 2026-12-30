@@ -32,7 +32,7 @@
 </script>
 
 <div class='relative'>
-  <button class={cn('w-full flex select-none items-center py-2.5 leading-none font-bold text-sm outline-hidden cursor-pointer text-left my-0.5 disabled:pointer-events-none disabled:opacity-40', $settings.classicPlayerMenu
+  <button class={cn('w-full flex select-none items-center py-2.5 leading-none font-bold text-sm outline-hidden cursor-pointer disabled:pointer-events-none disabled:opacity-40 text-left my-0.5', $settings.menuStyle === 'classic'
     ? 'rounded-sm pl-4 hover:bg-accent hover:text-accent-foreground'
     : 'glass-soft text-foreground rounded-lg px-3 transition-colors hover:bg-foreground/8 hover:text-foreground')}
     disabled={disabled}

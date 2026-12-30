@@ -60,7 +60,6 @@ Anesa is a Tauri 2 desktop app. The **Rust backend** (`src-tauri/`) owns the tor
 | `lib/modules/notifications` | AniList release feed, persisted notifications, read state, dedupe. |
 | `routes/app/notifications/+page.svelte` | Release Notifications tab with read/clear actions; the unread badge is in `sidebarlist.svelte`. |
 | `lib/modules/watchHistory` + `routes/app/history` | Local watch history, merged with AniList activity. |
-| `lib/modules/settings/search` + `components/settings/searchIndex` | Settings search, indexed from the card markup. |
 | `lib/modules/sleep` + `src-tauri/src/sleep.rs` | Sleep timer, temporary speed limit and moon-badged icons. |
 | `lib/modules/torrent/translateQueue` | Paced, retrying queue for subtitle translation. |
 | `lib/components/ui/player` | Player + subtitles (JASSUB) and cast session UI. |

@@ -3,7 +3,6 @@
 
   import { page } from '#lib/app-state'
   import SettingsNav from '#lib/components/SettingsNav.svelte'
-  import SettingsSearch from '#lib/components/settings/SettingsSearch.svelte'
   import { Button } from '#lib/components/ui/button'
   import { Separator } from '#lib/components/ui/separator'
   import { activityState, idleState, lockedState } from '#lib/modules/idle'
@@ -82,14 +81,13 @@
     </div>
   </div>
   <Separator class='my-3 md:my-6 max-w-[1440px] mx-auto' />
-  <SettingsSearch />
   <div class='flex flex-col lg:flex-row gap-x-12 grow min-h-0 overflow-y-auto lg:justify-center pb-10 md:pb-0' use:dragScroll>
-    <aside class={cn('lg:grow lg:max-w-60 flex flex-col sticky top-0 w-full md:bg-background z-20 h-full', !current && 'hidden md:flex')}>
-      <div class='panel relative mb-4 flex flex-col gap-2 overflow-hidden rounded-2xl p-4 text-secondary'>
+    <aside class={cn('lg:w-60 lg:shrink-0 flex flex-col sticky top-0 w-full md:bg-background z-20 h-full', !current && 'hidden md:flex')}>
+      <div class='panel relative mb-4 flex shrink-0 flex-col gap-2 overflow-hidden rounded-2xl p-4 text-secondary'>
         <div class='relative font-bold text-foreground'>Support the Project</div>
-        <div class='relative text-xs text-muted-foreground'>Please consider supporting the upstream project by donating!</div>
-        <Button on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} size='sm' variant='secondary' class='relative w-full lg:max-w-full leading-none'>
-          <Heart size={18} fill='currentColor' class={cn('text-[#fa68b6]', active && 'motion-safe:animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} aria-hidden='true' />
+        <div class='relative text-xs leading-relaxed text-muted-foreground'>Please consider supporting the upstream project by donating!</div>
+        <Button on:click={() => native.openURL('https://github.com/sponsors/ThaUnknown/')} size='sm' variant='secondary' class='relative w-full shrink-0 whitespace-nowrap leading-none'>
+          <Heart size={18} fill='currentColor' class={cn('shrink-0 text-[#fa68b6]', active && 'motion-safe:animate-[hearbeat_1s_ease-in-out_infinite_alternate]')} aria-hidden='true' />
           Donate
         </Button>
       </div>

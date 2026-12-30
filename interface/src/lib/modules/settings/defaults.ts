@@ -14,7 +14,7 @@ export default {
   playerDeband: false,
   playerLoadingSpinnerPosition: 'below' as 'below' | 'above' | 'left' | 'right',
   playerMenuStripes: true,
-  classicPlayerMenu: true,
+  menuStyle: 'classic' as 'classic' | 'modern',
   playerUpscale: 'off' as keyof typeof playerUpscales,
   playerCustom: SUPPORTS.isMobile && !(SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered),
   subtitleStyle: 'none' as 'none' | 'gandhisans' | 'notosans' | 'roboto',

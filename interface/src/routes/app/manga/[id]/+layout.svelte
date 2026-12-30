@@ -79,7 +79,7 @@
           </div>
           <Load src={cover(media)} color={media.coverImage?.color} class='size-full object-cover' />
         </Dialog.Trigger>
-        <Dialog.Content class='flex justify-center p-0 overflow-clip'>
+        <Dialog.Content class='flex justify-center p-0 overflow-clip' hideClose>
           <Load src={cover(media)} color={media.coverImage?.color} class='size-full object-cover' />
         </Dialog.Content>
       </Dialog.Root>
