@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { assColor, cacheKey, chunkLines, missingLanguages, normalizeLanguage, restoreTags, splitEvent, stripTags, translateLines } from './translate'
 
+vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 vi.mock('#lib/modules/native', () => ({ default: {} }))
 
 describe('subtitle translation helpers', () => {
