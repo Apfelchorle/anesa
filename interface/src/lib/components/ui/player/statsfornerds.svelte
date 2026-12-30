@@ -12,7 +12,7 @@
   export let safeduration: number
   export let readyState: number
   export let volume: number
-  export let video: Pick<HTMLVideoElement, 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' | 'getVideoPlaybackQuality' | 'clientWidth' | 'clientHeight' | 'playbackRate' | 'audioTracks' | 'videoTracks'>
+  export let video: Pick<HTMLVideoElement, 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' | 'getVideoPlaybackQuality' | 'clientWidth' | 'clientHeight' | 'playbackRate' | 'audioTracks' | 'videoTracks'> | undefined
   export let buffered: SvelteMediaTimeRange[]
   export let videoWidth: number
   export let videoHeight: number
@@ -30,8 +30,8 @@
   let bufferHealth = '-'
   let speed = 1
 
-  $: audioTracks = video.audioTracks?.length ?? 0
-  $: videoTracks = video.videoTracks?.length ?? 0
+  $: audioTracks = video?.audioTracks?.length ?? 0
+  $: videoTracks = video?.videoTracks?.length ?? 0
 
   function getBufferHealth (time: number) {
     for (const buffer of buffered) {
@@ -47,6 +47,7 @@
   let prevMetadata: VideoFrameCallbackMetadata | null = null
 
   function processFrame (now: number, metadata: VideoFrameCallbackMetadata) {
+    if (!video) return
     if (prevMetadata && prevMetadata !== metadata) {
       const dt = metadata.mediaTime - prevMetadata.mediaTime
       const df = metadata.presentedFrames - prevMetadata.presentedFrames
@@ -74,6 +75,10 @@
   }
 
   function poll () {
+    if (!video?.requestVideoFrameCallback) {
+      frameTimeout = setTimeout(poll, 250)
+      return
+    }
     vfcId = video.requestVideoFrameCallback(processFrame)
   }
 
@@ -81,7 +86,7 @@
 
   onDestroy(() => {
     clearTimeout(frameTimeout)
-    video.cancelVideoFrameCallback(vfcId)
+    if (vfcId) video?.cancelVideoFrameCallback?.(vfcId)
   })
 </script>
 
