@@ -29,7 +29,7 @@ Anesa is a desktop anime media client built on **Tauri 2 + Rust** (backend) and 
 - **Release notifications**: AniList sub-only release feed with an in-app notification center, read state, and dedupe.
 - **Casting**: Chromecast (native CASTV2) and DLNA casting. Not yet validated on real devices.
 - **Watch history**: episodes played on this device with resume, plus your AniList anime activity.
-- **Settings search**: finds any setting card across all settings pages.
+- **Settings search**: finds any setting card across all settings pages; open it with the magnifying glass or Alt+F.
 - **Sleep mode**: after an idle hour in the background, slows downloads and marks the tray and taskbar icons.
 - **Embedded subtitles**: live EBML extraction from the torrent stream (tracks, zlib-compressed, TimestampScale-correct). Works while downloading.
 - **Watch Together (W2G)**: P2P lobby over WebRTC, playback sync, shared chat, invite links.

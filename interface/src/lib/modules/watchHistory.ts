@@ -60,3 +60,30 @@ export function mergeHistory (local: HistoryEntry[], activity: ActivityEntry[]):
     ...remote.map(a => ({ source: 'anilist' as const, ...a }))
   ].sort((a, b) => b.watchedAt - a.watchedAt)
 }
+
+const DAY = 86_400_000
+
+const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
+
+/** "Today", "Yesterday", or the date, as the heading over a day's entries. */
+export function dayLabel (time: number, now = Date.now()) {
+  // rounded, as a day is 23 or 25 hours long when the clocks change
+  const days = Math.round((startOfDay(now) - startOfDay(time)) / DAY)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  return new Date(time).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** The episode a row is about. AniList ranges such as "1 - 4" count as the last one. */
+export function rowEpisode (row: HistoryRow) {
+  if (row.source === 'local') return row.episode
+  const last = /(\d+)\s*$/.exec(row.progress ?? '')?.[1]
+  return last ? Number(last) : undefined
+}
+
+/** Every word has to appear in the series title, the episode title or "episode N". */
+export function matchesHistory (row: HistoryRow, query: string, episodeTitle = '') {
+  const episode = rowEpisode(row)
+  const text = `${row.title} ${episodeTitle} ${episode === undefined ? '' : `episode ${episode}`}`.toLowerCase()
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every(word => text.includes(word))
+}
