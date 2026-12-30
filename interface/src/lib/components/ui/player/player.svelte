@@ -321,7 +321,7 @@
         const japaneseTrack = [...video.audioTracks].find(({ language }) => language === 'jpn')
         if (japaneseTrack) return selectAudio(japaneseTrack.id)
       }
-    } else if (video.requestVideoFrameCallback) {
+    } else {
       const currentVideo = video
       currentVideo.requestVideoFrameCallback(() => {
         // using capturestream.getAudioTracks() could work too
@@ -1166,11 +1166,11 @@
       <Button variant='ghost' class={cn('relative', modern ? 'liquid-dock size-10 rounded-full text-foreground shadow-lg hover:scale-105 transition-transform' : 'drop-shadow-[0_0_7px_#000] mb-1')} size='icon' aria-label={paused ? 'Play' : 'Pause'} on:pointerdown={e => { e.stopPropagation(); playPause() }}>
         {#if paused}
           <div transition:scaleBlurFade class='absolute'>
-            <Play size={modern ? iconSizes.md : iconSizes.lg} fill='currentColor' class='px-0.5' />
+            <Play size={modern ? iconSizes.icon : iconSizes.lg} fill='currentColor' class='px-0.5' />
           </div>
         {:else}
           <div transition:scaleBlurFade class='absolute'>
-            <Pause size={modern ? iconSizes.md : iconSizes.lg} fill='currentColor' strokeWidth='1' />
+            <Pause size={modern ? iconSizes.icon : iconSizes.lg} fill='currentColor' strokeWidth='1' />
           </div>
         {/if}
       </Button>
