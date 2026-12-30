@@ -33,13 +33,9 @@
 
   import type Thumbnailer from './thumbnailer'
 
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { customDoubleClick } from '#lib/modules/navigate'
-  import { settings } from '#lib/modules/settings'
   import SUPPORTS from '#lib/modules/settings/supports'
-  import { cn, toTS } from '#lib/utils'
-
-  $: modern = $settings.tabDesigns.player === 'modern' && !$settings.legacyUI
+  import { toTS } from '#lib/utils'
 
   const dispatch = createEventDispatcher<{
     seeking: null
@@ -52,7 +48,7 @@
   export let duration: number
   export let buffer = 0
 
-  $: progress = duration > 0 && Number.isFinite(duration) ? clamp(currentTime / duration * 100) : 0
+  $: progress = clamp(currentTime / duration * 100)
   export let seek = 0
   let initialSeekPercent = 0
 
@@ -114,13 +110,8 @@
   function endSeeking ({ pointerId }: PointerEvent) {
     seeking = false
     initialSeekPercent = 0
-    if (pointerId && seekbar.hasPointerCapture(pointerId)) seekbar.releasePointerCapture(pointerId)
+    if (pointerId) seekbar.releasePointerCapture(pointerId)
     dispatch('seeked')
-  }
-
-  function cancelSeeking (e: PointerEvent) {
-    endSeeking(e)
-    endHover()
   }
 
   // function checkThumbActive (progress: number, seek: number) {
@@ -156,90 +147,51 @@
   on:pointerup={endSeeking}
   on:pointermove={calculatePositionProgress}
   on:pointerleave={endHover}
-  on:pointercancel={cancelSeeking}>
+  on:pointercancel={endSeeking}
+  on:pointercancel={endHover}>
   {#each segments as chapter, i (chapter)}
     {@const { size, scale, offset } = chapter}
     {@const active = seek && seek > offset && seek < offset + size}
-    <div class='w-full py-3.5 shrink-0 flex items-center justify-center' style:width='{size}%'>
-      <div class={cn(
-        'relative w-full flex items-center justify-center overflow-clip',
-        modern ? 'h-1.5 rounded-full transition-[height] duration-150 group-hover/seekbar:h-2' : 'h-1 rounded-[2px]'
-      )} class:ml-1={modern && !!i} class:ml-0.5={!modern && !!i}>
-        <div class={cn(
-          'absolute left-0 w-full transition-[height] duration-100',
-          modern ? 'h-full bg-white/20 rounded-full' : 'h-0.5 bg-[rgba(217,217,217,0.4)]'
-        )} class:h-1={!modern && active} />
-        <div class={cn(
-          'absolute left-0 w-full transition-[height] duration-100 transform-gpu',
-          modern ? 'h-full bg-white/30 rounded-full' : 'h-0.5 bg-[rgba(217,217,217,0.4)]'
-        )} class:h-1={!modern && active} style:transform='translate3d({skewclamp(scale * (buffer - offset)) - 100}%, 0, 0)' />
-        <div class={cn(
-          'absolute left-0 w-full transition-[height] duration-100 transform-gpu',
-          modern ? 'h-full bg-white/45 rounded-full' : 'h-0.5 bg-[rgba(217,217,217,0.4)]'
-        )} class:h-1={!modern && active} style:transform='translate3d({skewclamp(scale * (seek - offset)) - 100}%, 0, 0)' />
-        <div class={cn(
-          'absolute w-full left-0 transition-[height] duration-100 transform-gpu',
-          modern ? 'h-full bg-primary rounded-full shadow-[0_0_12px_var(--primary)]' : 'h-0.5 bg-primary'
-        )} class:h-1={!modern && active} style:transform='translate3d({skewclamp(scale * (progress - offset)) - 100}%, 0, 0)' />
+    <div class='w-full py-4 shrink-0 flex items-center justify-center' style:width='{size}%'>
+      <div class='relative w-full h-1 flex items-center justify-center overflow-clip rounded-[2px]' class:ml-0.5={!!i}>
+        <div class='bg-[rgba(217,217,217,0.4)] absolute left-0 w-full h-0.5 transition-[height] duration-75' class:h-1={active} />
+        <div class='bg-[rgba(217,217,217,0.4)] absolute left-0 w-full h-0.5 transition-[height] duration-75 transform-gpu' class:h-1={active} style:transform='translate3d({skewclamp(scale * (buffer - offset)) - 100}%, 0, 0)' />
+        <div class='bg-[rgba(217,217,217,0.4)] absolute left-0 w-full h-0.5 transition-[height] duration-75 transform-gpu' class:h-1={active} style:transform='translate3d({skewclamp(scale * (seek - offset)) - 100}%, 0, 0)' />
+        <div class='bg-primary absolute w-full left-0 h-0.5 transition-[height] duration-75 transform-gpu' class:h-1={active} style:transform='translate3d({skewclamp(scale * (progress - offset)) - 100}%, 0, 0)' />
       </div>
     </div>
   {/each}
-  {#if modern}
-    <div
-      class='pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 size-3.5 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.55),0_0_0_2px_rgba(255,255,255,0.25)] transition-[scale,opacity] duration-150 opacity-0 group-hover/seekbar:opacity-100 scale-75 group-hover/seekbar:scale-100'
-      class:!opacity-100={seeking}
-      class:!scale-110={seeking}
-      style:left='{clamp(seeking ? seek : progress)}%' />
-  {/if}
   {#if !seeking && seek}
-    <div class='absolute w-full transform-gpu flex pointer-events-none group-hover/seekbar:opacity-100 opacity-0 bottom-10' style:transform='translate3d(clamp(76px, {clamp(seek)}%, calc(100% - 76px)), 0, 0)'>
-      <div class={cn(
-        '-translate-x-1/2 text-xs leading-none text-nowrap flex flex-col justify-center items-center gap-1 overflow-hidden shadow-2xl',
-        modern
-          ? 'relative isolate rounded-2xl py-2 px-3 has-[img]:p-1 text-foreground'
-          : 'rounded-lg bg-foreground border-primary border py-2 px-3 has-[img]:p-0 text-background text-sm'
-      )}>
-        {#if modern}<GlassBackdrop className='bg-popover/60' />{/if}
+    <div class='absolute w-full transform-gpu flex pointer-events-none group-hover/seekbar:opacity-100 opacity-0 bottom-9' style:transform='translate3d(clamp(70px, {clamp(seek)}%, calc(100% - 70px)), 0, 0)'>
+      <div class='-translate-x-1/2 text-sm leading-none text-nowrap flex flex-col justify-center items-center gap-1 rounded-lg bg-foreground border-primary border py-2 px-3 has-[img]:p-0 text-background shadow-lg'>
         {#await getThumbnail(seekIndex)}
           {#if lastThumbnail}
-            <div class={cn('relative overflow-hidden', modern ? 'rounded-xl' : 'rounded-lg')}>
-              <img src={lastThumbnail} alt='thumbnail' class={cn('w-40 min-h-10 brightness-[0.6]', modern ? 'rounded-xl' : 'rounded-lg')} loading='lazy' decoding='async' />
+            <div class='relative overflow-hidden rounded-lg'>
+              <img src={lastThumbnail} alt='thumbnail' class='w-40 rounded-lg min-h-10 brightness-[0.6]' loading='lazy' decoding='async' />
               <div class='absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-[shine_1.6s_ease-in-out_infinite]' />
             </div>
             {#if title}
-              <div class={cn('max-w-28 text-ellipsis overflow-clip absolute top-1.5 px-2 py-0.5 text-[11px] font-medium', modern ? 'isolate rounded-full text-foreground' : 'top-0 bg-primary py-1 rounded-b-lg')}>
-                {#if modern}<GlassBackdrop />{/if}
-                {title}
-              </div>
+              <div class='max-w-24 text-ellipsis overflow-clip absolute top-0 bg-primary py-1 px-2 rounded-b-lg'>{title}</div>
             {/if}
-            <div class={cn('absolute bottom-1.5 px-2 py-0.5 text-[11px] font-semibold tabular-nums', modern ? 'isolate rounded-full text-foreground' : 'bottom-0 bg-primary py-1 rounded-t-lg')}>
-              {#if modern}<GlassBackdrop />{/if}
-              {toTS(seekTime)}
-            </div>
+            <div class='absolute bottom-0 bg-primary py-1 px-2 rounded-t-lg'>{toTS(seekTime)}</div>
           {:else}
             {#if title}
-              <div class='max-w-28 text-ellipsis overflow-clip opacity-75'>{title}</div>
+              <div class='max-w-24 text-ellipsis overflow-clip'>{title}</div>
             {/if}
-            <div class='font-semibold tabular-nums'>{toTS(seekTime)}</div>
+            <div>{toTS(seekTime)}</div>
           {/if}
         {:then src}
           {#if src}
-            <img {src} alt='thumbnail' class={cn('w-40 min-h-10', modern ? 'rounded-xl' : 'rounded-lg')} loading='lazy' decoding='async' />
+            <img {src} alt='thumbnail' class='w-40 rounded-lg min-h-10' loading='lazy' decoding='async' />
             {#if title}
-              <div class={cn('max-w-28 text-ellipsis overflow-clip absolute top-1.5 px-2 py-0.5 text-[11px] font-medium', modern ? 'isolate rounded-full text-foreground' : 'top-0 bg-primary py-1 rounded-b-lg')}>
-                {#if modern}<GlassBackdrop />{/if}
-                {title}
-              </div>
+              <div class='max-w-24 text-ellipsis overflow-clip absolute top-0 bg-primary py-1 px-2 rounded-b-lg'>{title}</div>
             {/if}
-            <div class={cn('absolute bottom-1.5 px-2 py-0.5 text-[11px] font-semibold tabular-nums', modern ? 'isolate rounded-full text-foreground' : 'bottom-0 bg-primary py-1 rounded-t-lg')}>
-              {#if modern}<GlassBackdrop />{/if}
-              {toTS(seekTime)}
-            </div>
+            <div class='absolute bottom-0 bg-primary py-1 px-2 rounded-t-lg'>{toTS(seekTime)}</div>
           {:else}
             {#if title}
-              <div class='max-w-28 text-ellipsis overflow-clip opacity-75'>{title}</div>
+              <div class='max-w-24 text-ellipsis overflow-clip'>{title}</div>
             {/if}
-            <div class='font-semibold tabular-nums'>{toTS(seekTime)}</div>
+            <div>{toTS(seekTime)}</div>
           {/if}
         {/await}
       </div>

@@ -18,7 +18,6 @@
   import { QueryCard } from '#lib/components/ui/cards'
   import { ComboBox } from '#lib/components/ui/combobox'
   import { Input, type FormInputEvent } from '#lib/components/ui/input'
-  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
   import { client } from '#lib/modules/anilist'
   import { dragScroll } from '#lib/modules/navigate'
   import { settings } from '#lib/modules/settings'
@@ -258,9 +257,9 @@
   <div class='sticky top-0 z-20 shrink-0 overflow-clip border-b border-border/40 bg-background/85 px-3 pb-3 pt-4 backdrop-blur-xl sm:px-10'>
     <div class='mx-auto flex max-w-5xl flex-col gap-2.5'>
       <div class='flex items-center gap-2.5 px-0.5'>
-        <Glass as='span' class='flex size-9 items-center justify-center rounded-xl text-primary'>
+        <span class='glass-soft flex size-9 items-center justify-center rounded-xl text-primary'>
           <BookOpen class='size-5' />
-        </Glass>
+        </span>
         <div class='min-w-0'>
           <h1 class='text-xl font-black leading-tight tracking-tight'>Manga</h1>
           <p class='text-xs text-muted-foreground'>Discover your next read</p>
@@ -285,11 +284,11 @@
       {:else}
         <!-- iOS-style expanding search bar -->
         <div class='flex w-full items-center justify-center'>
-          <Glass as='div' class={cn(
-            'search-bar group relative flex w-full items-center gap-2.5 rounded-full px-4',
+          <div class={cn(
+            'search-bar glass group relative flex w-full items-center gap-2.5 rounded-full border px-4',
             searchFocused || inputText
-              ? 'h-12 max-w-3xl ring-2 ring-primary/20'
-              : 'h-11 max-w-xl'
+              ? 'h-12 max-w-3xl border-primary/50 bg-background/75 shadow-lg shadow-primary/15 ring-2 ring-primary/20'
+              : 'h-11 max-w-xl bg-muted/45 hover:border-border hover:bg-muted/65'
           )}>
             <MagnifyingGlass class={cn(
               'search-bar-icon h-4 w-4 shrink-0',
@@ -312,7 +311,7 @@
               <button
                 type='button'
                 aria-label='Clear search text'
-                class='search-bar-clear grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:scale-105 hover:text-destructive'
+                class='search-bar-clear grid size-7 shrink-0 place-items-center rounded-full bg-foreground/10 text-muted-foreground hover:scale-105 hover:bg-destructive/20 hover:text-destructive'
                 on:click={clearSearchText}>
                 <X size={14} />
               </button>
@@ -327,7 +326,7 @@
                 Cancel
               </button>
             {/if}
-          </Glass>
+          </div>
         </div>
       {/if}
 

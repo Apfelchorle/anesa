@@ -18,14 +18,12 @@
   import MiniplayerDropZone from './miniplayerDropZone.svelte'
 
   import { page } from '#lib/app-state'
-  import { isPlaying } from '#lib/modules/idle'
   import { playerLoading, playerOrigin } from '#lib/modules/playerLoading'
-  import { settings, SUPPORTS } from '#lib/modules/settings'
+  import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
   import { goto } from '$app/navigation'
 
   $: isMiniplayer = $page.route.id !== '/app/player'
-  $: isModernPlayer = $settings.tabDesigns.player === 'modern' && !$settings.legacyUI
 
   const hasActive = server.hasActive
 
@@ -158,16 +156,8 @@
   on:lostpointercapture|self={resetDrag}>
   <div class={cn(
     'w-full flex relative',
-    isMiniplayer
-      ? cn(
-        'pointer-events-auto max-w-[22rem] px-4 absolute bottom-0 right-0 miniplayer transition-transform duration-[500ms] ease-[cubic-bezier(0.3,1.5,0.8,1)]',
-        isModernPlayer
-          ? '[&>*]:rounded-2xl [&>*]:overflow-clip [&>*]:border [&>*]:border-white/15 [&>*]:shadow-[0_20px_50px_-18px_rgb(0_0_0_/_0.85),0_0_0_1px_rgb(255_255_255_/_0.06)]'
-          : '[&>*]:rounded-lg [&>*]:overflow-clip'
-      )
-      : 'size-full',
-    dragging && isMiniplayer && 'dragging !transition-none',
-    isMiniplayer && !$isPlaying && !dragging && !SUPPORTS.isAndroidTV && 'paused desktop:select:paused-show mobile:active:paused-show mobile:focus-visible:paused-show',
+    isMiniplayer ? 'pointer-events-auto max-w-[22rem] px-4 absolute bottom-0 right-0 [&>*]:rounded-lg [&>*]:overflow-clip miniplayer transition-transform duration-[500ms] ease-[cubic-bezier(0.3,1.5,0.8,1)]' : 'size-full',
+    dragging && isMiniplayer && 'dragging',
     overDropTarget && 'over-drop-target'
   )} style:--top={top} style:--left={left} bind:this={miniplayer}>
     {#key $session}
@@ -184,7 +174,7 @@
           </div>
         {:then mediaInfo}
           {#if mediaInfo}
-            <div class='size-full player-shell' class:aspect-video={isMiniplayer} use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
+            <div class='size-full player-shell' use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
               <Mediahandler {mediaInfo} />
             </div>
           {/if}
@@ -239,18 +229,12 @@
     initial-value: 0px;
   }
 
-  .paused {
-    --padding-right: calc(100% - 3rem);
-    --padding-left: calc(-100vi + 3rem);
-  }
-
   .miniplayer {
-    will-change: transform;
     transform: translate3d(
       clamp(
-        calc(var(--padding-left, -100vi + 100%)),
+        calc(-100vi + 100%),
         var(--left),
-        var(--padding-right, 0px)
+        0px
       ),
       clamp(
         calc(-100vb + 100% + 1rem),

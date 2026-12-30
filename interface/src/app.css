@@ -84,7 +84,6 @@
   --glass-bg-soft: color-mix(in srgb, var(--muted) 58%, transparent);
   --glass-border: color-mix(in srgb, var(--foreground) 12%, transparent);
   --glass-highlight: color-mix(in srgb, white 14%, transparent);
-  --glass-rim: linear-gradient(180deg, color-mix(in srgb, white 18%, transparent) 0%, color-mix(in srgb, white 5%, transparent) 24%, transparent 60%);
   --glass-shadow: 0 20px 50px -28px rgb(0 0 0 / 0.8), 0 4px 14px -8px rgb(0 0 0 / 0.45);
   --glass-shadow-sm: 0 8px 24px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.25);
 }
@@ -97,13 +96,6 @@
 
 #root {
   view-transition-name: app;
-}
-
-/* Registered as a utility so variants such as desktop:select:paused-show
-   still get generated under Tailwind v4. */
-@utility paused-show {
-  --padding-right: unset !important;
-  --padding-left: unset !important;
 }
 
 /* Registered as a utility so variants such as data-[state=active]:text-contrast
@@ -608,6 +600,67 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
     box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 4%, transparent);
   }
 
+  .glass-button-primary {
+    /* keep colour and sheen separate: a bg-* utility only replaces background-color */
+    background-color: var(--primary);
+    background-image: linear-gradient(180deg, color-mix(in srgb, white 8%, transparent), transparent);
+    color: var(--primary-foreground);
+    border: 1px solid color-mix(in srgb, white 14%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 14%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  .glass-button-primary:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+
+  .glass-button-secondary {
+    background: color-mix(in srgb, var(--secondary) 70%, transparent);
+    color: var(--secondary-foreground);
+    border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 10%, transparent), 0 2px 8px -4px rgb(0 0 0 / 0.45);
+  }
+
+  .glass-button-secondary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--secondary) 92%, transparent);
+  }
+
+  .glass-button-outline {
+    background: color-mix(in srgb, var(--background) 55%, transparent);
+    color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 8%, transparent), 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+
+  .glass-button-outline:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 75%, transparent);
+  }
+
+  .glass-button-ghost {
+    background: transparent;
+    color: var(--foreground);
+    border: 1px solid transparent;
+  }
+
+  .glass-button-ghost:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  }
+
+  .glass-button-ghost:active:not(:disabled) {
+    background: color-mix(in srgb, var(--foreground) 15%, transparent);
+  }
+
+  .glass-button-destructive {
+    background-color: var(--destructive);
+    background-image: linear-gradient(180deg, color-mix(in srgb, white 12%, transparent), transparent);
+    color: var(--destructive-foreground);
+    border: 1px solid color-mix(in srgb, var(--destructive) 65%, white 20%);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 24%, transparent), 0 6px 18px -10px color-mix(in srgb, var(--destructive) 70%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  .glass-button-destructive:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
   .press-feedback {
     transition-property: background-color, border-color, color, box-shadow, filter, translate, scale;
     transition-duration: 180ms;
@@ -707,10 +760,6 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
     background: color-mix(in srgb, var(--card) 72%, transparent);
     border-color: color-mix(in srgb, var(--foreground) 15%, transparent);
     box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 10%, transparent), 0 8px 22px -16px rgb(0 0 0 / 0.7);
-  }
-
-  .gradient-to-bottom {
-    background: linear-gradient(to bottom, oklab(0 0 0 / 0.72) 0%, oklab(0 0 0 / 0.35) 55%, oklab(0 0 0 / 0) 100%);
   }
 }
 
@@ -1045,6 +1094,27 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
   background: transparent !important;
 }
 
+.legacy-ui .glass-button-primary,
+.legacy-ui .glass-button-destructive {
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+.legacy-ui .glass-button-destructive {
+  background: var(--destructive) !important;
+  color: var(--destructive-foreground) !important;
+}
+
+.legacy-ui .glass-button-primary:hover:not(:disabled),
+.legacy-ui .glass-button-secondary:hover:not(:disabled),
+.legacy-ui .glass-button-outline:hover:not(:disabled),
+.legacy-ui .glass-button-destructive:hover:not(:disabled) {
+  filter: none !important;
+}
+
 .legacy-ui .press-feedback:hover:not(:disabled),
 .legacy-ui .press-feedback:active:not(:disabled) {
   translate: none !important;
@@ -1218,82 +1288,4 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 .asleep *::before,
 .asleep *::after {
   animation-play-state: paused !important;
-}
-
-/* Ambient colour field behind the interface: Liquid Glass needs something to refract. */
-.liquid-ambient {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: 1;
-}
-
-.liquid-ambient::before,
-.liquid-ambient::after,
-.liquid-ambient span {
-  content: '';
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(90px);
-  will-change: transform;
-}
-
-.liquid-ambient::before {
-  width: 46vw;
-  height: 46vw;
-  left: -12vw;
-  top: -16vw;
-  background: radial-gradient(circle at 40% 40%, rgb(99 102 241 / 0.55), rgb(59 130 246 / 0.22) 45%, transparent 70%);
-}
-
-.liquid-ambient::after {
-  width: 42vw;
-  height: 42vw;
-  right: -14vw;
-  bottom: -18vw;
-  background: radial-gradient(circle at 50% 50%, rgb(236 72 153 / 0.4), rgb(168 85 247 / 0.22) 45%, transparent 72%);
-}
-
-.liquid-ambient span {
-  width: 34vw;
-  height: 34vw;
-  right: 18vw;
-  top: 8vh;
-  background: radial-gradient(circle at 50% 50%, rgb(6 182 212 / 0.34), rgb(34 211 238 / 0.12) 48%, transparent 72%);
-}
-
-.theme-light .liquid-ambient {
-  opacity: 0.55;
-}
-
-.legacy-ui .liquid-ambient {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .liquid-ambient::before {
-    animation: liquid-drift-a 26s ease-in-out infinite alternate;
-  }
-
-  .liquid-ambient::after {
-    animation: liquid-drift-b 32s ease-in-out infinite alternate;
-  }
-
-  .liquid-ambient span {
-    animation: liquid-drift-c 24s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes liquid-drift-a {
-  to { transform: translate3d(6vw, 5vh, 0) scale(1.12); }
-}
-
-@keyframes liquid-drift-b {
-  to { transform: translate3d(-7vw, -5vh, 0) scale(0.92); }
-}
-
-@keyframes liquid-drift-c {
-  to { transform: translate3d(-4vw, 7vh, 0) scale(1.15); }
 }

@@ -1,15 +1,6 @@
 <script lang='ts'>
   import Check from '@lucide/svelte/icons/check'
-  import Download from '@lucide/svelte/icons/download'
-  import History from '@lucide/svelte/icons/history'
-  import Play from '@lucide/svelte/icons/play'
-  import Search from '@lucide/svelte/icons/search'
-  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
-  import Sparkles from '@lucide/svelte/icons/sparkles'
-  import Users from '@lucide/svelte/icons/users'
   import { toast } from 'svelte-sonner'
-
-  import type { DesignMode, TabDesignKey } from '#lib/modules/settings/defaults'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
   import TabToggle from '#lib/components/TabToggle.svelte'
@@ -17,15 +8,12 @@
   import { SingleCombo } from '#lib/components/ui/combobox'
   import * as Dialog from '#lib/components/ui/dialog'
   import { Input } from '#lib/components/ui/input'
-  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
-  import GlassCard from '#lib/components/ui/liquid-glass/GlassCard.svelte'
-  import GlassTabs from '#lib/components/ui/liquid-glass/GlassTabs.svelte'
   import { Slider } from '#lib/components/ui/slider'
   import { Switch } from '#lib/components/ui/switch'
   import * as ToggleGroup from '#lib/components/ui/toggle-group'
   import { navigate } from '#lib/modules/navigate'
   import { defaults, settings, SUPPORTS } from '#lib/modules/settings'
-  import { cn, readFile, saveFile } from '#lib/utils'
+  import { readFile, saveFile } from '#lib/utils'
 
   const angle = {
     default: 'Default',
@@ -122,47 +110,6 @@
     pfp: 'Profile Picture'
   } as const
 
-  const designItems: Array<{ key: TabDesignKey | 'menuStyle', label: string, description: string, icon: typeof Play }> = [
-    { key: 'player', label: 'Video Player', description: 'Floating glass dock, optical seekbar & HUD vs original gradient controls.', icon: Play },
-    { key: 'menuStyle', label: 'Player Menu', description: 'Liquid Glass floating popover menu vs original Hayase tree menu.', icon: SlidersHorizontal },
-    { key: 'search', label: 'Search', description: 'Refractive search capsule & glass filter deck vs original flat layout.', icon: Search },
-    { key: 'w2g', label: 'Watch Together', description: 'Glass lobby header, frosted bubbles & peer card vs original chat layout.', icon: Users },
-    { key: 'downloads', label: 'Downloads', description: 'Glass telemetry strip & translucent table shell vs original table.', icon: Download },
-    { key: 'history', label: 'History', description: 'Frosted episode cards & glass progress rails vs original list.', icon: History }
-  ]
-
-  function getDesign (key: TabDesignKey | 'menuStyle'): DesignMode {
-    return key === 'menuStyle' ? $settings.menuStyle : $settings.tabDesigns[key]
-  }
-
-  function setDesign (key: TabDesignKey | 'menuStyle', mode: DesignMode) {
-    if (key === 'menuStyle') {
-      $settings.menuStyle = mode
-    } else {
-      $settings.tabDesigns = { ...$settings.tabDesigns, [key]: mode }
-    }
-  }
-
-  // TypeScript casts are not allowed in markup, so narrow the tab value here.
-  function setDesignFromTab (key: TabDesignKey | 'menuStyle', mode: string) {
-    setDesign(key, mode as DesignMode)
-  }
-
-  function setAllDesigns (mode: DesignMode) {
-    $settings.menuStyle = mode
-    $settings.tabDesigns = {
-      player: mode,
-      search: mode,
-      w2g: mode,
-      downloads: mode,
-      history: mode
-    }
-    toast.success(mode === 'modern' ? 'Switched all tabs to Modern (Liquid Glass)' : 'Switched all tabs to Classic (Hayase Original)')
-  }
-
-  $: allModern = $settings.menuStyle === 'modern' && Object.values($settings.tabDesigns).every(v => v === 'modern')
-  $: allClassic = $settings.menuStyle === 'classic' && Object.values($settings.tabDesigns).every(v => v === 'classic')
-
   function resetCustomTheme () {
     $settings.customThemeColors = { ...defaults.customThemeColors }
   }
@@ -198,64 +145,6 @@
   <h3 class='text-xl font-bold'>Appearance</h3>
   <p class='text-sm text-muted-foreground'>Themes, display preferences, scaling and motion. Changes apply instantly across the app.</p>
 </div>
-
-<div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Design Style</div>
-<SettingCard class='md:flex-col md:items-start gap-4' title='Interface Design Setup' description='Choose between Modern (Liquid Glass redesign) and Classic (Hayase original design) for each tab, or switch everything at once.'>
-  <div class='flex flex-wrap items-center justify-between gap-3 w-full'>
-    <div class='flex items-center gap-2'>
-      <Glass
-        surface='frosted'
-        look={{ amount: 0.35, adaptive: true }}
-        class={cn(
-          'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
-          allModern ? 'text-foreground' : allClassic ? 'text-muted-foreground' : 'bg-primary/20 text-primary'
-        )}>
-        <Sparkles size={12} />
-        {allModern ? 'All Modern' : allClassic ? 'All Classic' : 'Custom Mix'}
-      </Glass>
-    </div>
-    <div class='flex flex-wrap items-center gap-2'>
-      <Button
-        size='sm'
-        variant={allModern ? 'default' : 'outline'}
-        class='gap-1.5'
-        on:click={() => setAllDesigns('modern')}>
-        <Sparkles size={14} />
-        Set all to Modern
-      </Button>
-      <Button
-        size='sm'
-        variant={allClassic ? 'default' : 'outline'}
-        class='rounded-full'
-        on:click={() => setAllDesigns('classic')}>
-        Set all to Classic
-      </Button>
-    </div>
-  </div>
-  <div class='grid w-full gap-2.5 sm:grid-cols-2'>
-    {#each designItems as item (item.key)}
-      {@const currentMode = getDesign(item.key)}
-      <GlassCard class='rounded-2xl' contentClass='flex flex-col justify-between gap-3 p-3.5 h-full'>
-        <div class='flex items-start gap-2.5'>
-          <Glass surface='frosted' look={{ amount: 0.3, adaptive: true }} class='grid size-8 shrink-0 place-items-center rounded-xl text-primary'>
-            <svelte:component this={item.icon} size={16} />
-          </Glass>
-          <div class='min-w-0'>
-            <div class='text-sm font-bold leading-tight'>{item.label}</div>
-            <div class='mt-0.5 text-xs text-muted-foreground leading-snug'>{item.description}</div>
-          </div>
-        </div>
-        <GlassTabs
-          options={[{ value: 'modern', label: 'Modern' }, { value: 'classic', label: 'Classic' }]}
-          value={currentMode}
-          onValueChange={(mode) => setDesignFromTab(item.key, mode)}
-          ariaLabel={`${item.label} design`}
-          size='sm'
-          className='w-full' />
-      </GlassCard>
-    {/each}
-  </div>
-</SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Display</div>
 <SettingCard title='Title Language' description='What language should anime titles be displayed in.' let:id>
@@ -308,7 +197,7 @@
     <div class='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 w-full'>
       {#each customVarDefs as def (def.key)}
         <div class='flex items-center gap-2 text-sm text-muted-foreground'>
-          <Input type='color' aria-label={`${def.label} color`} bind:value={$settings.customThemeColors[def.key]} class='size-8 shrink-0 cursor-pointer border-0 p-0 [&_input::-webkit-color-swatch-wrapper]:p-0 [&_input::-webkit-color-swatch]:border-none [&_input::-webkit-color-swatch]:rounded-lg' />
+          <Input type='color' aria-label={`${def.label} color`} bind:value={$settings.customThemeColors[def.key]} class='size-8 shrink-0 cursor-pointer border-0 p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-lg' />
           <span>{def.label}</span>
         </div>
       {/each}

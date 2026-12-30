@@ -169,7 +169,7 @@
               </Button>
             {/if}
           </Dialog.Trigger>
-          <Dialog.Content class='flex justify-center max-h-[80%] h-full max-w-max' hideClose>
+          <Dialog.Content class='flex justify-center max-h-[80%] h-full max-w-max'>
             <iframe credentialless class='h-full max-w-full aspect-video max-h-full rounded' src={`https://www.youtube-nocookie.com/embed/${trailerId}?autoplay=1&cc_lang_pref=ja&rel=0`} frameborder='0' allow='autoplay' allowfullscreen title={media.title?.userPreferred ?? ''} />
           </Dialog.Content>
         </Dialog.Root>

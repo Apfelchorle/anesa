@@ -256,8 +256,8 @@ function getElementsInDesiredDirection (keyboardFocusable: ElementPosition[], cu
 }
 
 // is input utility class
-export function inInputEl (element?: Element | null): element is HTMLInputElement {
-  return element?.matches('input, textarea') ?? false
+function inInputEl (element: HTMLElement): element is HTMLInputElement {
+  return element.matches('input, textarea')
 }
 
 /**

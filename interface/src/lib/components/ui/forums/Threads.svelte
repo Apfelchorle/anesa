@@ -10,7 +10,6 @@
   import { Button } from '../button'
 
   import * as Avatar from '#lib/components/ui/avatar'
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import * as Tooltip from '#lib/components/ui/tooltip'
   import { client, type Media } from '#lib/modules/anilist'
   import { breakpoints, since } from '#lib/utils'
@@ -54,9 +53,8 @@
       {:else}
         {#each $threads.data?.threads?.threads ?? [] as thread, i (thread?.id ?? i)}
           {#if thread}
-            <a href='/#/app/{media.type === 'MANGA' ? 'manga' : 'anime'}/{media.id}/thread/{thread.id}' class='isolate hover:bg-foreground/8 focus-visible:ring-ring focus-visible:ring-2 flex w-full max-h-28 relative overflow-hidden cursor-pointer transition-[background-color,box-shadow,border-color] duration-200 text-secondary-foreground'>
-              <GlassBackdrop />
-              <div class='relative z-[1] flex-grow py-3 px-4 flex flex-col'>
+            <a href='/#/app/{media.type === 'MANGA' ? 'manga' : 'anime'}/{media.id}/thread/{thread.id}' class='glass-soft hover:bg-foreground/8 focus-visible:ring-ring focus-visible:ring-2 flex w-full max-h-28 relative overflow-hidden cursor-pointer transition-[background-color,box-shadow,border-color] duration-200 text-secondary-foreground'>
+              <div class='flex-grow py-3 px-4 flex flex-col'>
                 <div class='flex w-full justify-between text-[12.8px]'>
                   <Tooltip.Root>
                     <Tooltip.Trigger class='font-bold mb-2 line-clamp-1' tabindex={-1}>

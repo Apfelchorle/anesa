@@ -6,7 +6,6 @@
 
   import { activeDisplay, displays } from './castplayer.svelte'
   import Keybinds from './keybinds.svelte'
-  import ModernMenu from './modernMenu.svelte'
   import { normalizeSubs, normalizeTracks } from './util'
 
   import type { Chapter } from './chapters'
@@ -26,7 +25,7 @@
 
   export let wrapper: HTMLDivElement
 
-  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'> | undefined
+  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'>
 
   export let selectAudio: (id: string) => void
   export let selectVideo: (id: string) => void
@@ -44,26 +43,15 @@
 
   $: tracks = subtitles?._tracks
   $: current = subtitles?.current
-  $: audioTracks = normalizeTracks(video?.audioTracks ?? [])
-  $: videoTracks = normalizeTracks(video?.videoTracks ?? [])
-  $: subtitleGroups = tracks ? normalizeSubs($tracks) : {}
-  $: currentSubtitle = $current ?? -1
 
   export let open = false
 
   let treeState: Writable<string[]>
-  let requestPath: string[] | null = null
-  let requestKey = 0
 
   export async function openPath (path: string[]) {
     open = true
     await tick()
-    if ($settings.menuStyle === 'modern') {
-      requestPath = path
-      requestKey += 1
-    } else {
-      treeState.set(path)
-    }
+    treeState.set(path)
   }
 
   let className: HTMLAttributes<HTMLDivElement>['class'] = ''
@@ -85,21 +73,6 @@
   function setUpscale (value: string) {
     $settings.playerUpscale = value as keyof typeof playerUpscales
   }
-  function selectSubtitle (number: number | string) {
-    current?.set(number)
-  }
-  function selectCast (index: number) {
-    const display = $displays[index]
-    if (display) activeDisplay.set({ friendlyName: display.friendlyName, host: display.host })
-  }
-  function selectFileIndex (index: number) {
-    const file = videoFiles[index]
-    if (file) selectFile(file)
-  }
-  function openKeybinds () {
-    open = false
-    showKeybinds = true
-  }
 
   let fullscreenElement: HTMLElement | null = null
 
@@ -109,261 +82,198 @@
   export let screenshot: () => void
 </script>
 
-{#if $settings.menuStyle === 'modern'}
-  <ModernMenu
-    bind:open
-    {className}
-    {id}
-    {requestPath}
-    {requestKey}
-    {audioTracks}
-    {videoTracks}
-    onSelectAudio={selectAudio}
-    onSelectVideo={selectVideo}
-    {subtitleGroups}
-    hasSubtitles={!!subtitles}
-    {currentSubtitle}
-    onSelectSubtitle={selectSubtitle}
-    onAddSubtitle={() => subtitles?.pickFile()}
-    {subtitleDelay}
-    onSubtitleDelayChange={(delay) => { subtitleDelay = delay }}
-    {chapters}
-    onSeekTo={seekTo}
-    {playbackRate}
-    onPlaybackRateChange={(rate) => { playbackRate = rate }}
-    {videoFiles}
-    onSelectFile={selectFileIndex}
-    displays={$displays}
-    onCast={selectCast}
-    onScreenshot={screenshot}
-    onFullscreen={fullscreen}
-    fullscreen={!!fullscreenElement}
-    pipActive={!!$pipElement}
-    onPip={() => pip.pip()}
-    upscales={playerUpscales}
-    upscale={$settings.playerUpscale}
-    onUpscaleChange={setUpscale}
-    deband={$settings.playerDeband && $settings.playerUpscale === 'off'}
-    debandDisabled={$settings.playerUpscale !== 'off'}
-    onDebandChange={deband}
-    onKeybinds={openKeybinds}
-  />
-  {#if showKeybinds}
-    <Dialog.Root portal={wrapper} bind:open={showKeybinds}>
-      <Dialog.Content hideClose class='absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full player-menu-plain'>
-        <div on:pointerdown|self={close} on:wheel|stopPropagation class='size-full flex justify-center items-center flex-col overflow-y-scroll text-[6px] lg:text-xs' use:dragScroll>
-          <div class='bg-background py-3 px-4 rounded-md text-sm lg:text-lg font-bold mb-4 capitalize'>
-            {keybindDesc ?? 'Drag and drop binds to change them'}
-          </div>
-          <Keybinds let:prop={item} autosave={true} clickable={true} on:pointerleave={() => { keybindDesc = null }} pointerOver={(item, label) => { keybindDesc = (item?.desc ? `${label} : ${item.desc}` : 'Drag and drop binds to change them') }}>
-            {#if item?.type}
-              <div class='size-full flex justify-center p-1.5 lg:p-3'>
-                {#if item.icon}
-                  <svelte:component this={item.icon} size='2rem' class='h-full' fill={item.id === 'play_arrow' ? 'currentColor' : 'none'} />
-                {/if}
-              </div>
-            {:else}
-              <div class='size-full content-center text-center lg:text-lg'>{item?.id ?? ''}</div>
-            {/if}
-          </Keybinds>
+<Dialog.Root portal={wrapper} bind:open>
+  <Dialog.Trigger asChild let:builder>
+    <Button class={cn('p-3 w-12 h-12', className)} variant='ghost' builders={[builder]} aria-label='Player options' on:keydown={keywrap(() => { open = true })} {id}>
+      <EllipsisVertical size='24px' class='p-[1px]' />
+    </Button>
+  </Dialog.Trigger>
+  <Dialog.Content class={cn('absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full', $settings.classicPlayerMenu && 'player-menu-plain', $settings.playerMenuStripes && 'player-menu-stripes')}>
+    <div on:pointerdown|self={close} on:wheel|stopPropagation class='size-full flex justify-center items-center flex-col overflow-y-scroll text-[6px] lg:text-xs' use:dragScroll>
+      {#if showKeybinds}
+        <div class='bg-background py-3 px-4 rounded-md text-sm lg:text-lg font-bold mb-4 capitalize'>
+          {keybindDesc ?? 'Drag and drop binds to change them'}
         </div>
-      </Dialog.Content>
-    </Dialog.Root>
-  {/if}
-{:else}
-  <Dialog.Root portal={wrapper} bind:open>
-    <Dialog.Trigger asChild let:builder>
-      <Button class={cn('p-3 w-12 h-12', className)} variant='ghost' builders={[builder]} aria-label='Player options' on:keydown={keywrap(() => { open = true })} {id}>
-        <EllipsisVertical size='24px' class='p-[1px]' />
-      </Button>
-    </Dialog.Trigger>
-    <Dialog.Content hideClose class={cn('absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full', 'player-menu-plain', $settings.playerMenuStripes && 'player-menu-stripes')}>
-      <div on:pointerdown|self={close} on:wheel|stopPropagation class='size-full flex justify-center items-center flex-col overflow-y-scroll text-[6px] lg:text-xs' use:dragScroll>
-        {#if showKeybinds}
-          <div class='bg-background py-3 px-4 rounded-md text-sm lg:text-lg font-bold mb-4 capitalize'>
-            {keybindDesc ?? 'Drag and drop binds to change them'}
-          </div>
-          <Keybinds let:prop={item} autosave={true} clickable={true} on:pointerleave={() => { keybindDesc = null }} pointerOver={(item, label) => { keybindDesc = (item?.desc ? `${label} : ${item.desc}` : 'Drag and drop binds to change them') }}>
-            {#if item?.type}
-              <div class='size-full flex justify-center p-1.5 lg:p-3'>
-                {#if item.icon}
-                  <svelte:component this={item.icon} size='2rem' class='h-full' fill={item.id === 'play_arrow' ? 'currentColor' : 'none'} />
-                {/if}
-              </div>
-            {:else}
-              <div class='size-full content-center text-center lg:text-lg'>{item?.id ?? ''}</div>
-            {/if}
-          </Keybinds>
-        {:else}
-          <Tree.Root bind:state={treeState}>
-            {#if video?.audioTracks?.length}
-              <Tree.Item>
-                <span slot='trigger'>Audio</span>
-                <Tree.Sub>
-                  {#each Object.entries(normalizeTracks(video?.audioTracks ?? [])) as [lang, tracks] (lang)}
-                    <Tree.Item>
-                      <span slot='trigger' class='capitalize'>{lang}</span>
-                      <Tree.Sub>
-                        {#each tracks as track (track.id)}
-                          <Tree.Item active={track.enabled} on:click={() => { selectAudio(track.id); close() }}>
-                            <span>{track.label}</span>
-                          </Tree.Item>
-                        {/each}
-                      </Tree.Sub>
-                    </Tree.Item>
-                  {/each}
-                </Tree.Sub>
-              </Tree.Item>
-            {/if}
-            {#if video?.videoTracks?.length}
-              <Tree.Item>
-                <span slot='trigger'>Video</span>
-                <Tree.Sub>
-                  {#each Object.entries(normalizeTracks(video?.videoTracks ?? [])) as [lang, tracks] (lang)}
-                    <Tree.Item>
-                      <span slot='trigger' class='capitalize'>{lang}</span>
-                      <Tree.Sub>
-                        {#each tracks as track (track.id)}
-                          <Tree.Item active={track.enabled} on:click={() => { selectVideo(track.id); close() }}>
-                            <span>{track.label}</span>
-                          </Tree.Item>
-                        {/each}
-                      </Tree.Sub>
-                    </Tree.Item>
-                  {/each}
-                </Tree.Sub>
-              </Tree.Item>
-            {/if}
-            {#if subtitles}
-              <Tree.Item id='subs'>
-                <span slot='trigger'>Subtitles</span>
-                <Tree.Sub>
-                  <Tree.Item active={Number($current) === -1} on:click={() => { $current = -1; close() }}>
-                    <span>OFF</span>
-                  </Tree.Item>
-                  {#each Object.entries(normalizeSubs($tracks)) as [lang, _tracks] (lang)}
-                    <Tree.Item>
-                      <span slot='trigger' class='capitalize'>{lang}</span>
-                      <Tree.Sub>
-                        {#each _tracks as { number, name }, i (i)}
-                          <Tree.Item active={Number(number) === Number($current)} on:click={() => { $current = number; close() }}>
-                            <span>{name}</span>
-                          </Tree.Item>
-                        {/each}
-                      </Tree.Sub>
-                    </Tree.Item>
-                  {/each}
-                  <Tree.Item on:click={() => { subtitles.pickFile(); close() }}>
-                    <span>Add Subtitle File</span>
-                  </Tree.Item>
-                  <div class='flex items-center relative font-bold'>
-                    <div class='shrink-0 absolute left-4 z-10 pointer-events-none text-sm leading-5'>Delay</div>
-                    <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' step='0.1' bind:value={subtitleDelay} {id} class='w-full shrink-0 px-12 border-0 !ring-0 text-right rounded-lg' />
-                    <div class='shrink-0 absolute right-3 z-10 pointer-events-none text-sm leading-5'>sec</div>
-                  </div>
-                </Tree.Sub>
-              </Tree.Item>
-            {/if}
-            {#if chapters.length}
-              <Tree.Item>
-                <span slot='trigger'>Chapters</span>
-                <Tree.Sub>
-                  {#each chapters as { text, start }, i (i)}
-                    <Tree.Item on:click={() => { seekTo(start); close() }}>
-                      <div class='flex justify-between w-full pr-2'>
-                        <span class='capitalize'>{text || '?'}</span>
-                        <span class='text-muted-foreground'>{toTS(start || 0)}</span>
-                      </div>
-                    </Tree.Item>
-                  {/each}
-                </Tree.Sub>
-              </Tree.Item>
-            {/if}
-            <Tree.Item id='rate'>
-              <span slot='trigger'>Playback Rate</span>
-              <Tree.Sub>
-                <Tree.Item active={playbackRate === 0.5} on:click={() => { playbackRate = 0.5; close() }}>
-                  <span>0.5x</span>
-                </Tree.Item>
-                <Tree.Item active={playbackRate === 0.75} on:click={() => { playbackRate = 0.75; close() }}>
-                  <span>0.75x</span>
-                </Tree.Item>
-                <Tree.Item active={playbackRate === 1} on:click={() => { playbackRate = 1; close() }}>
-                  <span>1x</span>
-                </Tree.Item>
-                <Tree.Item active={playbackRate === 1.25} on:click={() => { playbackRate = 1.25; close() }}>
-                  <span>1.25x</span>
-                </Tree.Item>
-                <Tree.Item active={playbackRate === 1.5} on:click={() => { playbackRate = 1.5; close() }}>
-                  <span>1.5x</span>
-                </Tree.Item>
-                <Tree.Item active={playbackRate === 1.75} on:click={() => { playbackRate = 1.75; close() }}>
-                  <span>1.75x</span>
-                </Tree.Item>
-                <Tree.Item active={playbackRate === 2} on:click={() => { playbackRate = 2; close() }}>
-                  <span>2x</span>
-                </Tree.Item>
-              </Tree.Sub>
-            </Tree.Item>
+        <Keybinds let:prop={item} autosave={true} clickable={true} on:pointerleave={() => { keybindDesc = null }} pointerOver={(item, label) => { keybindDesc = (item?.desc ? `${label} : ${item.desc}` : 'Drag and drop binds to change them') }}>
+          {#if item?.type}
+            <div class='size-full flex justify-center p-1.5 lg:p-3'>
+              {#if item.icon}
+                <svelte:component this={item.icon} size='2rem' class='h-full' fill={item.id === 'play_arrow' ? 'currentColor' : 'none'} />
+              {/if}
+            </div>
+          {:else}
+            <div class='size-full content-center text-center lg:text-lg'>{item?.id ?? ''}</div>
+          {/if}
+        </Keybinds>
+      {:else}
+        <Tree.Root bind:state={treeState}>
+          {#if video.audioTracks?.length}
             <Tree.Item>
-              <span slot='trigger'>Playlist</span>
-              <Tree.Sub class='w-auto max-w-xl'>
-                {#each videoFiles as file, i (i)}
-                  <Tree.Item on:click={() => selectFile(file)}>
-                    <Tooltip.Root>
-                      <Tooltip.Trigger class='text-ellipsis text-nowrap overflow-clip w-full text-xs text-left' tabindex={-1}>
-                        {file.name}
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>
-                        {file.name}
-                      </Tooltip.Content>
-                    </Tooltip.Root>
-                  </Tree.Item>
-                {/each}
-              </Tree.Sub>
-            </Tree.Item>
-            {#if $displays.length}
-              <Tree.Item id='cast'>
-                <span slot='trigger'>Cast</span>
-                <Tree.Sub>
-                  {#each $displays as { friendlyName, host }, i (i)}
-                    <Tree.Item on:click={() => { $activeDisplay = { friendlyName, host }; close() }}>
-                      <span class='text-nowrap'>{friendlyName}</span>
-                    </Tree.Item>
-                  {/each}
-                </Tree.Sub>
-              </Tree.Item>
-            {/if}
-            <Tree.Item on:click={screenshot}>
-              Screenshot
-            </Tree.Item>
-            <Tree.Item on:click={fullscreen} active={!!fullscreenElement}>
-              Fullscreen
-            </Tree.Item>
-            <Tree.Item on:click={() => { pip.pip(); close() }} active={!!$pipElement}>
-              Picture in Picture
-            </Tree.Item>
-            <Tree.Item id='upscale'>
-              <span slot='trigger'>Anime4K Upscale</span>
+              <span slot='trigger'>Audio</span>
               <Tree.Sub>
-                {#each Object.entries(playerUpscales) as [value, label] (value)}
-                  <Tree.Item active={$settings.playerUpscale === value} on:click={() => { setUpscale(value); close() }}>
-                    <span>{label}</span>
+                {#each Object.entries(normalizeTracks(video.audioTracks ?? [])) as [lang, tracks] (lang)}
+                  <Tree.Item>
+                    <span slot='trigger' class='capitalize'>{lang}</span>
+                    <Tree.Sub>
+                      {#each tracks as track (track.id)}
+                        <Tree.Item active={track.enabled} on:click={() => { selectAudio(track.id); close() }}>
+                          <span>{track.label}</span>
+                        </Tree.Item>
+                      {/each}
+                    </Tree.Sub>
                   </Tree.Item>
                 {/each}
               </Tree.Sub>
             </Tree.Item>
-            <Tree.Item on:click={deband} active={$settings.playerDeband && $settings.playerUpscale === 'off'} disabled={$settings.playerUpscale !== 'off'}>
-              Deband
+          {/if}
+          {#if video.videoTracks?.length}
+            <Tree.Item>
+              <span slot='trigger'>Video</span>
+              <Tree.Sub>
+                {#each Object.entries(normalizeTracks(video.videoTracks ?? [])) as [lang, tracks] (lang)}
+                  <Tree.Item>
+                    <span slot='trigger' class='capitalize'>{lang}</span>
+                    <Tree.Sub>
+                      {#each tracks as track (track.id)}
+                        <Tree.Item active={track.enabled} on:click={() => { selectVideo(track.id); close() }}>
+                          <span>{track.label}</span>
+                        </Tree.Item>
+                      {/each}
+                    </Tree.Sub>
+                  </Tree.Item>
+                {/each}
+              </Tree.Sub>
             </Tree.Item>
-            <Tree.Item on:click={() => (showKeybinds = !showKeybinds)}>
-              Keybinds
+          {/if}
+          {#if subtitles}
+            <Tree.Item id='subs'>
+              <span slot='trigger'>Subtitles</span>
+              <Tree.Sub>
+                <Tree.Item active={Number($current) === -1} on:click={() => { $current = -1; close() }}>
+                  <span>OFF</span>
+                </Tree.Item>
+                {#each Object.entries(normalizeSubs($tracks)) as [lang, _tracks] (lang)}
+                  <Tree.Item>
+                    <span slot='trigger' class='capitalize'>{lang}</span>
+                    <Tree.Sub>
+                      {#each _tracks as { number, name }, i (i)}
+                        <Tree.Item active={Number(number) === Number($current)} on:click={() => { $current = number; close() }}>
+                          <span>{name}</span>
+                        </Tree.Item>
+                      {/each}
+                    </Tree.Sub>
+                  </Tree.Item>
+                {/each}
+                <Tree.Item on:click={() => { subtitles.pickFile(); close() }}>
+                  <span>Add Subtitle File</span>
+                </Tree.Item>
+                <div class='flex items-center relative font-bold'>
+                  <div class='shrink-0 absolute left-4 z-10 pointer-events-none text-sm leading-5'>Delay</div>
+                  <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' step='0.1' bind:value={subtitleDelay} {id} class='w-full shrink-0 px-12 border-0 !ring-0 text-right rounded-lg' />
+                  <div class='shrink-0 absolute right-3 z-10 pointer-events-none text-sm leading-5'>sec</div>
+                </div>
+              </Tree.Sub>
             </Tree.Item>
-          </Tree.Root>
-        {/if}
-      </div>
-    </Dialog.Content>
-  </Dialog.Root>
-{/if}
+          {/if}
+          {#if chapters.length}
+            <Tree.Item>
+              <span slot='trigger'>Chapters</span>
+              <Tree.Sub>
+                {#each chapters as { text, start }, i (i)}
+                  <Tree.Item on:click={() => { seekTo(start); close() }}>
+                    <div class='flex justify-between w-full pr-2'>
+                      <span class='capitalize'>{text || '?'}</span>
+                      <span class='text-muted-foreground'>{toTS(start || 0)}</span>
+                    </div>
+                  </Tree.Item>
+                {/each}
+              </Tree.Sub>
+            </Tree.Item>
+          {/if}
+          <Tree.Item id='rate'>
+            <span slot='trigger'>Playback Rate</span>
+            <Tree.Sub>
+              <Tree.Item active={playbackRate === 0.5} on:click={() => { playbackRate = 0.5; close() }}>
+                <span>0.5x</span>
+              </Tree.Item>
+              <Tree.Item active={playbackRate === 0.75} on:click={() => { playbackRate = 0.75; close() }}>
+                <span>0.75x</span>
+              </Tree.Item>
+              <Tree.Item active={playbackRate === 1} on:click={() => { playbackRate = 1; close() }}>
+                <span>1x</span>
+              </Tree.Item>
+              <Tree.Item active={playbackRate === 1.25} on:click={() => { playbackRate = 1.25; close() }}>
+                <span>1.25x</span>
+              </Tree.Item>
+              <Tree.Item active={playbackRate === 1.5} on:click={() => { playbackRate = 1.5; close() }}>
+                <span>1.5x</span>
+              </Tree.Item>
+              <Tree.Item active={playbackRate === 1.75} on:click={() => { playbackRate = 1.75; close() }}>
+                <span>1.75x</span>
+              </Tree.Item>
+              <Tree.Item active={playbackRate === 2} on:click={() => { playbackRate = 2; close() }}>
+                <span>2x</span>
+              </Tree.Item>
+            </Tree.Sub>
+          </Tree.Item>
+          <Tree.Item>
+            <span slot='trigger'>Playlist</span>
+            <Tree.Sub class='w-auto max-w-xl'>
+              {#each videoFiles as file, i (i)}
+                <Tree.Item on:click={() => selectFile(file)}>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger class='text-ellipsis text-nowrap overflow-clip w-full text-xs text-left' tabindex={-1}>
+                      {file.name}
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                      {file.name}
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+                </Tree.Item>
+              {/each}
+            </Tree.Sub>
+          </Tree.Item>
+          {#if $displays.length}
+            <Tree.Item id='cast'>
+              <span slot='trigger'>Cast</span>
+              <Tree.Sub>
+                {#each $displays as { friendlyName, host }, i (i)}
+                  <Tree.Item on:click={() => { $activeDisplay = { friendlyName, host }; close() }}>
+                    <span class='text-nowrap'>{friendlyName}</span>
+                  </Tree.Item>
+                {/each}
+              </Tree.Sub>
+            </Tree.Item>
+          {/if}
+          <Tree.Item on:click={screenshot}>
+            Screenshot
+          </Tree.Item>
+          <Tree.Item on:click={fullscreen} active={!!fullscreenElement}>
+            Fullscreen
+          </Tree.Item>
+          <Tree.Item on:click={() => { pip.pip(); close() }} active={!!$pipElement}>
+            Picture in Picture
+          </Tree.Item>
+          <Tree.Item id='upscale'>
+            <span slot='trigger'>Anime4K Upscale</span>
+            <Tree.Sub>
+              {#each Object.entries(playerUpscales) as [value, label] (value)}
+                <Tree.Item active={$settings.playerUpscale === value} on:click={() => { setUpscale(value); close() }}>
+                  <span>{label}</span>
+                </Tree.Item>
+              {/each}
+            </Tree.Sub>
+          </Tree.Item>
+          <Tree.Item on:click={deband} active={$settings.playerDeband && $settings.playerUpscale === 'off'} disabled={$settings.playerUpscale !== 'off'}>
+            Deband
+          </Tree.Item>
+          <Tree.Item on:click={() => (showKeybinds = !showKeybinds)}>
+            Keybinds
+          </Tree.Item>
+        </Tree.Root>
+      {/if}
+    </div>
+  </Dialog.Content>
+</Dialog.Root>
 
 <svelte:document bind:fullscreenElement />

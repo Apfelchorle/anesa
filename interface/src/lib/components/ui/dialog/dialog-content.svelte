@@ -9,7 +9,6 @@
 
   import type { HTMLAttributes } from 'svelte/elements'
 
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { cn, flyAndScale } from '#lib/utils'
 
   type $$Props = HTMLAttributes<HTMLDivElement> & {
@@ -112,12 +111,11 @@
       base: ''
     }}
     class={cn(
-      'isolate text-popover-foreground absolute left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl p-6 md:w-full',
+      'glass-strong text-popover-foreground absolute left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl p-6 md:w-full',
       className
     )}
     {...$$restProps}
   >
-    <GlassBackdrop className='bg-popover/80' />
     <slot />
     {#if !hideClose}
       <Dialog.Close

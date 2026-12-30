@@ -85,7 +85,6 @@
 <svelte:document bind:fullscreenElement />
 
 <div class={cn('size-full flex flex-col bg-background relative overflow-clip')} id='root' data-input={$inputType} on:contextmenu|preventDefault>
-  <div class='liquid-ambient' aria-hidden='true'><span /></div>
   <ProgressBar zIndex={100} {displayThresholdMs} />
   <Toaster position='top-right' expand={true} />
   <DiskWarningOverlay />

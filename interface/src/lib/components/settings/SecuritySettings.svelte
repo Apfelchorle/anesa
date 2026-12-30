@@ -10,8 +10,6 @@
   import { Button } from '#lib/components/ui/button'
   import { SingleCombo } from '#lib/components/ui/combobox'
   import { Input } from '#lib/components/ui/input'
-  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
-  import GlassCard from '#lib/components/ui/liquid-glass/GlassCard.svelte'
   import { Switch } from '#lib/components/ui/switch'
   import native from '#lib/modules/native'
   import { settings, SUPPORTS } from '#lib/modules/settings'
@@ -97,12 +95,12 @@
   <Switch {id} bind:checked={$settings.torrentSecurityScan} />
 </SettingCard>
 {#if $settings.torrentSecurityScan}
-  <GlassCard class='rounded-2xl' contentClass='p-4 md:p-5 space-y-3'>
+  <div class='glass rounded-2xl p-4 md:p-5 space-y-3'>
     <div class='flex flex-wrap items-center justify-between gap-3'>
       <div class='flex items-center gap-3 min-w-0'>
-        <Glass as='div' class='flex size-10 shrink-0 items-center justify-center rounded-xl'>
+        <div class='glass-soft flex size-10 shrink-0 items-center justify-center rounded-xl'>
           <ShieldCheck class='size-5 text-primary' aria-hidden='true' />
-        </Glass>
+        </div>
         <div class='min-w-0'>
           <div class='font-bold leading-5'>Engine Security Report</div>
           <div class='text-xs text-muted-foreground truncate'>
@@ -123,14 +121,14 @@
     </div>
 
     {#if securityError && !securityReport}
-      <Glass as='div' class='flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-xs'>
+      <div class='glass-soft flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-xs'>
         <span class='text-destructive'>{securityError}</span>
         <Button size='xs' variant='outline' on:click={() => runSecurityScan()} disabled={securityLoading}>Retry</Button>
-      </Glass>
+      </div>
     {/if}
 
     {#if securityLoading && !securityReport}
-      <Glass as='div' class='rounded-xl px-3 py-3 text-xs text-muted-foreground'>Running engine and network checks with short timeouts…</Glass>
+      <div class='glass-soft rounded-xl px-3 py-3 text-xs text-muted-foreground'>Running engine and network checks with short timeouts…</div>
     {/if}
 
     {#if securityReport}
@@ -169,7 +167,7 @@
         {/each}
       </div>
     {/if}
-  </GlassCard>
+  </div>
 {/if}
 
 {#if !SUPPORTS.isIOS}

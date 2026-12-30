@@ -2,7 +2,6 @@
   import { Select as SelectPrimitive } from 'bits-ui'
   import { scale } from 'svelte/transition'
 
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { cn, flyAndScale } from '#lib/utils'
 
   type $$Props = SelectPrimitive.ContentProps
@@ -27,14 +26,13 @@
   {outTransitionConfig}
   {sideOffset}
   class={cn(
-    'isolate text-popover-foreground relative z-50 min-w-[8rem] overflow-hidden rounded-2xl focus:outline-hidden',
+    'glass-strong text-popover-foreground relative z-50 min-w-[8rem] overflow-hidden rounded-2xl focus:outline-hidden',
     className
   )}
   {...$$restProps}
   on:keydown
 >
-  <GlassBackdrop className='bg-popover/80' />
-  <div class='relative z-[1] w-full p-1'>
+  <div class='w-full p-1'>
     <slot />
   </div>
 </SelectPrimitive.Content>

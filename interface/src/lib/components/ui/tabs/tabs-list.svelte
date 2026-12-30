@@ -1,7 +1,6 @@
 <script lang='ts'>
   import { Tabs as TabsPrimitive } from 'bits-ui'
 
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { cn } from '#lib/utils'
 
   type $$Props = TabsPrimitive.ListProps & {
@@ -16,11 +15,10 @@
 <TabsPrimitive.List
   class={cn(
     orientation === 'horizontal' ? 'h-9 items-center justify-center' : 'flex-col gap-1 max-w-72 w-full',
-    'relative isolate text-muted-foreground rounded-xl p-1 inline-flex',
+    'glass-soft text-muted-foreground rounded-xl p-1 inline-flex',
     className
   )}
   {...$$restProps}
 >
-  <GlassBackdrop />
-  <div class='relative z-[1] inline-flex gap-1 items-center'><slot /></div>
+  <slot />
 </TabsPrimitive.List>

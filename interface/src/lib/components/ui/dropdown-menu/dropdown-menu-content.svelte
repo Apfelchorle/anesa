@@ -1,7 +1,6 @@
 <script lang='ts'>
   import { DropdownMenu as DropdownMenuPrimitive } from 'bits-ui'
 
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { cn, flyAndScale } from '#lib/utils'
 
   type $$Props = DropdownMenuPrimitive.ContentProps
@@ -18,12 +17,11 @@
   {transitionConfig}
   {sideOffset}
   class={cn(
-    'isolate text-popover-foreground z-50 min-w-[8rem] rounded-2xl p-1 focus:outline-hidden',
+    'glass-strong text-popover-foreground z-50 min-w-[8rem] rounded-2xl p-1 focus:outline-hidden',
     className
   )}
   {...$$restProps}
   on:keydown
 >
-  <GlassBackdrop className='bg-popover/80' />
   <slot />
 </DropdownMenuPrimitive.Content>

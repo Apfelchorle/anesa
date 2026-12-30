@@ -4,12 +4,7 @@
   import type { ChatMessage } from '.'
   import type { Writable } from 'simple-store-svelte'
 
-  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
-  import { settings } from '#lib/modules/settings'
-  import { cn } from '#lib/utils'
-
   export let messages: Writable<ChatMessage[]>
-  $: modern = $settings.tabDesigns.w2g === 'modern' && !$settings.legacyUI
 
   function groupMessages (messages: ChatMessage[]) {
     if (!messages.length) return []
@@ -40,26 +35,11 @@
         </div>
       </div>
       {#each _messages as message, i (i)}
-        {#if modern}
-          <Glass
-            as='div'
-            material={incoming ? 'clear' : 'tinted'}
-            surface={incoming ? 'frosted' : 'liquid'}
-            class={cn(
-              'py-2 px-3.5 mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-88px)] rounded-2xl',
-              incoming ? 'rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md'
-            )}>
-            {message}
-          </Glass>
-        {:else}
-          <div class={cn(
-            'py-2 px-3.5 mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-88px)] bg-muted rounded-t-xl',
-            !incoming && '!bg-theme',
-            incoming ? 'rounded-r-xl' : 'rounded-l-xl'
-          )}>
-            {message}
-          </div>
-        {/if}
+        <div class='bg-muted py-2 px-3 rounded-t-xl rounded-r-xl mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-100px)]'
+          class:!bg-theme={!incoming}
+          class:rounded-r-xl={incoming} class:rounded-l-xl={!incoming}>
+          {message}
+        </div>
       {/each}
     </div>
   </div>

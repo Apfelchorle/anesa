@@ -14,15 +14,7 @@ import { dev } from '$app/env'
 
 const _debug = Debug('ui:settings')
 
-export const settings = persisted('settings', defaults, {
-  beforeRead: value => {
-    const legacy = value as typeof defaults & { classicPlayerMenu?: boolean }
-    const { classicPlayerMenu, ...stored } = legacy
-    const menuStyle = stored.menuStyle ?? (classicPlayerMenu === false ? 'modern' : defaults.menuStyle)
-    const tabDesigns = { ...defaults.tabDesigns, ...(stored.tabDesigns ?? {}) }
-    return { ...defaults, ...stored, menuStyle, tabDesigns }
-  }
-})
+export const settings = persisted('settings', defaults, { beforeRead: value => ({ ...defaults, ...value }) })
 
 export const debug = persisted('debug-key', '')
 

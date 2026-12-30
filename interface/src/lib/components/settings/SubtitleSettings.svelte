@@ -15,9 +15,7 @@
     $settings.subtitleVoiceEndColor = start
   }
 
-  const colorClass = 'size-8 shrink-0 cursor-pointer border-0 p-0 [&_input::-webkit-color-swatch-wrapper]:p-0 [&_input::-webkit-color-swatch]:border-none [&_input::-webkit-color-swatch]:rounded-lg'
-
-  $: modern = !$settings.legacyUI
+  const colorClass = 'size-8 shrink-0 cursor-pointer border-0 p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-lg'
 
   let prevSubStyle = $settings.subtitleStyle
   $: if (!$settings.subtitleStyle) {
@@ -39,19 +37,19 @@
 <SettingCard class='md:flex-col md:items-start' title='Subtitle Dialogue Style Overrides' description={'Selectively override the default dialogue style for subtitles. This will not change the style of typesetting [Fancy 3D Signs and Songs].\n\nWarning: the heuristic used for deciding when to override the style is rather rough, and enabling this option can lead to incorrectly rendered subtitles.'}>
   <ToggleGroup.Root type='single' bind:value={$settings.subtitleStyle} asChild let:builder variant='ghost'>
     <div class='grid sm:grid-cols-2 gap-3 w-full' use:builder.action {...builder} on:keydown|capture|stopPropagation={navigate}>
-      <ToggleGroup.Item value='none' class={modern ? 'relative isolate h-auto aspect-video w-full flex-col gap-2 overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40' : 'glass-soft relative h-auto aspect-video w-full flex-col gap-2 overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'}>
+      <ToggleGroup.Item value='none' class='glass-soft relative h-auto aspect-video w-full flex-col gap-2 overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'>
         <div class='absolute top-3 left-4 text-sm font-bold'>None</div>
         <span class='text-4xl opacity-60' aria-hidden='true'>🚫</span>
       </ToggleGroup.Item>
-      <ToggleGroup.Item value='gandhisans' class={modern ? 'relative isolate h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40' : 'glass-soft relative h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'}>
+      <ToggleGroup.Item value='gandhisans' class='glass-soft relative h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'>
         <div class='absolute top-3 left-4 rounded-full bg-background/60 px-2.5 py-1 text-xs font-bold backdrop-blur-md'>Gandhi Sans Bold</div>
         <img src='/gandhisans.png' alt='Gandhi Sans Bold subtitle preview' class='w-full' />
       </ToggleGroup.Item>
-      <ToggleGroup.Item value='notosans' class={modern ? 'relative isolate h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40' : 'glass-soft relative h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'}>
+      <ToggleGroup.Item value='notosans' class='glass-soft relative h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'>
         <div class='absolute top-3 left-4 rounded-full bg-background/60 px-2.5 py-1 text-xs font-bold backdrop-blur-md'>Noto Sans Bold</div>
         <img src='/notosans.png' alt='Noto Sans Bold subtitle preview' class='w-full' />
       </ToggleGroup.Item>
-      <ToggleGroup.Item value='roboto' class={modern ? 'relative isolate h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40' : 'glass-soft relative h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'}>
+      <ToggleGroup.Item value='roboto' class='glass-soft relative h-auto w-full overflow-hidden p-0 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'>
         <div class='absolute top-3 left-4 rounded-full bg-background/60 px-2.5 py-1 text-xs font-bold backdrop-blur-md'>Roboto Bold</div>
         <img src='/roboto.png' alt='Roboto Bold subtitle preview' class='w-full' />
       </ToggleGroup.Item>
@@ -66,9 +64,7 @@
 <SettingCard class='md:flex-col md:items-start' title='Extra Subtitle Languages' description='Adds an (Auto) track for each chosen language a video does not already have. When you use one, the subtitle text is sent to Google for translation. Nothing is sent otherwise.'>
   <ToggleGroup.Root type='multiple' variant='ghost' bind:value={$settings.subtitleExtraLanguages} class='flex flex-wrap justify-start gap-2'>
     {#each Object.entries(EXTRA_LANGUAGES) as [code, label] (code)}
-      <ToggleGroup.Item value={code} class={modern ? 'relative isolate h-9 px-3 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40' : 'glass-soft h-9 px-3 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'}>
-        {label}
-      </ToggleGroup.Item>
+      <ToggleGroup.Item value={code} class='glass-soft h-9 px-3 data-[state=on]:border-primary/60 data-[state=on]:ring-2 data-[state=on]:ring-primary/40'>{label}</ToggleGroup.Item>
     {/each}
   </ToggleGroup.Root>
 </SettingCard>

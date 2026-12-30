@@ -5,15 +5,15 @@ import Root from './button.svelte'
 import type { Button as ButtonPrimitive } from 'bits-ui'
 
 const buttonVariants = tv({
-  base: 'press-feedback relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50',
+  base: 'press-feedback relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50',
   variants: {
     variant: {
-      default: 'border-transparent bg-primary text-primary-foreground shadow-sm hover:brightness-105',
-      destructive: 'border-transparent bg-destructive text-destructive-foreground shadow-sm hover:brightness-105',
-      outline: 'border-border bg-transparent text-foreground hover:bg-accent/60',
-      secondary: 'border-border bg-secondary text-secondary-foreground hover:bg-secondary/80',
-      ghost: 'border-transparent text-foreground hover:bg-foreground/10',
-      link: 'border-transparent text-primary underline-offset-4 hover:underline active:opacity-70'
+      default: 'glass-button-primary',
+      destructive: 'glass-button-destructive',
+      outline: 'glass-button-outline',
+      secondary: 'glass-button-secondary',
+      ghost: 'glass-button-ghost',
+      link: 'text-primary underline-offset-4 hover:underline active:opacity-70'
     },
     size: {
       default: 'h-10 px-4 py-2',

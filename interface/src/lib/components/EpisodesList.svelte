@@ -6,7 +6,6 @@
   import { ChevronLeft, ChevronRight } from './icons/animated'
   import { Button } from './ui/button'
   import { Load } from './ui/img'
-  import GlassBackdrop from './ui/liquid-glass/GlassBackdrop.svelte'
   import { playEp } from './ui/player/mediahandler.svelte'
   import { Profile } from './ui/profile'
 
@@ -70,12 +69,10 @@
         <div class={!target ? 'px-3 w-full' : 'contents'}>
           <div use:click={() => play(episode)}
             class={cn(
-              'transition-[box-shadow,background-color,border-color,scale] duration-200 shrink-0 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background hover:z-10 motion-safe:hover:scale-[1.02] hover:bg-foreground/8 hover:shadow-lg active:bg-foreground/12 text-secondary-foreground flex w-full max-h-28 cursor-pointer relative overflow-hidden group',
-              $settings.legacyUI ? 'glass-soft' : 'isolate',
+              'glass-soft transition-[box-shadow,background-color,border-color,scale] duration-200 shrink-0 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background hover:z-10 motion-safe:hover:scale-[1.02] hover:bg-foreground/8 hover:shadow-lg active:bg-foreground/12 text-secondary-foreground flex w-full max-h-28 cursor-pointer relative overflow-hidden group',
               target && 'ring-custom ring-1',
               filler && '!ring-yellow-400 ring-1'
             )}>
-            {#if !$settings.legacyUI}<GlassBackdrop />{/if}
             {#if image}
               <div class='max-w-52 w-1/2 shrink-0 relative overflow-clip'>
                 <div class={cn('size-full', watched && 'opacity-20')}>

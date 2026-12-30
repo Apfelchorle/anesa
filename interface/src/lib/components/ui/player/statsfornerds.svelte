@@ -5,22 +5,18 @@
   import type { SvelteMediaTimeRange } from 'svelte/elements'
 
   import { Button } from '#lib/components/ui/button'
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
-  import { settings } from '#lib/modules/settings'
-  import { cn, toTS } from '#lib/utils'
+  import { toTS } from '#lib/utils'
 
   export let subtitleDelay: number
   export let currentTime: number
   export let safeduration: number
   export let readyState: number
   export let volume: number
-  export let video: Pick<HTMLVideoElement, 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' | 'getVideoPlaybackQuality' | 'clientWidth' | 'clientHeight' | 'playbackRate' | 'audioTracks' | 'videoTracks'> | undefined
+  export let video: Pick<HTMLVideoElement, 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' | 'getVideoPlaybackQuality' | 'clientWidth' | 'clientHeight' | 'playbackRate' | 'audioTracks' | 'videoTracks'>
   export let buffered: SvelteMediaTimeRange[]
   export let videoWidth: number
   export let videoHeight: number
   export let close: () => void
-
-  $: modern = $settings.tabDesigns.player === 'modern' && !$settings.legacyUI
 
   const readyStates = ['HAVE_NOTHING', 'HAVE_METADATA', 'HAVE_CURRENT_DATA', 'HAVE_FUTURE_DATA', 'HAVE_ENOUGH_DATA']
 
@@ -34,8 +30,8 @@
   let bufferHealth = '-'
   let speed = 1
 
-  $: audioTracks = video?.audioTracks?.length ?? 0
-  $: videoTracks = video?.videoTracks?.length ?? 0
+  $: audioTracks = video.audioTracks?.length ?? 0
+  $: videoTracks = video.videoTracks?.length ?? 0
 
   function getBufferHealth (time: number) {
     for (const buffer of buffered) {
@@ -51,7 +47,6 @@
   let prevMetadata: VideoFrameCallbackMetadata | null = null
 
   function processFrame (now: number, metadata: VideoFrameCallbackMetadata) {
-    if (!video) return
     if (prevMetadata && prevMetadata !== metadata) {
       const dt = metadata.mediaTime - prevMetadata.mediaTime
       const df = metadata.presentedFrames - prevMetadata.presentedFrames
@@ -79,10 +74,6 @@
   }
 
   function poll () {
-    if (!video?.requestVideoFrameCallback) {
-      frameTimeout = setTimeout(poll, 250)
-      return
-    }
     vfcId = video.requestVideoFrameCallback(processFrame)
   }
 
@@ -90,13 +81,12 @@
 
   onDestroy(() => {
     clearTimeout(frameTimeout)
-    if (vfcId) video?.cancelVideoFrameCallback?.(vfcId)
+    video.cancelVideoFrameCallback(vfcId)
   })
 </script>
 
 <div class='absolute top-5 left-5 z-10 w-72 pointer-events-auto'>
-  <div class={cn('overflow-hidden shadow-2xl', modern ? 'relative isolate rounded-2xl' : 'rounded-xl border border-foreground/10 bg-background/70 backdrop-blur-xl')}>
-    {#if modern}<GlassBackdrop className='bg-popover/60' />{/if}
+  <div class='rounded-xl border border-foreground/10 bg-background/70 backdrop-blur-xl shadow-2xl overflow-hidden'>
     <div class='flex items-center justify-between px-4 py-3 border-b border-foreground/10'>
       <h2 class='text-sm font-semibold tracking-wide text-foreground/90'>Stats for Nerds</h2>
       <Button variant='ghost' size='icon-sm' aria-label='Close stats' on:click={close}>

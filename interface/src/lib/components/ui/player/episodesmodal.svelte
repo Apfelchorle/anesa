@@ -6,8 +6,6 @@
   import { client } from '#lib/modules/anilist'
   import { episodes as eps } from '#lib/modules/anizip'
   import { click } from '#lib/modules/navigate'
-  import { settings } from '#lib/modules/settings'
-  import { cn } from '#lib/utils'
   import { goto } from '$app/navigation'
 
   export let portal: HTMLElement
@@ -16,13 +14,12 @@
   export let mediaInfo: MediaInfo
 
   $: aired = client.aired(mediaInfo.media.id, !episodeListOpen)
-  $: modern = $settings.tabDesigns.player === 'modern' && !$settings.legacyUI
 </script>
 
-<div class={cn('text-foreground font-semibold leading-none line-clamp-1 hover:text-muted-foreground hover:underline cursor-pointer text-shadow-lg', modern ? 'text-base sm:text-lg' : 'text-lg font-normal')} use:click={() => goto(`/#/app/anime/${mediaInfo.media.id}`)}>{mediaInfo.session.title}</div>
+<div class='text-foreground text-lg font-normal leading-none line-clamp-1 hover:text-muted-foreground hover:underline cursor-pointer text-shadow-lg' use:click={() => goto(`/#/app/anime/${mediaInfo.media.id}`)}>{mediaInfo.session.title}</div>
 <Sheet.Root {portal} bind:open={episodeListOpen}>
-  <Sheet.Trigger class={cn('leading-none line-clamp-1 text-left hover:underline bg-transparent', modern ? 'text-xs font-medium text-foreground/70 hover:text-foreground' : 'text-[rgba(217,217,217,0.6)] hover:text-muted-foreground text-sm font-light text-shadow-lg')}>{mediaInfo.session.description}</Sheet.Trigger>
-  <Sheet.Content class={cn('w-full sm:w-[550px] p-0 max-w-full sm:max-size-full overflow-y-scroll flex flex-col !pb-0 shrink-0 gap-0 justify-between overflow-x-clip rounded-3xl', !modern && 'bg-background')}>
+  <Sheet.Trigger class='text-[rgba(217,217,217,0.6)] hover:text-muted-foreground text-sm leading-none font-light line-clamp-1 text-left hover:underline bg-transparent text-shadow-lg'>{mediaInfo.session.description}</Sheet.Trigger>
+  <Sheet.Content class='w-full sm:w-[550px] p-0 max-w-full sm:max-size-full overflow-y-scroll flex flex-col !pb-0 shrink-0 gap-0 bg-background justify-between overflow-x-clip'>
     <div class='contents' on:wheel|stopPropagation>
       {#if mediaInfo.media}
         {#await Promise.all([eps(mediaInfo.media.id), client.single(mediaInfo.media.id)]) then [eps, media]}
