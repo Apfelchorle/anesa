@@ -54,6 +54,50 @@ const METADATA_TIMEOUT: Duration = Duration::from_secs(120);
 const RESCAN_TIMEOUT: Duration = Duration::from_secs(90);
 const DISK_DANGEROUS_BYTES: u64 = 500_000_000;
 
+/// Bytes held and bytes wanted, taken from per-file progress. A streamed torrent has no selected
+/// files, so librqbit's own `progress_bytes` / `total_bytes` do not move while it downloads.
+/// A file counts when it is selected, or holds more than the one piece that can spill over from a
+/// neighbouring file. When no file counts yet, the whole torrent is measured.
+fn transfer_totals(files: &[(u64, u64, bool)], piece: u64) -> (u64, u64) {
+    let wanted = |&&(_, have, selected): &&(u64, u64, bool)| selected || have > piece;
+    let any = files.iter().any(|file| wanted(&file));
+    files
+        .iter()
+        .filter(|file| !any || wanted(file))
+        .fold((0, 0), |(done, total), &(len, have, _)| {
+            (done + have.min(len), total + len)
+        })
+}
+
+fn downloaded_and_total(handle: &librqbit::ManagedTorrent, stats: &TorrentStats) -> (u64, u64) {
+    let selected = handle.only_files();
+    handle
+        .with_metadata(|m| {
+            let files: Vec<_> = m
+                .file_infos
+                .iter()
+                .enumerate()
+                .map(|(id, file)| {
+                    (
+                        file.len,
+                        stats.file_progress.get(id).copied().unwrap_or(0),
+                        selected.as_ref().is_some_and(|ids| ids.contains(&id)),
+                    )
+                })
+                .collect();
+            transfer_totals(&files, u64::from(m.info.info().piece_length))
+        })
+        .unwrap_or((stats.progress_bytes, stats.total_bytes))
+}
+
+fn ratio(done: u64, total: u64) -> f64 {
+    if total > 0 {
+        done as f64 / total as f64
+    } else {
+        0.0
+    }
+}
+
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -548,8 +592,7 @@ impl RqbitBackend {
 
     fn build_info(&self, handle: &Arc<librqbit::ManagedTorrent>, hash: &str) -> TorrentInfo {
         let stats: TorrentStats = handle.stats();
-        let total = stats.total_bytes;
-        let downloaded = stats.progress_bytes;
+        let (downloaded, total) = downloaded_and_total(handle, &stats);
         let uploaded = stats.uploaded_bytes;
 
         let (down, up, seeders, leechers, wires, remaining) = if let Some(live) = &stats.live {
@@ -584,11 +627,7 @@ impl RqbitBackend {
 
         TorrentInfo {
             name: handle.name().unwrap_or_default(),
-            progress: if total > 0 {
-                downloaded as f64 / total as f64
-            } else {
-                0.0
-            },
+            progress: ratio(downloaded, total),
             size: SizeStats {
                 total,
                 downloaded,
@@ -724,19 +763,16 @@ impl RqbitBackend {
     ) {
         let hash = handle.info_hash().as_string();
         let stats = handle.stats();
+        let (done, total) = downloaded_and_total(handle, &stats);
         let files = handle.with_metadata(|m| m.file_infos.len()).unwrap_or(0);
         let entry = LibraryEntry {
             media_id,
             episode,
             files,
             hash: hash.clone(),
-            progress: if stats.total_bytes > 0 {
-                stats.progress_bytes as f64 / stats.total_bytes as f64
-            } else {
-                0.0
-            },
+            progress: ratio(done, total),
             date: now_ms(),
-            size: stats.total_bytes,
+            size: total,
             name: handle.name().unwrap_or_default(),
             background,
             folder,
@@ -1190,12 +1226,9 @@ impl TorrentBackend for RqbitBackend {
         for entry in &mut entries {
             if let Ok(handle) = self.handle(&entry.hash) {
                 let stats = handle.stats();
-                entry.size = stats.total_bytes;
-                entry.progress = if stats.total_bytes > 0 {
-                    stats.progress_bytes as f64 / stats.total_bytes as f64
-                } else {
-                    0.0
-                };
+                let (done, total) = downloaded_and_total(&handle, &stats);
+                entry.size = total;
+                entry.progress = ratio(done, total);
                 if let Some(name) = handle.name() {
                     entry.name = name;
                 }
@@ -1722,6 +1755,22 @@ pub async fn start_rqbit(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn streamed_torrent_progress_follows_the_file_being_watched() {
+        // nothing selected: one episode downloading, its neighbour holds a boundary piece
+        let files = [(1000, 500, false), (1000, 16, false)];
+        assert_eq!(super::transfer_totals(&files, 16), (500, 1000));
+        // selected files always count, and an untouched torrent is measured whole
+        assert_eq!(
+            super::transfer_totals(&[(1000, 0, true), (1000, 0, false)], 16),
+            (0, 1000)
+        );
+        assert_eq!(
+            super::transfer_totals(&[(1000, 0, false), (1000, 0, false)], 16),
+            (0, 2000)
+        );
+    }
+
     use super::{looks_like_matroska, should_stream};
     use std::io::Write;
     use std::path::PathBuf;
