@@ -12,7 +12,7 @@
   let selected = 0
 
   $: results = searchCards(searchIndex, query)
-  $: query, selected = 0
+  $: if (query !== undefined) selected = 0
   // grouped by page, with the pages in the order of their best match
   $: groups = [...new Set(results.map(r => r.section))].map(section => ({ section, entries: results.filter(r => r.section === section) }))
   $: ordered = groups.flatMap(g => g.entries)

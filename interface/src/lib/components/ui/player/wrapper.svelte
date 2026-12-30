@@ -75,7 +75,7 @@
 
   let dragging = false
 
-  type Dock = { top: boolean, left: boolean }
+  interface Dock { top: boolean, left: boolean }
   const dock = persisted<Dock>('miniplayer-dock', { top: false, left: false })
 
   // the pointer's position while dragging. never persisted, so a lost drag cannot strand the miniplayer

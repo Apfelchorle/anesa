@@ -19,7 +19,8 @@ export function startSleepMode () {
     onSleep () {
       document.documentElement.classList.add('asleep')
       if (globalThis.Notification?.permission === 'granted') {
-        new Notification('Anesa is asleep', { body: 'Downloads are slowed until you come back.' })
+        const notification = new Notification('Anesa is asleep', { body: 'Downloads are slowed until you come back.' })
+        notification.onclick = () => window.focus()
       }
       native.setSleepMode?.(true).catch(console.error)
     },
