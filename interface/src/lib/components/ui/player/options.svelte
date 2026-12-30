@@ -88,7 +88,7 @@
       <EllipsisVertical size='24px' class='p-[1px]' />
     </Button>
   </Dialog.Trigger>
-  <Dialog.Content hideClose class={cn('absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full', $settings.classicPlayerMenu && 'player-menu-plain', $settings.playerMenuStripes && 'player-menu-stripes')}>
+  <Dialog.Content hideClose class='player-menu absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full'>
     <div on:pointerdown|self={close} on:wheel|stopPropagation class='size-full flex justify-center items-center flex-col overflow-y-scroll text-[6px] lg:text-xs' use:dragScroll>
       {#if showKeybinds}
         <div class='bg-background py-3 px-4 rounded-md text-sm lg:text-lg font-bold mb-4 capitalize'>
@@ -169,7 +169,7 @@
                 </Tree.Item>
                 <div class='flex items-center relative font-bold'>
                   <div class='shrink-0 absolute left-4 z-10 pointer-events-none text-sm leading-5'>Delay</div>
-                  <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' step='0.1' bind:value={subtitleDelay} {id} class='w-full shrink-0 px-12 border-0 !ring-0 text-right rounded-lg' />
+                  <Input type='number' inputmode='numeric' pattern='[0-9]*.?[0-9]*' step='0.1' bind:value={subtitleDelay} {id} class='w-full shrink-0 px-12 border-0 !ring-0 text-right rounded-sm bg-muted shadow-xs hover:bg-accent hover:text-accent-foreground' />
                   <div class='shrink-0 absolute right-3 z-10 pointer-events-none text-sm leading-5'>sec</div>
                 </div>
               </Tree.Sub>

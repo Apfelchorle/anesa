@@ -523,8 +523,8 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
   backdrop-filter: blur(10px) saturate(120%);
 }
 
-/* the classic player menu has no glass pane of its own behind the items */
-.player-menu-plain {
+/* the player menu has no pane of its own behind the items */
+.player-menu {
   background: none !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -533,7 +533,7 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 }
 
 /* diagonal lines over the video while the player menu is open */
-.custom-bg:has(+ .player-menu-stripes) {
+.custom-bg:has(+ .player-menu) {
   background: repeating-linear-gradient(40deg, #1114 0, #5554 1px, #5554 5px, #1114 6px, #1114 10px);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
