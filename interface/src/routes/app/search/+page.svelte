@@ -1,6 +1,4 @@
 <script lang='ts'>
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
-  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, tick } from 'svelte'
   import MagnifyingGlass from 'svelte-radix/MagnifyingGlass.svelte'
@@ -12,16 +10,16 @@
   import type { VariablesOf } from 'gql.tada'
 
   import { page } from '#lib/app-state'
-  import { FileImage, Trash } from '#lib/components/icons/animated'
+  import { Bolt, FileImage, Trash } from '#lib/components/icons/animated'
   import { badgeVariants } from '#lib/components/ui/badge'
   import { Button } from '#lib/components/ui/button'
   import { QueryCard, TraceCards } from '#lib/components/ui/cards'
   import { ComboBox } from '#lib/components/ui/combobox'
   import { Input, type FormInputEvent } from '#lib/components/ui/input'
+  import { Toggle } from '#lib/components/ui/toggle'
   import { client } from '#lib/modules/anilist'
   import { click, dragScroll } from '#lib/modules/navigate'
-  import { settings } from '#lib/modules/settings'
-  import { cn, debounce, sleep, traceAnime, type TraceAnime } from '#lib/utils'
+  import { breakpoints, cn, debounce, sleep, traceAnime, type TraceAnime } from '#lib/utils'
   import { replaceState } from '$app/navigation'
 
   const groups = [
@@ -54,10 +52,6 @@
     if (label === 'IDs') {
       search.ids = undefined
       return
-    }
-    if (search.name === label) {
-      debouncedSearch.cancel()
-      inputText = ''
     }
     Object.entries(search).forEach(([key, value]) => {
       const nk = key as keyof typeof search
@@ -112,15 +106,8 @@
 
   let pageNumber = 1
   let inputText = search.name
-  let searchFocused = false
-  let inputEl: HTMLInputElement | undefined
-  let fileInput: HTMLInputElement | undefined
-
-  let traceRequest = 0
 
   function clear () {
-    debouncedSearch.cancel()
-    traceRequest += 1
     search = {
       name: '',
       genres: [],
@@ -188,57 +175,14 @@
     search.name = inputText.trim()
   }
 
-  function onSearchKeydown (e: KeyboardEvent) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      updateName()
-      if (e.currentTarget instanceof HTMLElement) e.currentTarget.blur()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      cancelSearch()
-    }
-  }
-
-  function cancelSearch () {
-    debouncedSearch.cancel()
-    inputText = ''
-    updateName()
-    searchFocused = false
-    if (inputEl) inputEl.blur()
-    else if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
-  }
-
-  function clearSearchText () {
-    debouncedSearch.cancel()
-    inputText = ''
-    updateName()
-    inputEl?.focus()
-  }
-
-  function toggleFilters () {
-    if ($settings.legacyUI) return
-    $settings.searchFiltersOpen = !$settings.searchFiltersOpen
-  }
-
   $: searchChanged(search)
 
   $: lastestQuery = media[media.length - 1]
   $: hasNextPage = $lastestQuery?.data?.Page?.pageInfo?.hasNextPage
 
-  $: activeFilters = (search.genres?.length ?? 0) +
-    (search.years?.length ?? 0) +
-    (search.seasons?.length ?? 0) +
-    (search.formats?.length ?? 0) +
-    (search.status?.length ?? 0) +
-    (search.onList?.length ?? 0) +
-    (search.ids?.length ? 1 : 0)
-
-  $: showFilters = $settings.legacyUI || $settings.searchFiltersOpen
-
   let trace: TraceAnime[] | undefined
 
   async function traceReq (file: File | string) {
-    const request = ++traceRequest
     const promise = traceAnime(file)
     toast.promise(promise, {
       description: 'You can also paste an URL to an image.',
@@ -249,7 +193,6 @@
 
     try {
       const res = await promise
-      if (request !== traceRequest) return
 
       clear()
 
@@ -273,76 +216,6 @@
     if (files?.[0]) {
       traceReq(files[0])
     }
-    target.value = ''
-  }
-
-  const imageMimeTypes = new Set(['image/avif', 'image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
-  const imageExtension = /\.(avif|bmp|gif|jpe?g|png|webp)$/i
-  const maxTraceImageBytes = 10 * 1024 * 1024
-
-  function validateTraceImage (file: File) {
-    if (!imageMimeTypes.has(file.type) && !(file.type === '' && imageExtension.test(file.name))) {
-      return 'That file is not a supported image. Drop a PNG, JPEG, WebP, GIF, BMP, or AVIF image.'
-    }
-    if (file.size > maxTraceImageBytes) {
-      return 'That image is larger than 10 MB. Try a smaller screenshot or crop it.'
-    }
-    return undefined
-  }
-
-  let draggingImage = false
-  let dragDepth = 0
-
-  function hasDraggedFiles (event: DragEvent) {
-    return !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')
-  }
-
-  function resetImageDrag () {
-    draggingImage = false
-    dragDepth = 0
-  }
-
-  function onImageDragEnter (event: DragEvent) {
-    if (!hasDraggedFiles(event)) return
-    event.preventDefault()
-    dragDepth += 1
-    draggingImage = true
-  }
-
-  function onImageDragOver (event: DragEvent) {
-    if (!hasDraggedFiles(event)) return
-    event.preventDefault()
-    event.dataTransfer!.dropEffect = 'copy'
-  }
-
-  function onImageDragLeave (event: DragEvent) {
-    if (!draggingImage) return
-    event.preventDefault()
-    dragDepth = Math.max(0, dragDepth - 1)
-    if (dragDepth === 0) draggingImage = false
-  }
-
-  function onImageDrop (event: DragEvent) {
-    if (!hasDraggedFiles(event)) return
-    event.preventDefault()
-    // Keep the global drop handler from navigating with the same image and
-    // starting a second trace request.
-    event.stopPropagation()
-    resetImageDrag()
-    const files = event.dataTransfer?.files
-    if (!files?.length) return
-    if (files.length > 1) {
-      toast.error('Drop one image at a time to search for an anime.')
-      return
-    }
-    const file = files[0]
-    if (!file) return
-    const error = validateTraceImage(file)
-    if (error) {
-      toast.error('Could not use that image', { description: error })
-      return
-    }
-    traceReq(file)
   }
 
   function infiniteScroll (div: HTMLDivElement) {
@@ -371,203 +244,133 @@
   }
 
   const viewer = client.client.viewer
+
+  let pressed = false
 </script>
 
-<svelte:window on:drop={resetImageDrag} on:dragend={resetImageDrag} />
-
-<div class='flex flex-col h-full overflow-y-auto overflow-x-clip md:-ml-14 md:pl-14 min-w-0 grow supports-[anchor-scope:--card]:relative'
-  use:dragScroll use:infiniteScroll
-  on:dragenter={onImageDragEnter}
-  on:dragover={onImageDragOver}
-  on:dragleave={onImageDragLeave}
-  on:drop={onImageDrop}>
-  <div class='sticky top-0 z-20 shrink-0 overflow-clip border-b border-border/40 bg-background/85 px-3 pb-3 pt-4 backdrop-blur-xl sm:px-10'>
-    <div class='mx-auto flex max-w-5xl flex-col gap-2.5'>
-      {#if $settings.legacyUI}
-        <div class='relative flex w-full min-w-0 items-center'>
-          <Input
-            class='h-11 pl-9'
-            placeholder='Search anime…'
-            id='animeName'
-            type='text'
-            aria-label='Anime title'
-            autocomplete='off'
-            on:input={handleInput}
-            on:blur={updateName}
-            on:keydown={onSearchKeydown}
-            bind:value={inputText} />
-          <MagnifyingGlass class='pointer-events-none absolute left-3 z-10 h-4 w-4 shrink-0 text-muted-foreground opacity-50' />
-        </div>
-      {:else}
-        <!-- iOS-style expanding search bar -->
-        <div class='flex w-full items-center justify-center'>
-          <div class={cn(
-            'search-bar glass group relative flex w-full items-center gap-2.5 rounded-full border px-4',
-            searchFocused || inputText
-              ? 'h-12 max-w-3xl border-primary/50 bg-background/75 shadow-lg shadow-primary/15 ring-2 ring-primary/20'
-              : 'h-11 max-w-xl bg-muted/45 hover:border-border hover:bg-muted/65'
-          )}>
-            <MagnifyingGlass class={cn(
-              'search-bar-icon h-4 w-4 shrink-0',
-              searchFocused ? 'scale-110 text-primary' : 'text-muted-foreground opacity-70'
-            )} />
-            <input
-              bind:this={inputEl}
-              bind:value={inputText}
-              on:input={handleInput}
-              on:focus={() => { searchFocused = true }}
-              on:blur={() => { updateName(); searchFocused = false }}
-              on:keydown={onSearchKeydown}
-              id='animeName'
-              type='text'
+<div class='hayase-search flex flex-col h-full overflow-y-auto overflow-x-clip -ml-14 pl-14 min-w-0 grow' use:dragScroll use:infiniteScroll>
+  <div class='sticky top-0 z-20 px-2 sm:px-10 pointer-events-auto shrink-0 overflow-clip bg-background pt-5'>
+    <div class='flex flex-wrap'>
+      {#if !$breakpoints.md}
+        <div class='grid items-center min-w-0 flex-1 p-2'>
+          <div class='text-xl font-bold mb-1 ml-1'>
+            Title
+          </div>
+          <div class='flex items-center scale-parent relative group'>
+            <Input
+              class='pl-9 border-0 select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50 capitalize'
+              placeholder='Any'
+              id='animeName' type='text'
               autocomplete='off'
-              aria-label='Anime title'
-              placeholder='Search anime…'
-              class='h-full min-w-0 flex-1 border-0 bg-transparent px-0 text-base font-medium shadow-none outline-hidden placeholder:text-muted-foreground/70' />
-            {#if inputText}
-              <button
-                type='button'
-                aria-label='Clear search text'
-                class='search-bar-clear grid size-7 shrink-0 place-items-center rounded-full bg-foreground/10 text-muted-foreground hover:scale-105 hover:bg-destructive/20 hover:text-destructive'
-                on:click={clearSearchText}>
-                <X size={14} />
-              </button>
-            {/if}
-            {#if searchFocused || inputText}
-              <span class='h-5 w-px shrink-0 bg-border/80' />
-              <button
-                type='button'
-                class='shrink-0 rounded-full px-1.5 py-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80'
-                on:mousedown|preventDefault
-                on:click={cancelSearch}>
-                Cancel
-              </button>
-            {/if}
+              on:input={handleInput}
+              on:blur={updateName}
+              bind:value={inputText} />
+            <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 group-focus-within:text-accent-foreground text-muted-foreground z-10 pointer-events-none' />
           </div>
         </div>
-      {/if}
-
-      <!-- Action row -->
-      <div class='flex flex-wrap items-center gap-2 md:px-1.5'>
-        {#if !$settings.legacyUI}
-          <Button
-            variant='outline'
-            size='sm'
-            class={cn(
-              'gap-1.5 rounded-full',
-              $settings.searchFiltersOpen && 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
-            )}
-            aria-label={activeFilters ? `Filters, ${activeFilters} active` : 'Filters'}
-            aria-expanded={$settings.searchFiltersOpen}
-            aria-controls='search-filters-panel'
-            on:click={toggleFilters}>
-            <SlidersHorizontal size={14} />
-            Filters
-            {#if activeFilters}
-              <span class='grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground' aria-hidden='true'>{activeFilters}</span>
-            {/if}
-            <ChevronDown size={14} class={cn('search-chevron', $settings.searchFiltersOpen && 'rotate-180')} />
+        <div class='w-auto p-2 gap-4 flex items-end'>
+          <Button variant='outline' size='icon' class='border-0 animated-icon'>
+            <label for='search-image' class='contents'>
+              <FileImage class='h-4 w-full cursor-pointer' />
+            </label>
+            <input type='file' class='hidden' id='search-image' accept='image/*' on:input|preventDefault|stopPropagation={imagePicker} />
           </Button>
-        {/if}
-        <Button
-          variant='outline'
-          size='sm'
-          class={cn('gap-1.5', !$settings.legacyUI && 'rounded-full')}
-          aria-label='Search by image'
-          on:click={() => fileInput?.click()}>
-          <FileImage class='h-3.5 w-3.5' />
-          Image
-        </Button>
-        <input
-          bind:this={fileInput}
-          type='file'
-          class='hidden'
-          id='search-image'
-          accept='image/*'
-          on:input|preventDefault|stopPropagation={imagePicker} />
-        <Button
-          variant='outline'
-          size='sm'
-          on:click={clear}
-          disabled={empty(search) && !inputText && !trace}
-          class={cn('animated-icon gap-1.5', !$settings.legacyUI && 'rounded-full')}
-          aria-label='Clear filters'>
-          <Trash class={cn('size-3.5', empty(search) && !inputText && !trace ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
-          Clear
-        </Button>
-        {#if !$settings.legacyUI}
-          <div class='ml-auto hidden truncate text-xs text-muted-foreground sm:block'>
-            {#if search.name}
-              Searching for <span class='font-semibold text-foreground'>“{search.name}”</span>
-            {:else}
-              Discover your next anime
-            {/if}
-          </div>
-        {/if}
-      </div>
-
-      <!-- Collapsible filters -->
-      <div
-        id='search-filters-panel'
-        class={cn(
-          'search-filters-panel grid',
-          showFilters ? 'grid-rows-[1fr] opacity-100' : 'pointer-events-none grid-rows-[0fr] opacity-0'
-        )}
-        aria-hidden={!showFilters}
-        inert={!showFilters ? true : undefined}>
-        <div class='overflow-hidden'>
-          <div class='grid gap-2 pb-1 pt-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-              <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Genres</div>
-              <ComboBox {groups} multiple={true} bind:value={search.genres} class='w-full' ariaLabel='Genres' />
-            </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-              <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Year</div>
-              <ComboBox items={years} bind:value={search.years} class='w-full' ariaLabel='Year' />
-            </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-              <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Season</div>
-              <ComboBox items={seasons} bind:value={search.seasons} class='w-full' ariaLabel='Season' />
-            </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-              <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Formats</div>
-              <ComboBox items={formats} multiple={true} bind:value={search.formats} class='w-full' ariaLabel='Formats' />
-            </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-              <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Status</div>
-              <ComboBox items={status} multiple={true} bind:value={search.status} class='w-full' ariaLabel='Status' />
-            </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-              <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Sort</div>
-              <ComboBox items={sort} bind:value={search.sort} class='w-full' placeholder='Accuracy' ariaLabel='Sort' />
-            </div>
-            {#if $viewer?.viewer?.id}
-              <div class='panel flex min-w-0 flex-col gap-1 p-2'>
-                <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>My List</div>
-                <ComboBox items={onlist} bind:value={search.onList} class='w-full' placeholder='List' ariaLabel='My list' />
-              </div>
-            {/if}
-          </div>
-        </div>
-      </div>
-
-      <!-- Active filter chips stay visible and removable while filters are collapsed -->
-      {#if list(search).length}
-        <div class='flex min-h-7 flex-row flex-wrap px-1 pb-0.5'>
-          {#each list(search) as item, i (`${item}-${i}`)}
-            <button
-              type='button'
-              class={cn(badgeVariants(), 'group mx-1.5 my-1 text-nowrap capitalize')}
-              aria-label={`Remove ${item} filter`}
-              use:click={() => remove(item)}>
-              {item}
-              <span class='ml-0 hidden w-0 opacity-0 transition-[width,margin,opacity,display] group-select:ml-2 group-select:block group-select:w-auto group-select:opacity-100 [transition-behavior:allow-discrete]'>
-                <X size={12} />
-              </span>
-            </button>
-          {/each}
+          <Button variant='outline' size='icon' on:click={clear} class='md:flex hidden border-0 animated-icon'>
+            <Trash class={cn('size-4', empty(search) ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
+          </Button>
+          <Toggle variant='outline' size='icon' class='border-0 md:hidden animated-icon' bind:pressed>
+            <Bolt size={18} />
+          </Toggle>
         </div>
       {/if}
+      {#if pressed || $breakpoints.md}
+        <div class='flex md:flex-wrap overflow-y-auto w-full' use:dragScroll>
+          <div class='hidden md:grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Title
+            </div>
+            <div class='flex items-center scale-parent relative group'>
+              <Input
+                class='pl-9 border-0 select:bg-accent select:text-accent-foreground shadow-xs no-scale placeholder:opacity-50 capitalize'
+                placeholder='Any'
+                id='animeName' type='text'
+                autocomplete='on'
+                on:input={handleInput}
+                on:blur={updateName}
+                bind:value={inputText} />
+              <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 group-focus-within:text-accent-foreground text-muted-foreground z-10 pointer-events-none' />
+            </div>
+          </div>
+          <div class='grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Genres
+            </div>
+            <ComboBox {groups} multiple={true} bind:value={search.genres} class='w-full' />
+          </div>
+          <div class='grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Year
+            </div>
+            <ComboBox items={years} bind:value={search.years} class='w-full' />
+          </div>
+          <div class='grid items-center min-w-44 flex-1 md:basis-auto md:w-1/4 p-2'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Season
+            </div>
+            <ComboBox items={seasons} bind:value={search.seasons} class='w-full' />
+          </div>
+          <div class='grid items-center p-2 min-w-44 flex-1'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Formats
+            </div>
+            <ComboBox items={formats} multiple={true} bind:value={search.formats} class='w-full' />
+          </div>
+          <div class='grid items-center p-2 min-w-44 flex-1'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Status
+            </div>
+            <ComboBox items={status} multiple={true} bind:value={search.status} class='w-full' />
+          </div>
+          <div class='grid items-center p-2 min-w-44 flex-1'>
+            <div class='text-xl font-bold mb-1 ml-1'>
+              Sort
+            </div>
+            <ComboBox items={sort} bind:value={search.sort} class='w-full' placeholder='Accuracy' />
+          </div>
+          {#if $viewer?.viewer?.id}
+            <div class='grid items-center p-2 min-w-36 flex-1'>
+              <div class='text-xl font-bold mb-1 ml-1 text-nowrap'>
+                My List
+              </div>
+              <ComboBox items={onlist} bind:value={search.onList} class='w-full' placeholder='List' />
+            </div>
+          {/if}
+          <div class='w-auto p-2 gap-4 md:flex items-end hidden'>
+            <Button variant='outline' size='icon' class='border-0 animated-icon'>
+              <label for='search-image' class='contents'>
+                <FileImage class='h-4 w-full cursor-pointer' />
+              </label>
+              <input type='file' class='hidden' id='search-image' accept='image/*' on:input|preventDefault|stopPropagation={imagePicker} />
+            </Button>
+            <Button variant='outline' size='icon' on:click={clear} class='md:flex hidden border-0 animated-icon'>
+              <Trash class={cn('size-4', empty(search) ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
+            </Button>
+            <Toggle variant='outline' size='icon' class='border-0 md:hidden animated-icon' bind:pressed>
+              <Bolt size={18} />
+            </Toggle>
+          </div>
+        </div>
+      {/if}
+    </div>
+    <div class='flex flex-row flex-wrap mt-2 min-h-9 pb-1 px-1'>
+      {#each list(search) as item (item)}
+        <button class={cn(badgeVariants(), 'mx-1.5 my-1 group capitalize text-nowrap')} use:click={() => remove(item)}>
+          {item}
+          <span class='hidden group-select:block group-select:starting:w-0 group-select:starting:ml-0 group-select:starting:opacity-0 opacity-0 w-0 ml-0 group-select:w-auto group-select:ml-2 group-select:opacity-100 transition-[width,margin,opacity,display] [transition-behavior:allow-discrete]'>
+            <X size={12} />
+          </span>
+        </button>
+      {/each}
     </div>
   </div>
   <!-- <div class='md:px-7 pointer-events-auto flex flex-wrap justify-center'> -->
@@ -580,16 +383,20 @@
       {/if}
     {/each}
   </div>
-
-  {#if draggingImage}
-    <div class='pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/55 p-6 backdrop-blur-sm' role='status' aria-live='polite'>
-      <div class='glass-strong flex w-full max-w-md flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-primary/50 px-8 py-10 text-center shadow-2xl'>
-        <div class='flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary'>
-          <FileImage class='size-7' />
-        </div>
-        <div class='text-lg font-bold'>Drop image to search</div>
-        <div class='text-sm text-muted-foreground'>We'll find the anime from that screenshot.</div>
-      </div>
-    </div>
-  {/if}
 </div>
+
+<style>
+  /* The shared controls carry the app's glass styling. Keep the search tab flat, as in Hayase. */
+  .hayase-search :global(:is(.glass-inset, .glass-button-outline)) {
+    height: 2.25rem;
+    border-color: transparent;
+    border-radius: 0.375rem;
+    background: var(--muted);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+    backdrop-filter: none;
+  }
+
+  .hayase-search :global(.glass-button-outline:is(:hover, :focus-visible):not(:disabled)) {
+    background: var(--accent);
+  }
+</style>

@@ -48,7 +48,7 @@
   export let duration: number
   export let buffer = 0
 
-  $: progress = clamp(currentTime / duration * 100)
+  $: progress = duration > 0 && Number.isFinite(duration) ? clamp(currentTime / duration * 100) : 0
   export let seek = 0
   let initialSeekPercent = 0
 
@@ -110,8 +110,13 @@
   function endSeeking ({ pointerId }: PointerEvent) {
     seeking = false
     initialSeekPercent = 0
-    if (pointerId) seekbar.releasePointerCapture(pointerId)
+    if (pointerId && seekbar.hasPointerCapture(pointerId)) seekbar.releasePointerCapture(pointerId)
     dispatch('seeked')
+  }
+
+  function cancelSeeking (e: PointerEvent) {
+    endSeeking(e)
+    endHover()
   }
 
   // function checkThumbActive (progress: number, seek: number) {
@@ -147,8 +152,7 @@
   on:pointerup={endSeeking}
   on:pointermove={calculatePositionProgress}
   on:pointerleave={endHover}
-  on:pointercancel={endSeeking}
-  on:pointercancel={endHover}>
+  on:pointercancel={cancelSeeking}>
   {#each segments as chapter, i (chapter)}
     {@const { size, scale, offset } = chapter}
     {@const active = seek && seek > offset && seek < offset + size}

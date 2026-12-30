@@ -124,14 +124,16 @@
   }
 
   function setupSubtitles () {
-    if (!current || !subtitleCanvas) return
+    if (!current || !subtitleCanvas || !engine) return
     subtitles?.destroy()
-    subtitles = new Subs(undefined, otherFiles, current, subtitleCanvas)
+    const instance = new Subs(undefined, otherFiles, current, subtitleCanvas)
+    subtitles = instance
 
     const loop = async (_now: number, meta: VideoFrameCallbackMetadata) => {
-      if (!subtitles) return
-      await subtitles.jassub?.ready
-      subtitles.jassub?.manualRender(meta)
+      if (instance._destroyed || subtitles !== instance || !engine) return
+      await instance.jassub?.ready
+      if (instance._destroyed || subtitles !== instance || !engine) return
+      instance.jassub?.manualRender(meta)
       engine.video.requestVideoFrameCallback(loop)
     }
     engine.video.requestVideoFrameCallback(loop)
@@ -143,15 +145,15 @@
   export const seekTo = (time: number) => engine?.seekTo(time)
 
   export function requestVideoFrameCallback (callback: VideoFrameRequestCallback) {
-    return engine.video.requestVideoFrameCallback(callback)
+    return engine?.video.requestVideoFrameCallback(callback) ?? 0
   }
 
   export function cancelVideoFrameCallback (handle: number) {
-    engine.video.cancelVideoFrameCallback(handle)
+    engine?.video.cancelVideoFrameCallback(handle)
   }
 
   export function getVideoPlaybackQuality () {
-    return engine.video.getVideoPlaybackQuality()
+    return engine?.video.getVideoPlaybackQuality() ?? { droppedVideoFrames: 0, totalVideoFrames: 0, creationTime: 0, corruptedVideoFrames: 0 }
   }
 
   function onEngine<K extends EngineEventKey> (type: K, handler: (event: EngineEventMap[K]) => void) {

@@ -33,9 +33,7 @@ type PeerList = Record<string, { user: ChatUser, peer?: Peer }>
 
 const ANNOUNCE = [
   atob('d3NzOi8vdHJhY2tlci5vcGVud2VidG9ycmVudC5jb20='),
-  atob('d3NzOi8vdHJhY2tlci53ZWJ0b3JyZW50LmRldg=='),
-  atob('d3NzOi8vdHJhY2tlci5maWxlcy5mbTo3MDczL2Fubm91bmNl'),
-  atob('d3NzOi8vdHJhY2tlci5idG9ycmVudC54eXov')
+  atob('d3NzOi8vdHJhY2tlci53ZWJ0b3JyZW50LmRldg==')
 ]
 
 export class W2GClient extends EventEmitter<{index: [number], player: [PlayerState]}> {

@@ -25,7 +25,7 @@
 
   export let wrapper: HTMLDivElement
 
-  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'>
+  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'> | undefined
 
   export let selectAudio: (id: string) => void
   export let selectVideo: (id: string) => void
@@ -88,7 +88,7 @@
       <EllipsisVertical size='24px' class='p-[1px]' />
     </Button>
   </Dialog.Trigger>
-  <Dialog.Content class={cn('absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full', $settings.classicPlayerMenu && 'player-menu-plain', $settings.playerMenuStripes && 'player-menu-stripes')}>
+  <Dialog.Content hideClose class={cn('absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full', $settings.classicPlayerMenu && 'player-menu-plain', $settings.playerMenuStripes && 'player-menu-stripes')}>
     <div on:pointerdown|self={close} on:wheel|stopPropagation class='size-full flex justify-center items-center flex-col overflow-y-scroll text-[6px] lg:text-xs' use:dragScroll>
       {#if showKeybinds}
         <div class='bg-background py-3 px-4 rounded-md text-sm lg:text-lg font-bold mb-4 capitalize'>
@@ -107,11 +107,11 @@
         </Keybinds>
       {:else}
         <Tree.Root bind:state={treeState}>
-          {#if video.audioTracks?.length}
+          {#if video?.audioTracks?.length}
             <Tree.Item>
               <span slot='trigger'>Audio</span>
               <Tree.Sub>
-                {#each Object.entries(normalizeTracks(video.audioTracks ?? [])) as [lang, tracks] (lang)}
+                {#each Object.entries(normalizeTracks(video?.audioTracks ?? [])) as [lang, tracks] (lang)}
                   <Tree.Item>
                     <span slot='trigger' class='capitalize'>{lang}</span>
                     <Tree.Sub>
@@ -126,11 +126,11 @@
               </Tree.Sub>
             </Tree.Item>
           {/if}
-          {#if video.videoTracks?.length}
+          {#if video?.videoTracks?.length}
             <Tree.Item>
               <span slot='trigger'>Video</span>
               <Tree.Sub>
-                {#each Object.entries(normalizeTracks(video.videoTracks ?? [])) as [lang, tracks] (lang)}
+                {#each Object.entries(normalizeTracks(video?.videoTracks ?? [])) as [lang, tracks] (lang)}
                   <Tree.Item>
                     <span slot='trigger' class='capitalize'>{lang}</span>
                     <Tree.Sub>

@@ -60,7 +60,7 @@
   import { authAggregator } from '#lib/modules/auth'
   import { isPlaying } from '#lib/modules/idle'
   import native from '#lib/modules/native'
-  import { click, customDoubleClick, inputType, keywrap } from '#lib/modules/navigate'
+  import { click, customDoubleClick, inInputEl, inputType, keywrap } from '#lib/modules/navigate'
   import { settings, SUPPORTS } from '#lib/modules/settings'
   import { server } from '#lib/modules/torrent'
   import { w2globby } from '#lib/modules/w2g/lobby'
@@ -154,7 +154,7 @@
 
   // elements
   let fullscreenElement: HTMLElement | null = null
-  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'src'>
+  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'load' |'src'> | undefined
   $: if (video) video.defaultPlaybackRate = $playbackRateStore
   let wrapper: HTMLDivElement
 
@@ -169,9 +169,9 @@
         thumbnailer.destroy()
         subtitles?.destroy()
         // drop the stream and decoder now, so a reopened player never competes with this one
-        video.pause()
-        video.removeAttribute('src')
-        video.load()
+        video?.pause()
+        video?.removeAttribute('src')
+        video?.load()
       }
     }
   }
@@ -184,10 +184,11 @@
   let upscaleCanvas: HTMLCanvasElement | undefined
   let upscaleStatus: UpscaleStatus = 'off'
 
+  $: isMiniplayer = $page.route.id !== '/app/player'
   $: upscaleRequested = $settings.playerUpscale !== 'off'
   $: upscaleActive = upscaleStatus === 'active' && !!upscaleCanvas
   $: debandEnabled = $settings.playerDeband && !useMediaBunnyPlayback && !(upscaleRequested && upscaleStatus !== 'failed')
-  $: activeCanvas = upscaleActive ? upscaleCanvas : debandCanvas
+  $: activeCanvas = isMiniplayer ? undefined : (upscaleActive ? upscaleCanvas : debandCanvas)
 
   function handleUpscaleState ({ status, canvas }: UpscaleState) {
     upscaleStatus = status
@@ -232,7 +233,7 @@
   function showVideo () {
     shownUrl = mediaInfo.file.url
   }
-  $: if (readyState >= (useMediaBunnyPlayback ? 3 : 4)) showVideo()
+  $: if (readyState >= (useMediaBunnyPlayback ? 3 : 4) || (isMiniplayer && readyState >= 2)) showVideo()
   // a slow stream can play for a long time at HAVE_FUTURE_DATA, don't cover video which is already playing
   let playingTimer: ReturnType<typeof setTimeout> | undefined
   function watchPlaying (playing: boolean) {
@@ -241,7 +242,6 @@
   }
   $: watchPlaying(readyState === 3 && !paused)
   $: immersed = (!buffering && !paused && !ended && !pictureInPictureElement && !pointerMoving) || fastForwarding
-  $: isMiniplayer = $page.route.id !== '/app/player'
 
   let pointerMoveTimeout = 0
   function resetMove (time = 300) {
@@ -255,6 +255,7 @@
 
   // functions
   function playPause () {
+    if (!video) return
     playAnimation(paused ? 'play' : 'pause')
     return paused ? Promise.allSettled([video.play(), pip.element.value?.play()]) : [video.pause(), pip.element.value?.pause()]
   }
@@ -299,10 +300,12 @@
   }
 
   function syncAudioLanguage () {
+    if (!video) return
     subtitles?.setAudioLanguage([...video.audioTracks ?? []].find(track => track.enabled)?.language || undefined)
   }
 
   function checkAudio () {
+    if (!video) return
     syncAudioLanguage()
     if (video.audioTracks) {
       if (!video.audioTracks.length) {
@@ -318,9 +321,10 @@
         if (japaneseTrack) return selectAudio(japaneseTrack.id)
       }
     } else {
-      video.requestVideoFrameCallback(() => {
+      const currentVideo = video
+      currentVideo.requestVideoFrameCallback(() => {
         // using capturestream.getAudioTracks() could work too
-        if ('webkitAudioDecodedByteCount' in video && video.webkitAudioDecodedByteCount === 0) {
+        if ('webkitAudioDecodedByteCount' in currentVideo && currentVideo.webkitAudioDecodedByteCount === 0) {
           toast.error('Audio Codec Unsupported', {
             description: "This torrent's audio codec is not supported, try a different release by disabling Autoplay Torrents in Torrent settings. You can also use external players like MPV.",
             duration: 15_000
@@ -334,7 +338,7 @@
     $volume = Math.min(2, Math.max(0, $volume + delta))
   }
   function selectAudio (id: string) {
-    if (id) {
+    if (id && video) {
       for (const track of video.audioTracks ?? []) {
         track.enabled = track.id === id
         if (track.id === id) playAnimation(track.label)
@@ -346,7 +350,7 @@
     }
   }
   function selectVideo (id: string) {
-    if (id) {
+    if (id && video) {
       for (const track of video.videoTracks ?? []) {
         track.selected = track.id === id
         if (track.id === id) playAnimation(track.label)
@@ -367,12 +371,12 @@
   let wasPaused = false
   function startSeek () {
     wasPaused = paused
-    if (!paused) video.pause()
+    if (!paused) video?.pause()
   }
 
   function finishSeek () {
     seekTo(seekPercent * safeduration / 100)
-    if (!wasPaused) video.play()
+    if (!wasPaused) video?.play()
   }
 
   const chaptersHandler = new Chapters(mediaInfo)
@@ -443,11 +447,11 @@
   $: handleVisibility(visibilityState)
 
   function autoPlay () {
-    if (!isMiniplayer) video.play()
+    if (!isMiniplayer) video?.play()
   }
 
   const interval = setInterval(() => {
-    video.load()
+    if (!useMediaBunnyPlayback && video) video.load()
   }, 10_000)
 
   onDestroy(() => clearInterval(interval))
@@ -771,7 +775,14 @@
     }
   })
 
-  $condition = () => !isMiniplayer
+  // modals and menus can show inputs over the player, typing in them must not control it
+  $condition = () => !isMiniplayer && !inInputEl(document.activeElement)
+
+  // navigate would switch to dpad mode, in which the arrow keys no longer seek
+  function keepArrowsInInput (e: KeyboardEvent) {
+    if (isMiniplayer || $inputType === 'dpad' || !/^Arrow/.test(e.key)) return
+    if (inInputEl(e.target as HTMLElement)) e.stopPropagation()
+  }
 
   function holdToFF (element: HTMLElement, type: 'key' | 'pointer') {
     const ctrl = new AbortController()
@@ -794,7 +805,7 @@
     }
     element.addEventListener(type + 'down' as 'keydown' | 'pointerdown', event => {
       if (isMiniplayer) return
-      if ('code' in event && (event.code !== 'Space')) return
+      if ('code' in event && (event.code !== 'Space' || inInputEl(event.target as HTMLElement))) return
       if ('button' in event && event.button !== 0) return
       if ('repeat' in event && event.repeat) return
       if ('pointerId' in event) {
@@ -875,11 +886,11 @@
   let clientHeight = 0
 </script>
 
-<svelte:document bind:fullscreenElement bind:visibilityState use:holdToFF={'key'} on:fullscreenchange={checkMobileFullscreen} />
+<svelte:document bind:fullscreenElement bind:visibilityState use:holdToFF={'key'} on:keydown={keepArrowsInInput} on:fullscreenchange={checkMobileFullscreen} />
 <svelte:window on:keydown|capture={stopAnimation} />
 
 <div class='size-full relative content-center bg-background overflow-clip text-left touch-none'
-  class:fitWidth class:seeking class:pip={pictureInPictureElement} class:aspect-video={isMiniplayer && readyState === 0} bind:this={wrapper}
+  class:fitWidth class:seeking class:pip={pictureInPictureElement} class:isMiniplayer class:aspect-video={isMiniplayer && (!videoWidth || !videoHeight || readyState < 2)} bind:this={wrapper}
   on:navigate={() => resetMove(2000)}
   on:wheel={handleWheel}
   on:focusin={stopAnimation}
@@ -967,7 +978,7 @@
     />
   {/if}
   <!-- sits below the controls, so they stay usable while loading -->
-  {#if shownUrl !== mediaInfo.file.url}
+  {#if shownUrl !== mediaInfo.file.url && !(isMiniplayer && readyState >= 2)}
     <LogoLoader media={mediaInfo.media} />
   {/if}
   {#if !isMiniplayer}
@@ -1046,7 +1057,7 @@
           </div>
         </div>
       </div>
-      <Seekbar {duration} {currentTime} buffer={buffer / duration * 100} chapters={$chapters} bind:seeking bind:seek={seekPercent} on:seeked={finishSeek} on:seeking={startSeek} {thumbnailer} on:keydown={seekBarKey} on:dblclick={fullscreen} />
+      <Seekbar {duration} {currentTime} buffer={duration ? buffer / duration * 100 : 0} chapters={$chapters} bind:seeking bind:seek={seekPercent} on:seeked={finishSeek} on:seeking={startSeek} {thumbnailer} on:keydown={seekBarKey} on:dblclick={fullscreen} />
       {#if !$settings.minimalPlayerUI && (!SUPPORTS.isAndroid || SUPPORTS.isAndroidTV) && !SUPPORTS.isIOS}
         <div class='justify-between gap-2 flex'>
           <div class='flex text-foreground gap-2'>
@@ -1149,6 +1160,8 @@
     object-fit: cover !important;
   }
 
+  .isMiniplayer :global(.deband-canvas),
+  .isMiniplayer :global(.anime4k-canvas),
   .seeking :global(.deband-canvas),
   .seeking :global(.anime4k-canvas),
   .pip :global(.deband-canvas),
