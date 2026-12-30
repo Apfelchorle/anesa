@@ -7,9 +7,9 @@
 
   import * as Dialog from './index.js'
 
-  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
-
   import type { HTMLAttributes } from 'svelte/elements'
+
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
 
   import { cn, flyAndScale } from '#lib/utils'
 

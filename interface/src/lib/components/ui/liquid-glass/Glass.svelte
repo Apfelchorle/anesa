@@ -2,7 +2,7 @@
   // Mounts the upstream React GlassLayer (copied unchanged, MIT) onto any Svelte element.
   // GlassLayer is the kit's documented building block: the host carries `data-glass-host`
   // and the layer draws the real WebGL liquid glass behind the element's own content.
-  import { createElement } from 'react'
+  import { createElement, type ComponentProps } from 'react'
   import { createPortal } from 'react-dom'
   import { createRoot, type Root } from 'react-dom/client'
   import { onMount } from 'svelte'
@@ -18,7 +18,7 @@
     tint?: number
     blur?: number
     optics?: GlassOptics
-    look?: { amount?: number; color?: string; adaptive?: boolean }
+    look?: { amount?: number, color?: string, adaptive?: boolean }
     live?: boolean
     swell?: boolean
     pull?: boolean
@@ -79,7 +79,7 @@
 
   function render () {
     if (!mounted || !root || !host) return
-    root.render(createPortal(createElement(GlassLayer, glassProps as any), host))
+    root.render(createPortal(createElement(GlassLayer, glassProps as ComponentProps<typeof GlassLayer>), host))
   }
 
   function start () {

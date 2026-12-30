@@ -1,11 +1,11 @@
 <script lang='ts'>
   import ChatProfile from './ChatProfile.svelte'
 
+  import type { ChatUser } from '.'
+
   import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
   import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
-
-  import type { ChatUser } from '.'
 
   export let users: ChatUser[]
 

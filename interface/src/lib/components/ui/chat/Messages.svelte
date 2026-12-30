@@ -1,12 +1,12 @@
 <script lang='ts'>
   import ChatProfile from './ChatProfile.svelte'
 
+  import type { ChatMessage } from '.'
+  import type { Writable } from 'simple-store-svelte'
+
   import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
   import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
-
-  import type { ChatMessage } from '.'
-  import type { Writable } from 'simple-store-svelte'
 
   export let messages: Writable<ChatMessage[]>
   $: modern = $settings.tabDesigns.w2g === 'modern' && !$settings.legacyUI

@@ -3,12 +3,12 @@
   // glass is rendered by GlassCard itself; Svelte content sits above it on a skipped layer.
   import { createElement } from 'react'
 
-  import { GlassCard as UpstreamGlassCard } from '#lib/liquid-glass/glass-card'
+  import type { HTMLAttributes } from 'svelte/elements'
+
   import { react } from '#lib/liquid-glass/bridge'
+  import { GlassCard as UpstreamGlassCard } from '#lib/liquid-glass/glass-card'
   import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
-
-  import type { HTMLAttributes } from 'svelte/elements'
 
   type $$Props = HTMLAttributes<HTMLDivElement> & {
     surface?: 'liquid' | 'frosted' | 'hybrid' | 'clear'

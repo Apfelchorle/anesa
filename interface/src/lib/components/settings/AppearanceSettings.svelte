@@ -12,10 +12,10 @@
   import type { DesignMode, TabDesignKey } from '#lib/modules/settings/defaults'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
+  import TabToggle from '#lib/components/TabToggle.svelte'
   import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
   import GlassCard from '#lib/components/ui/liquid-glass/GlassCard.svelte'
   import GlassTabs from '#lib/components/ui/liquid-glass/GlassTabs.svelte'
-  import TabToggle from '#lib/components/TabToggle.svelte'
   import { Button } from '#lib/components/ui/button'
   import { SingleCombo } from '#lib/components/ui/combobox'
   import * as Dialog from '#lib/components/ui/dialog'
@@ -143,6 +143,11 @@
     }
   }
 
+  // TypeScript casts are not allowed in markup, so narrow the tab value here.
+  function setDesignFromTab (key: TabDesignKey, mode: string) {
+    setDesign(key, mode as DesignMode)
+  }
+
   function setAllDesigns (mode: DesignMode) {
     $settings.menuStyle = mode
     $settings.tabDesigns = {
@@ -243,7 +248,7 @@
         <GlassTabs
           options={[{ value: 'modern', label: 'Modern' }, { value: 'classic', label: 'Classic' }]}
           value={currentMode}
-          onValueChange={(mode) => setDesign(item.key, mode as DesignMode)}
+          onValueChange={(mode) => setDesignFromTab(item.key, mode)}
           ariaLabel={`${item.label} design`}
           size='sm'
           className='w-full' />
