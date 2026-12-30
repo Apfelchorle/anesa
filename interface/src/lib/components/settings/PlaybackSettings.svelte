@@ -63,6 +63,12 @@
 </SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Player Interface</div>
+<SettingCard let:id title='Classic Player Menu' description='Uses the original flat right-click and options menu in the player instead of the glass one.'>
+  <Switch {id} bind:checked={$settings.classicPlayerMenu} />
+</SettingCard>
+<SettingCard let:id title='Player Menu Stripes' description='Shows the diagonal white lines behind the right-click and options menu in the player.'>
+  <Switch {id} bind:checked={$settings.playerMenuStripes} />
+</SettingCard>
 <SettingCard let:id title='Loading Spinner Position' description='Where the circle spinner sits next to the title while a video loads.'>
   <SingleCombo bind:value={$settings.playerLoadingSpinnerPosition} items={spinnerPositions} {id} class='w-36 shrink-0' />
 </SettingCard>

@@ -3,6 +3,9 @@
 
   import { getMenuContext, getLevelContext } from './context.ts'
 
+  import { settings } from '#lib/modules/settings'
+  import { cn } from '#lib/utils'
+
   const { state, setActive, setInactive } = getMenuContext()
   const levelStore = getLevelContext()
 
@@ -29,7 +32,9 @@
 </script>
 
 <div class='relative'>
-  <button class='glass-soft text-foreground w-full hover:bg-foreground/8 hover:text-foreground flex select-none items-center rounded-lg px-3 py-2.5 leading-none font-bold text-sm outline-hidden cursor-pointer text-left my-0.5 transition-colors disabled:pointer-events-none disabled:opacity-40'
+  <button class={cn('w-full flex select-none items-center py-2.5 leading-none font-bold text-sm outline-hidden cursor-pointer text-left my-0.5 disabled:pointer-events-none disabled:opacity-40', $settings.classicPlayerMenu
+    ? 'rounded-sm pl-4 hover:bg-accent hover:text-accent-foreground'
+    : 'glass-soft text-foreground rounded-lg px-3 transition-colors hover:bg-foreground/8 hover:text-foreground')}
     disabled={disabled}
     aria-disabled={disabled}
     on:click={handleClick}

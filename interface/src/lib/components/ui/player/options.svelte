@@ -88,7 +88,7 @@
       <EllipsisVertical size='24px' class='p-[1px]' />
     </Button>
   </Dialog.Trigger>
-  <Dialog.Content class='absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full'>
+  <Dialog.Content class={cn('absolute bg-transparent border-none p-0 shadow-none size-full overflow-hidden max-w-full', $settings.classicPlayerMenu && 'player-menu-plain', $settings.playerMenuStripes && 'player-menu-stripes')}>
     <div on:pointerdown|self={close} on:wheel|stopPropagation class='size-full flex justify-center items-center flex-col overflow-y-scroll text-[6px] lg:text-xs' use:dragScroll>
       {#if showKeybinds}
         <div class='bg-background py-3 px-4 rounded-md text-sm lg:text-lg font-bold mb-4 capitalize'>

@@ -18,10 +18,8 @@
   import MiniplayerDropZone from './miniplayerDropZone.svelte'
 
   import { page } from '#lib/app-state'
-  import { isPlaying } from '#lib/modules/idle'
   import { playerLoading, playerOrigin } from '#lib/modules/playerLoading'
   import { settings } from '#lib/modules/settings'
-  import SUPPORTS from '#lib/modules/settings/supports'
   import { cn } from '#lib/utils'
   import { goto } from '$app/navigation'
 
@@ -160,8 +158,7 @@
     'w-full flex relative',
     isMiniplayer ? 'pointer-events-auto max-w-[22rem] px-4 absolute bottom-0 right-0 [&>*]:rounded-lg [&>*]:overflow-clip miniplayer transition-transform duration-[500ms] ease-[cubic-bezier(0.3,1.5,0.8,1)]' : 'size-full',
     dragging && isMiniplayer && 'dragging',
-    overDropTarget && 'over-drop-target',
-    !$isPlaying && !SUPPORTS.isAndroidTV && 'paused desktop:select:paused-show mobile:active:paused-show mobile:focus-visible:paused-show focus-within:paused-show'
+    overDropTarget && 'over-drop-target'
   )} style:--top={top} style:--left={left} bind:this={miniplayer}>
     {#key $session}
       {#if $active}
@@ -232,16 +229,12 @@
     initial-value: 0px;
   }
 
-  .paused {
-    --padding-right: calc(100% - 3rem);
-    --padding-left: calc(-100vi + 3rem);
-  }
   .miniplayer {
     transform: translate3d(
       clamp(
-        calc(var(--padding-left, -100vi + 100%)),
+        calc(-100vi + 100%),
         var(--left),
-        var(--padding-right, 0px)
+        0px
       ),
       clamp(
         calc(-100vb + 100% + 1rem),
