@@ -154,7 +154,7 @@
 
   // elements
   let fullscreenElement: HTMLElement | null = null
-  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'load' |'src'> | undefined
+  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'src'> | undefined
   $: if (video) video.defaultPlaybackRate = $playbackRateStore
   let wrapper: HTMLDivElement
 
