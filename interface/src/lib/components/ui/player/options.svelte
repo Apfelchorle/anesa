@@ -26,7 +26,7 @@
 
   export let wrapper: HTMLDivElement
 
-  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'>
+  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'> | undefined
 
   export let selectAudio: (id: string) => void
   export let selectVideo: (id: string) => void
@@ -44,8 +44,8 @@
 
   $: tracks = subtitles?._tracks
   $: current = subtitles?.current
-  $: audioTracks = normalizeTracks(video.audioTracks ?? [])
-  $: videoTracks = normalizeTracks(video.videoTracks ?? [])
+  $: audioTracks = normalizeTracks(video?.audioTracks ?? [])
+  $: videoTracks = normalizeTracks(video?.videoTracks ?? [])
   $: subtitleGroups = tracks ? normalizeSubs($tracks) : {}
   $: currentSubtitle = $current ?? -1
 
@@ -196,11 +196,11 @@
           </Keybinds>
         {:else}
           <Tree.Root bind:state={treeState}>
-            {#if video.audioTracks?.length}
+            {#if video?.audioTracks?.length}
               <Tree.Item>
                 <span slot='trigger'>Audio</span>
                 <Tree.Sub>
-                  {#each Object.entries(normalizeTracks(video.audioTracks ?? [])) as [lang, tracks] (lang)}
+                  {#each Object.entries(normalizeTracks(video?.audioTracks ?? [])) as [lang, tracks] (lang)}
                     <Tree.Item>
                       <span slot='trigger' class='capitalize'>{lang}</span>
                       <Tree.Sub>
@@ -215,11 +215,11 @@
                 </Tree.Sub>
               </Tree.Item>
             {/if}
-            {#if video.videoTracks?.length}
+            {#if video?.videoTracks?.length}
               <Tree.Item>
                 <span slot='trigger'>Video</span>
                 <Tree.Sub>
-                  {#each Object.entries(normalizeTracks(video.videoTracks ?? [])) as [lang, tracks] (lang)}
+                  {#each Object.entries(normalizeTracks(video?.videoTracks ?? [])) as [lang, tracks] (lang)}
                     <Tree.Item>
                       <span slot='trigger' class='capitalize'>{lang}</span>
                       <Tree.Sub>

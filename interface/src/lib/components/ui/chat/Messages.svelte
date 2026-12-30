@@ -4,7 +4,11 @@
   import type { ChatMessage } from '.'
   import type { Writable } from 'simple-store-svelte'
 
+  import { settings } from '#lib/modules/settings'
+  import { cn } from '#lib/utils'
+
   export let messages: Writable<ChatMessage[]>
+  $: modern = $settings.tabDesigns.w2g === 'modern' && !$settings.legacyUI
 
   function groupMessages (messages: ChatMessage[]) {
     if (!messages.length) return []
@@ -35,9 +39,18 @@
         </div>
       </div>
       {#each _messages as message, i (i)}
-        <div class='bg-muted py-2 px-3 rounded-t-xl rounded-r-xl mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-100px)]'
-          class:!bg-theme={!incoming}
-          class:rounded-r-xl={incoming} class:rounded-l-xl={!incoming}>
+        <div class={cn(
+          'py-2 px-3.5 mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-88px)]',
+          modern
+            ? cn(
+              incoming ? 'liquid-bubble-in rounded-2xl rounded-tl-md' : 'liquid-bubble-out rounded-2xl rounded-tr-md'
+            )
+            : cn(
+              'bg-muted rounded-t-xl',
+              !incoming && '!bg-theme',
+              incoming ? 'rounded-r-xl' : 'rounded-l-xl'
+            )
+        )}>
           {message}
         </div>
       {/each}

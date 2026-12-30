@@ -5,6 +5,18 @@ import type { languageCodes, playerUpscales, subtitleResolutions, videoResolutio
 const mobileUA = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
 const smallScreen = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches
 
+export type DesignMode = 'modern' | 'classic'
+
+export interface TabDesigns {
+  player: DesignMode
+  search: DesignMode
+  w2g: DesignMode
+  downloads: DesignMode
+  history: DesignMode
+}
+
+export type TabDesignKey = keyof TabDesigns
+
 export default {
   volume: 1,
   playerAutoplay: true,
@@ -14,7 +26,14 @@ export default {
   playerDeband: false,
   playerLoadingSpinnerPosition: 'below' as 'below' | 'above' | 'left' | 'right',
   playerMenuStripes: true,
-  menuStyle: 'classic' as 'classic' | 'modern',
+  menuStyle: 'modern' as DesignMode,
+  tabDesigns: {
+    player: 'modern',
+    search: 'modern',
+    w2g: 'modern',
+    downloads: 'modern',
+    history: 'modern'
+  } as TabDesigns,
   playerUpscale: 'off' as keyof typeof playerUpscales,
   playerCustom: SUPPORTS.isMobile && !(SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered),
   subtitleStyle: 'none' as 'none' | 'gandhisans' | 'notosans' | 'roboto',

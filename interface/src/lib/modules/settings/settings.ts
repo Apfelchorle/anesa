@@ -18,8 +18,9 @@ export const settings = persisted('settings', defaults, {
   beforeRead: value => {
     const legacy = value as typeof defaults & { classicPlayerMenu?: boolean }
     const { classicPlayerMenu, ...stored } = legacy
-    const menuStyle = stored.menuStyle ?? (classicPlayerMenu === false ? 'modern' : 'classic')
-    return { ...defaults, ...stored, menuStyle }
+    const menuStyle = stored.menuStyle ?? (classicPlayerMenu === false ? 'modern' : defaults.menuStyle)
+    const tabDesigns = { ...defaults.tabDesigns, ...(stored.tabDesigns ?? {}) }
+    return { ...defaults, ...stored, menuStyle, tabDesigns }
   }
 })
 

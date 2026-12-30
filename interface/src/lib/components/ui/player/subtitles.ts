@@ -455,7 +455,7 @@ export default class Subtitles {
       await this.jassub?.renderer.setDefaultFont(overrideStyle.FontName)
     } else {
       await this.jassub?.renderer.disableStyleOverride()
-      await this.jassub?.renderer.setDefaultFont('roboto medium')
+      await this.jassub?.renderer.setDefaultFont('Roboto Medium')
     }
   }
 
@@ -532,7 +532,7 @@ export default class Subtitles {
       const name = LANGUAGE_OVERRIDES[lang]
       await this.jassub.renderer.setDefaultFont(name)
     } else {
-      await this.jassub.renderer.setDefaultFont('roboto medium')
+      await this.jassub.renderer.setDefaultFont('Roboto Medium')
     }
     await this.jassub.resize()
   }

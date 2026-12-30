@@ -216,7 +216,7 @@
   }
 
   function toggleFilters () {
-    if ($settings.legacyUI) return
+    if (!modernSearch) return
     $settings.searchFiltersOpen = !$settings.searchFiltersOpen
   }
 
@@ -233,7 +233,8 @@
     (search.onList?.length ?? 0) +
     (search.ids?.length ? 1 : 0)
 
-  $: showFilters = $settings.legacyUI || $settings.searchFiltersOpen
+  $: modernSearch = $settings.tabDesigns.search === 'modern' && !$settings.legacyUI
+  $: showFilters = !modernSearch || $settings.searchFiltersOpen
 
   let trace: TraceAnime[] | undefined
 
@@ -381,9 +382,17 @@
   on:dragover={onImageDragOver}
   on:dragleave={onImageDragLeave}
   on:drop={onImageDrop}>
-  <div class='sticky top-0 z-20 shrink-0 overflow-clip border-b border-border/40 bg-background/85 px-3 pb-3 pt-4 backdrop-blur-xl sm:px-10'>
-    <div class='mx-auto flex max-w-5xl flex-col gap-2.5'>
-      {#if $settings.legacyUI}
+  <div class={cn(
+    'sticky top-0 z-20 shrink-0 overflow-clip px-3 pb-3 pt-4 sm:px-10',
+    modernSearch
+      ? 'bg-gradient-to-b from-background/90 via-background/70 to-transparent backdrop-blur-md'
+      : 'border-b border-border/40 bg-background/85 backdrop-blur-xl'
+  )}>
+    <div class={cn(
+      'mx-auto flex max-w-5xl flex-col gap-3',
+      modernSearch && 'liquid-dock rounded-[1.75rem] p-3.5 sm:p-4'
+    )}>
+      {#if !modernSearch}
         <div class='relative flex w-full min-w-0 items-center'>
           <Input
             class='h-11 pl-9'
@@ -399,18 +408,20 @@
           <MagnifyingGlass class='pointer-events-none absolute left-3 z-10 h-4 w-4 shrink-0 text-muted-foreground opacity-50' />
         </div>
       {:else}
-        <!-- iOS-style expanding search bar -->
+        <!-- Liquid Glass expanding optical search capsule -->
         <div class='flex w-full items-center justify-center'>
           <div class={cn(
-            'search-bar glass group relative flex w-full items-center gap-2.5 rounded-full border px-4',
+            'search-bar liquid-pill group relative flex w-full items-center gap-3 rounded-full px-4',
             searchFocused || inputText
-              ? 'h-12 max-w-3xl border-primary/50 bg-background/75 shadow-lg shadow-primary/15 ring-2 ring-primary/20'
-              : 'h-11 max-w-xl bg-muted/45 hover:border-border hover:bg-muted/65'
+              ? 'h-13 max-w-4xl border-primary/50 bg-background/60 shadow-[0_12px_32px_-12px_var(--primary)] ring-2 ring-primary/20'
+              : 'h-12 max-w-2xl'
           )}>
-            <MagnifyingGlass class={cn(
-              'search-bar-icon h-4 w-4 shrink-0',
-              searchFocused ? 'scale-110 text-primary' : 'text-muted-foreground opacity-70'
-            )} />
+            <div class={cn(
+              'grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-200',
+              searchFocused ? 'bg-primary/20 text-primary' : 'text-muted-foreground'
+            )}>
+              <MagnifyingGlass class={cn('search-bar-icon h-4 w-4 shrink-0', searchFocused && 'scale-110')} />
+            </div>
             <input
               bind:this={inputEl}
               bind:value={inputText}
@@ -422,7 +433,7 @@
               type='text'
               autocomplete='off'
               aria-label='Anime title'
-              placeholder='Search anime…'
+              placeholder='Search anime, genres, or drop a screenshot…'
               class='h-full min-w-0 flex-1 border-0 bg-transparent px-0 text-base font-medium shadow-none outline-hidden placeholder:text-muted-foreground/70' />
             {#if inputText}
               <button
@@ -434,10 +445,10 @@
               </button>
             {/if}
             {#if searchFocused || inputText}
-              <span class='h-5 w-px shrink-0 bg-border/80' />
+              <span class='h-5 w-px shrink-0 bg-white/15' />
               <button
                 type='button'
-                class='shrink-0 rounded-full px-1.5 py-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80'
+                class='shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15'
                 on:mousedown|preventDefault
                 on:click={cancelSearch}>
                 Cancel
@@ -448,36 +459,63 @@
       {/if}
 
       <!-- Action row -->
-      <div class='flex flex-wrap items-center gap-2 md:px-1.5'>
-        {#if !$settings.legacyUI}
-          <Button
-            variant='outline'
-            size='sm'
+      <div class='flex flex-wrap items-center gap-2 md:px-1'>
+        {#if modernSearch}
+          <button
+            type='button'
             class={cn(
-              'gap-1.5 rounded-full',
-              $settings.searchFiltersOpen && 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
+              'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold',
+              $settings.searchFiltersOpen || activeFilters ? 'liquid-chip text-foreground' : 'liquid-pill text-foreground/85'
             )}
             aria-label={activeFilters ? `Filters, ${activeFilters} active` : 'Filters'}
             aria-expanded={$settings.searchFiltersOpen}
             aria-controls='search-filters-panel'
             on:click={toggleFilters}>
-            <SlidersHorizontal size={14} />
+            <SlidersHorizontal size={13} />
             Filters
             {#if activeFilters}
-              <span class='grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground' aria-hidden='true'>{activeFilters}</span>
+              <span class='liquid-lens grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold' aria-hidden='true'>{activeFilters}</span>
             {/if}
-            <ChevronDown size={14} class={cn('search-chevron', $settings.searchFiltersOpen && 'rotate-180')} />
+            <ChevronDown size={13} class={cn('search-chevron', $settings.searchFiltersOpen && 'rotate-180')} />
+          </button>
+          <button
+            type='button'
+            class='liquid-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground/85'
+            aria-label='Search by image'
+            on:click={() => fileInput?.click()}>
+            <FileImage class='h-3.5 w-3.5' />
+            Image
+          </button>
+          <button
+            type='button'
+            on:click={clear}
+            disabled={empty(search) && !inputText && !trace}
+            class='liquid-pill animated-icon inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground/85 disabled:pointer-events-none disabled:opacity-40'
+            aria-label='Clear filters'>
+            <Trash class={cn('size-3.5', empty(search) && !inputText && !trace ? 'text-muted-foreground opacity-50' : 'text-sky-400')} />
+            Clear
+          </button>
+        {:else}
+          <Button
+            variant='outline'
+            size='sm'
+            class='gap-1.5'
+            aria-label='Search by image'
+            on:click={() => fileInput?.click()}>
+            <FileImage class='h-3.5 w-3.5' />
+            Image
+          </Button>
+          <Button
+            variant='outline'
+            size='sm'
+            on:click={clear}
+            disabled={empty(search) && !inputText && !trace}
+            class='animated-icon gap-1.5'
+            aria-label='Clear filters'>
+            <Trash class={cn('size-3.5', empty(search) && !inputText && !trace ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
+            Clear
           </Button>
         {/if}
-        <Button
-          variant='outline'
-          size='sm'
-          class={cn('gap-1.5', !$settings.legacyUI && 'rounded-full')}
-          aria-label='Search by image'
-          on:click={() => fileInput?.click()}>
-          <FileImage class='h-3.5 w-3.5' />
-          Image
-        </Button>
         <input
           bind:this={fileInput}
           type='file'
@@ -485,17 +523,7 @@
           id='search-image'
           accept='image/*'
           on:input|preventDefault|stopPropagation={imagePicker} />
-        <Button
-          variant='outline'
-          size='sm'
-          on:click={clear}
-          disabled={empty(search) && !inputText && !trace}
-          class={cn('animated-icon gap-1.5', !$settings.legacyUI && 'rounded-full')}
-          aria-label='Clear filters'>
-          <Trash class={cn('size-3.5', empty(search) && !inputText && !trace ? 'text-muted-foreground opacity-50' : 'text-blue-400')} />
-          Clear
-        </Button>
-        {#if !$settings.legacyUI}
+        {#if modernSearch}
           <div class='ml-auto hidden truncate text-xs text-muted-foreground sm:block'>
             {#if search.name}
               Searching for <span class='font-semibold text-foreground'>“{search.name}”</span>
@@ -517,32 +545,32 @@
         inert={!showFilters ? true : undefined}>
         <div class='overflow-hidden'>
           <div class='grid gap-2 pb-1 pt-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Genres</div>
               <ComboBox {groups} multiple={true} bind:value={search.genres} class='w-full' ariaLabel='Genres' />
             </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Year</div>
               <ComboBox items={years} bind:value={search.years} class='w-full' ariaLabel='Year' />
             </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Season</div>
               <ComboBox items={seasons} bind:value={search.seasons} class='w-full' ariaLabel='Season' />
             </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Formats</div>
               <ComboBox items={formats} multiple={true} bind:value={search.formats} class='w-full' ariaLabel='Formats' />
             </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Status</div>
               <ComboBox items={status} multiple={true} bind:value={search.status} class='w-full' ariaLabel='Status' />
             </div>
-            <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Sort</div>
               <ComboBox items={sort} bind:value={search.sort} class='w-full' placeholder='Accuracy' ariaLabel='Sort' />
             </div>
             {#if $viewer?.viewer?.id}
-              <div class='panel flex min-w-0 flex-col gap-1 p-2'>
+              <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
                 <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>My List</div>
                 <ComboBox items={onlist} bind:value={search.onList} class='w-full' placeholder='List' ariaLabel='My list' />
               </div>
@@ -553,11 +581,16 @@
 
       <!-- Active filter chips stay visible and removable while filters are collapsed -->
       {#if list(search).length}
-        <div class='flex min-h-7 flex-row flex-wrap px-1 pb-0.5'>
+        <div class='flex min-h-7 flex-row flex-wrap gap-1.5 px-1 pb-0.5'>
           {#each list(search) as item, i (`${item}-${i}`)}
             <button
               type='button'
-              class={cn(badgeVariants(), 'group mx-1.5 my-1 text-nowrap capitalize')}
+              class={cn(
+                modernSearch
+                  ? 'liquid-chip inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition-all hover:brightness-110'
+                  : cn(badgeVariants(), 'mx-0.5 my-0.5'),
+                'group text-nowrap capitalize'
+              )}
               aria-label={`Remove ${item} filter`}
               use:click={() => remove(item)}>
               {item}

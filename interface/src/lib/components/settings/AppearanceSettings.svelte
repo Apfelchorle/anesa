@@ -1,6 +1,15 @@
 <script lang='ts'>
   import Check from '@lucide/svelte/icons/check'
+  import Download from '@lucide/svelte/icons/download'
+  import History from '@lucide/svelte/icons/history'
+  import Play from '@lucide/svelte/icons/play'
+  import Search from '@lucide/svelte/icons/search'
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
+  import Sparkles from '@lucide/svelte/icons/sparkles'
+  import Users from '@lucide/svelte/icons/users'
   import { toast } from 'svelte-sonner'
+
+  import type { DesignMode, TabDesignKey } from '#lib/modules/settings/defaults'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
   import TabToggle from '#lib/components/TabToggle.svelte'
@@ -13,7 +22,7 @@
   import * as ToggleGroup from '#lib/components/ui/toggle-group'
   import { navigate } from '#lib/modules/navigate'
   import { defaults, settings, SUPPORTS } from '#lib/modules/settings'
-  import { readFile, saveFile } from '#lib/utils'
+  import { cn, readFile, saveFile } from '#lib/utils'
 
   const angle = {
     default: 'Default',
@@ -110,6 +119,42 @@
     pfp: 'Profile Picture'
   } as const
 
+  const designItems: Array<{ key: TabDesignKey | 'menuStyle', label: string, description: string, icon: typeof Play }> = [
+    { key: 'player', label: 'Video Player', description: 'Floating glass dock, optical seekbar & HUD vs original gradient controls.', icon: Play },
+    { key: 'menuStyle', label: 'Player Menu', description: 'Liquid Glass floating popover menu vs original Hayase tree menu.', icon: SlidersHorizontal },
+    { key: 'search', label: 'Search', description: 'Refractive search capsule & glass filter deck vs original flat layout.', icon: Search },
+    { key: 'w2g', label: 'Watch Together', description: 'Glass lobby header, frosted bubbles & peer card vs original chat layout.', icon: Users },
+    { key: 'downloads', label: 'Downloads', description: 'Glass telemetry strip & translucent table shell vs original table.', icon: Download },
+    { key: 'history', label: 'History', description: 'Frosted episode cards & glass progress rails vs original list.', icon: History }
+  ]
+
+  function getDesign (key: TabDesignKey | 'menuStyle'): DesignMode {
+    return key === 'menuStyle' ? $settings.menuStyle : $settings.tabDesigns[key]
+  }
+
+  function setDesign (key: TabDesignKey | 'menuStyle', mode: DesignMode) {
+    if (key === 'menuStyle') {
+      $settings.menuStyle = mode
+    } else {
+      $settings.tabDesigns = { ...$settings.tabDesigns, [key]: mode }
+    }
+  }
+
+  function setAllDesigns (mode: DesignMode) {
+    $settings.menuStyle = mode
+    $settings.tabDesigns = {
+      player: mode,
+      search: mode,
+      w2g: mode,
+      downloads: mode,
+      history: mode
+    }
+    toast.success(mode === 'modern' ? 'Switched all tabs to Modern (Liquid Glass)' : 'Switched all tabs to Classic (Hayase Original)')
+  }
+
+  $: allModern = $settings.menuStyle === 'modern' && Object.values($settings.tabDesigns).every(v => v === 'modern')
+  $: allClassic = $settings.menuStyle === 'classic' && Object.values($settings.tabDesigns).every(v => v === 'classic')
+
   function resetCustomTheme () {
     $settings.customThemeColors = { ...defaults.customThemeColors }
   }
@@ -145,6 +190,80 @@
   <h3 class='text-xl font-bold'>Appearance</h3>
   <p class='text-sm text-muted-foreground'>Themes, display preferences, scaling and motion. Changes apply instantly across the app.</p>
 </div>
+
+<div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Design Style</div>
+<SettingCard class='md:flex-col md:items-start gap-4' title='Interface Design Setup' description='Choose between Modern (Liquid Glass redesign) and Classic (Hayase original design) for each tab, or switch everything at once.'>
+  <div class='flex flex-wrap items-center justify-between gap-3 w-full'>
+    <div class='flex items-center gap-2'>
+      <span class={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
+        allModern ? 'liquid-chip text-foreground' : allClassic ? 'border border-border bg-muted text-muted-foreground' : 'border border-primary/30 bg-primary/10 text-primary'
+      )}>
+        <Sparkles size={12} />
+        {allModern ? 'All Modern' : allClassic ? 'All Classic' : 'Custom Mix'}
+      </span>
+    </div>
+    <div class='flex flex-wrap items-center gap-2'>
+      <Button
+        size='sm'
+        variant={allModern ? 'default' : 'outline'}
+        class={cn('rounded-full gap-1.5', allModern && 'liquid-lens')}
+        on:click={() => setAllDesigns('modern')}>
+        <Sparkles size={14} />
+        Set all to Modern
+      </Button>
+      <Button
+        size='sm'
+        variant={allClassic ? 'default' : 'outline'}
+        class='rounded-full'
+        on:click={() => setAllDesigns('classic')}>
+        Set all to Classic
+      </Button>
+    </div>
+  </div>
+  <div class='grid w-full gap-2.5 sm:grid-cols-2'>
+    {#each designItems as item (item.key)}
+      {@const currentMode = getDesign(item.key)}
+      <div class='liquid-card flex flex-col justify-between gap-3 rounded-2xl p-3.5'>
+        <div class='flex items-start gap-2.5'>
+          <div class='grid size-8 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary'>
+            <svelte:component this={item.icon} size={16} />
+          </div>
+          <div class='min-w-0'>
+            <div class='text-sm font-bold leading-tight'>{item.label}</div>
+            <div class='mt-0.5 text-xs text-muted-foreground leading-snug'>{item.description}</div>
+          </div>
+        </div>
+        <div class='grid grid-cols-2 gap-1 rounded-full border border-border/60 bg-background/40 p-1' role='group' aria-label={`${item.label} design`}>
+          <button
+            type='button'
+            class={cn(
+              'rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200',
+              currentMode === 'modern'
+                ? 'liquid-lens shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+            aria-pressed={currentMode === 'modern'}
+            on:click={() => setDesign(item.key, 'modern')}>
+            Modern
+          </button>
+          <button
+            type='button'
+            class={cn(
+              'rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200',
+              currentMode === 'classic'
+                ? 'bg-secondary text-secondary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+            aria-pressed={currentMode === 'classic'}
+            on:click={() => setDesign(item.key, 'classic')}>
+            Classic
+          </button>
+        </div>
+      </div>
+    {/each}
+  </div>
+</SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Display</div>
 <SettingCard title='Title Language' description='What language should anime titles be displayed in.' let:id>
