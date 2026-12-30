@@ -14,7 +14,7 @@ import type { SubtitleTrack, TorrentFile } from 'native'
 import { extensions } from '#lib/modules/extensions'
 import native from '#lib/modules/native'
 import { type defaults, settings } from '#lib/modules/settings'
-import { cacheKey, colorTags, EXTRA_LANGUAGES, type ExtraLanguage, fillCache, missingLanguages, normalizeLanguage, readCache, restoreTags, splitEvent, stripTags, writeCache } from '#lib/modules/torrent/translate'
+import { cacheKey, colorTags, EXTRA_LANGUAGES, type ExtraLanguage, fillCache, fromPlayhead, missingLanguages, normalizeLanguage, readCache, restoreTags, splitEvent, stripTags, writeCache } from '#lib/modules/torrent/translate'
 import { fontRx, subRx, subtitleExtensions, toTS } from '#lib/utils'
 
 const defaultHeader = `[Script Info]
@@ -633,10 +633,11 @@ export default class Subtitles {
       const source = this._tracks.value[synthetic.source]
       if (!source) return
 
-      const lines = [
-        ...(source.meta.header ?? '').split('\n').filter(l => l.startsWith('Dialogue:')).map(l => splitEvent(l, FILE_COMMAS)[1]),
-        ...[...source.events.values()].map(e => splitEvent(e.text, CHUNK_COMMAS)[1])
-      ].flatMap(body => {
+      const cues = [
+        ...(source.meta.header ?? '').split('\n').filter(l => l.startsWith('Dialogue:')).map(l => ({ time: assTime(l.split(',', 2)[1] ?? ''), body: splitEvent(l, FILE_COMMAS)[1] })),
+        ...[...source.events.values()].map(e => ({ time: e.time, body: splitEvent(e.text, CHUNK_COMMAS)[1] }))
+      ]
+      const lines = fromPlayhead(cues, (this.video?.currentTime ?? 0) * 1000).flatMap(({ body }) => {
         const { lines, drawing } = stripTags(body)
         return drawing ? [] : lines.filter(l => l)
       })
@@ -645,7 +646,11 @@ export default class Subtitles {
       try {
         await fillCache(synthetic.cache, lines, normalizeLanguage(source.meta.language, source.meta.name), synthetic.language, {
           // saved as it goes, so an interrupted track resumes where it stopped
-          onChunk: () => writeCache(synthetic.key, synthetic.cache),
+          // and shown as it goes, without waiting for the whole episode
+          onChunk: () => {
+            writeCache(synthetic.key, synthetic.cache)
+            this.renderTranslated(number).catch(console.error)
+          },
           stopped: () => this._destroyed || Number(this.current.value) !== number
         })
       } catch (error) {

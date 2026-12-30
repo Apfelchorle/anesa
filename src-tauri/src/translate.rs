@@ -63,6 +63,7 @@ pub async fn translate_text(
 
     let response = reqwest::Client::new()
         .post(url)
+        .header("user-agent", "Anesa/0.1 (+https://github.com/Apfelchorle/anesa)")
         .header("content-type", "application/x-www-form-urlencoded")
         .body(body)
         .timeout(Duration::from_secs(10))

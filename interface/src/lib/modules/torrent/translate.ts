@@ -89,7 +89,8 @@ export function splitEvent (line: string, commas: number): [string, string] {
   return [line.slice(0, index + 1), line.slice(index + 1)]
 }
 
-export function chunkLines (lines: string[], max = 1500) {
+// big chunks mean few requests, which is what keeps the service from refusing. the native side takes 8000
+export function chunkLines (lines: string[], max = 4500) {
   const chunks: string[][] = []
   let size = 0
   for (const line of lines) {
@@ -174,6 +175,12 @@ export async function translateLines (lines: string[], source: string, target: s
     ...await translateLines(lines.slice(0, half), source, target, mode, request),
     ...await translateLines(lines.slice(half), source, target, mode, request)
   ]
+}
+
+/** Cues from just before `now` first, in order, then the ones already watched. */
+export function fromPlayhead<T extends { time: number }> (cues: T[], now: number, lead = 10_000) {
+  const order = (cue: T) => cue.time >= now - lead ? 0 : 1
+  return [...cues].sort((a, b) => order(a) - order(b) || a.time - b.time)
 }
 
 // fills `cache` for every line which isn't in it yet
