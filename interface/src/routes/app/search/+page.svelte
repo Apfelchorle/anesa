@@ -215,6 +215,8 @@
     inputEl?.focus()
   }
 
+  $: modernSearch = $settings.tabDesigns.search === 'modern' && !$settings.legacyUI
+
   function toggleFilters () {
     if (!modernSearch) return
     $settings.searchFiltersOpen = !$settings.searchFiltersOpen
@@ -233,7 +235,6 @@
     (search.onList?.length ?? 0) +
     (search.ids?.length ? 1 : 0)
 
-  $: modernSearch = $settings.tabDesigns.search === 'modern' && !$settings.legacyUI
   $: showFilters = !modernSearch || $settings.searchFiltersOpen
 
   let trace: TraceAnime[] | undefined

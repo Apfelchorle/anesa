@@ -184,6 +184,7 @@
   let upscaleCanvas: HTMLCanvasElement | undefined
   let upscaleStatus: UpscaleStatus = 'off'
 
+  $: isMiniplayer = $page.route.id !== '/app/player'
   $: upscaleRequested = $settings.playerUpscale !== 'off'
   $: upscaleActive = upscaleStatus === 'active' && !!upscaleCanvas
   $: debandEnabled = $settings.playerDeband && !useMediaBunnyPlayback && !(upscaleRequested && upscaleStatus !== 'failed')
@@ -241,7 +242,6 @@
   }
   $: watchPlaying(readyState === 3 && !paused)
   $: immersed = (!buffering && !paused && !ended && !pictureInPictureElement && !pointerMoving) || fastForwarding
-  $: isMiniplayer = $page.route.id !== '/app/player'
   $: modern = $settings.tabDesigns.player === 'modern' && !$settings.legacyUI
 
   let pointerMoveTimeout = 0

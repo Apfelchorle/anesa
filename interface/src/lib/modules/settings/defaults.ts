@@ -17,6 +17,14 @@ export interface TabDesigns {
 
 export type TabDesignKey = keyof TabDesigns
 
+const defaultTabDesigns: TabDesigns = {
+  player: 'modern',
+  search: 'modern',
+  w2g: 'modern',
+  downloads: 'modern',
+  history: 'modern'
+}
+
 export default {
   volume: 1,
   playerAutoplay: true,
@@ -27,13 +35,7 @@ export default {
   playerLoadingSpinnerPosition: 'below' as 'below' | 'above' | 'left' | 'right',
   playerMenuStripes: true,
   menuStyle: 'modern' as DesignMode,
-  tabDesigns: {
-    player: 'modern',
-    search: 'modern',
-    w2g: 'modern',
-    downloads: 'modern',
-    history: 'modern'
-  } as TabDesigns,
+  tabDesigns: defaultTabDesigns,
   playerUpscale: 'off' as keyof typeof playerUpscales,
   playerCustom: SUPPORTS.isMobile && !(SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered),
   subtitleStyle: 'none' as 'none' | 'gandhisans' | 'notosans' | 'roboto',
