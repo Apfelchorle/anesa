@@ -4,6 +4,7 @@
 
   import { Button } from '../button'
 
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { page } from '#lib/app-state'
   import { breakpoints } from '#lib/utils'
   import { afterNavigate } from '$app/navigation'
@@ -33,7 +34,8 @@
 <svelte:window use:outsideclick />
 
 {#if !$breakpoints.md}
-  <div class='glass-strong shrink-0 z-50 absolute left-4 bottom-4 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl group-fullscreen/fullscreen:hidden' bind:this={container}>
+  <div class='relative isolate shrink-0 z-50 absolute left-4 bottom-4 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl group-fullscreen/fullscreen:hidden' bind:this={container}>
+    <GlassBackdrop className='bg-popover/80' />
     {#if open}
       <div class='p-2 grid grid-cols-3 gap-2 w-max'>
         <slot />

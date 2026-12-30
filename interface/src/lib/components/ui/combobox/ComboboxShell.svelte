@@ -1,5 +1,6 @@
 <script lang='ts'>
   import * as Dialog from '#lib/components/ui/dialog'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import * as Popover from '#lib/components/ui/popover'
   import { breakpoints, cn, flyAndScale } from '#lib/utils'
 
@@ -30,9 +31,12 @@
           // Tailwind v4 centers this element with the `translate` property.
           base: ''
         }}
-        class='glass-strong text-popover-foreground fixed left-[50%] top-[10%] z-50 flex w-full max-w-[clamp(0px,95dvw,30rem)] translate-x-[-50%] flex-col rounded-2xl max-h-[80dvh] overflow-hidden'
+        class='isolate text-popover-foreground fixed left-[50%] top-[10%] z-50 flex w-full max-w-[clamp(0px,95dvw,30rem)] translate-x-[-50%] flex-col rounded-2xl max-h-[80dvh] overflow-hidden'
       >
-        <slot name='content' triggerId='' isMobile={true} />
+        <GlassBackdrop className='bg-popover/80' />
+        <div class='relative z-[1] flex max-h-[80dvh] w-full flex-col overflow-hidden'>
+          <slot name='content' triggerId='' isMobile={true} />
+        </div>
       </div>
     </Dialog.Portal>
   </Dialog.Root>

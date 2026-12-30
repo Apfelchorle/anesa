@@ -1,7 +1,7 @@
 <script lang='ts'>
-  import { Button as ButtonPrimitive } from 'bits-ui'
+  import { Button } from './index.js'
 
-  import { type Props, buttonVariants } from './index.js'
+  import type { Props } from './index.js'
 
   import { cn } from '#lib/utils'
 
@@ -32,23 +32,26 @@
     animating = false
     onclick()
   }
+
+  function handleClick (event: MouseEvent) {
+    stopAnimation()
+    onclick(event)
+  }
 </script>
 
-<ButtonPrimitive.Root
-  class={cn(
-    'relative overflow-hidden',
-    buttonVariants({ variant, size, className })
-  )}
+<Button
+  class={cn('relative overflow-hidden', className)}
+  {variant}
+  {size}
   type='button'
-  on:click={stopAnimation}
-  on:click={onclick}>
+  on:click={handleClick}>
   <slot />
   <div
     class='absolute inset-0 bg-background/20 pointer-events-none translate-x-full'
     class:animate-progress={animating}
     style='animation-duration: {duration}ms;'
     on:animationend={handleAnimationEnd} />
-</ButtonPrimitive.Root>
+</Button>
 
 <style>
   @keyframes progressBar {

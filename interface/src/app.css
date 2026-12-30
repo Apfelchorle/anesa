@@ -87,8 +87,6 @@
   --glass-rim: linear-gradient(180deg, color-mix(in srgb, white 18%, transparent) 0%, color-mix(in srgb, white 5%, transparent) 24%, transparent 60%);
   --glass-shadow: 0 20px 50px -28px rgb(0 0 0 / 0.8), 0 4px 14px -8px rgb(0 0 0 / 0.45);
   --glass-shadow-sm: 0 8px 24px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.25);
-  --liquid-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --liquid-bounce: cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 
 /* Whiteout keeps --card black, so base its glass on the light muted colour. */
@@ -610,67 +608,6 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
     box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 4%, transparent);
   }
 
-  .glass-button-primary {
-    /* keep colour and sheen separate: a bg-* utility only replaces background-color */
-    background-color: var(--primary);
-    background-image: linear-gradient(180deg, color-mix(in srgb, white 8%, transparent), transparent);
-    color: var(--primary-foreground);
-    border: 1px solid color-mix(in srgb, white 14%, transparent);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 14%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
-  }
-
-  .glass-button-primary:hover:not(:disabled) {
-    filter: brightness(1.07);
-  }
-
-  .glass-button-secondary {
-    background: color-mix(in srgb, var(--secondary) 70%, transparent);
-    color: var(--secondary-foreground);
-    border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 10%, transparent), 0 2px 8px -4px rgb(0 0 0 / 0.45);
-  }
-
-  .glass-button-secondary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--secondary) 92%, transparent);
-  }
-
-  .glass-button-outline {
-    background: color-mix(in srgb, var(--background) 55%, transparent);
-    color: var(--foreground);
-    border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 8%, transparent), 0 1px 2px rgb(0 0 0 / 0.25);
-  }
-
-  .glass-button-outline:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 75%, transparent);
-  }
-
-  .glass-button-ghost {
-    background: transparent;
-    color: var(--foreground);
-    border: 1px solid transparent;
-  }
-
-  .glass-button-ghost:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--foreground) 9%, transparent);
-  }
-
-  .glass-button-ghost:active:not(:disabled) {
-    background: color-mix(in srgb, var(--foreground) 15%, transparent);
-  }
-
-  .glass-button-destructive {
-    background-color: var(--destructive);
-    background-image: linear-gradient(180deg, color-mix(in srgb, white 12%, transparent), transparent);
-    color: var(--destructive-foreground);
-    border: 1px solid color-mix(in srgb, var(--destructive) 65%, white 20%);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 24%, transparent), 0 6px 18px -10px color-mix(in srgb, var(--destructive) 70%, transparent), 0 1px 2px rgb(0 0 0 / 0.3);
-  }
-
-  .glass-button-destructive:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-
   .press-feedback {
     transition-property: background-color, border-color, color, box-shadow, filter, translate, scale;
     transition-duration: 180ms;
@@ -772,118 +709,6 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
     box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 10%, transparent), 0 8px 22px -16px rgb(0 0 0 / 0.7);
   }
 
-  /* Optical Liquid Glass redesign primitives inspired by liquidglass.onemorethink.dev */
-  .liquid-card {
-    background:
-      var(--glass-rim),
-      color-mix(in srgb, var(--card) 60%, transparent);
-    -webkit-backdrop-filter: blur(26px) saturate(185%);
-    backdrop-filter: blur(26px) saturate(185%);
-    border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
-    box-shadow:
-      inset 0 1px 0 0 color-mix(in srgb, white 22%, transparent),
-      inset 0 -1px 0 0 color-mix(in srgb, white 6%, transparent),
-      0 22px 48px -28px rgb(0 0 0 / 0.78),
-      0 6px 18px -10px rgb(0 0 0 / 0.42);
-  }
-
-  .liquid-dock {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 16%, transparent) 0%, color-mix(in srgb, white 3%, transparent) 30%, transparent 100%),
-      color-mix(in srgb, var(--popover) 54%, transparent);
-    -webkit-backdrop-filter: blur(34px) saturate(195%);
-    backdrop-filter: blur(34px) saturate(195%);
-    border: 1px solid color-mix(in srgb, white 16%, transparent);
-    box-shadow:
-      inset 0 1px 0 0 color-mix(in srgb, white 28%, transparent),
-      inset 0 -1px 0 0 color-mix(in srgb, white 8%, transparent),
-      0 28px 60px -24px rgb(0 0 0 / 0.85),
-      0 8px 20px -10px rgb(0 0 0 / 0.5);
-  }
-
-  .liquid-pill {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 14%, transparent), transparent 65%),
-      color-mix(in srgb, var(--muted) 50%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(175%);
-    backdrop-filter: blur(18px) saturate(175%);
-    border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
-    box-shadow:
-      inset 0 1px 0 0 color-mix(in srgb, white 20%, transparent),
-      0 6px 16px -10px rgb(0 0 0 / 0.55);
-    transition: background-color 200ms var(--liquid-spring), border-color 200ms var(--liquid-spring), box-shadow 200ms var(--liquid-spring), scale 220ms var(--liquid-bounce), translate 180ms var(--liquid-spring);
-  }
-
-  .liquid-pill:hover:not(:disabled) {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 20%, transparent), transparent 65%),
-      color-mix(in srgb, var(--accent) 68%, transparent);
-    border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
-  }
-
-  .liquid-pill:active:not(:disabled) {
-    scale: 0.96;
-  }
-
-  .liquid-lens {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 28%, transparent), color-mix(in srgb, white 6%, transparent) 55%, transparent),
-      color-mix(in srgb, var(--primary) 88%, transparent);
-    color: var(--primary-foreground);
-    border: 1px solid color-mix(in srgb, white 30%, transparent);
-    box-shadow:
-      inset 0 1px 0 0 color-mix(in srgb, white 42%, transparent),
-      0 8px 22px -10px color-mix(in srgb, var(--primary) 55%, transparent),
-      0 2px 6px rgb(0 0 0 / 0.3);
-  }
-
-  .liquid-chip {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 12%, transparent), transparent),
-      color-mix(in srgb, var(--primary) 16%, transparent);
-    color: var(--foreground);
-    border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
-    backdrop-filter: blur(14px) saturate(160%);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 18%, transparent);
-  }
-
-  .liquid-control-btn {
-    border-radius: 9999px;
-    border: 1px solid transparent;
-    transition: background-color 180ms var(--liquid-spring), border-color 180ms var(--liquid-spring), scale 220ms var(--liquid-bounce);
-  }
-
-  .liquid-control-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, white 14%, transparent);
-    border-color: color-mix(in srgb, white 16%, transparent);
-  }
-
-  .liquid-control-btn:active:not(:disabled) {
-    scale: 0.92;
-  }
-
-  .liquid-bubble-in {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 12%, transparent), transparent 60%),
-      color-mix(in srgb, var(--muted) 64%, transparent);
-    border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(165%);
-    backdrop-filter: blur(16px) saturate(165%);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 16%, transparent), 0 6px 18px -12px rgb(0 0 0 / 0.55);
-  }
-
-  .liquid-bubble-out {
-    background:
-      linear-gradient(180deg, color-mix(in srgb, white 22%, transparent), transparent 60%),
-      color-mix(in srgb, var(--theme, #e11d48) 78%, transparent);
-    color: white;
-    border: 1px solid color-mix(in srgb, white 26%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(175%);
-    backdrop-filter: blur(16px) saturate(175%);
-    box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 30%, transparent), 0 10px 24px -12px color-mix(in srgb, var(--theme, #e11d48) 55%, transparent);
-  }
-
   .gradient-to-bottom {
     background: linear-gradient(to bottom, oklab(0 0 0 / 0.72) 0%, oklab(0 0 0 / 0.35) 55%, oklab(0 0 0 / 0) 100%);
   }
@@ -917,20 +742,12 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass,
   .glass-strong,
-  .glass-soft,
-  .liquid-card,
-  .liquid-dock,
-  .liquid-pill,
-  .liquid-chip,
-  .liquid-bubble-in,
-  .liquid-bubble-out {
+  .glass-soft {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
-  .glass,
-  .liquid-card,
-  .liquid-dock {
+  .glass {
     background: var(--card);
   }
 
@@ -938,9 +755,7 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
     background: var(--popover);
   }
 
-  .glass-soft,
-  .liquid-pill,
-  .liquid-bubble-in {
+  .glass-soft {
     background: var(--muted);
   }
 }
@@ -949,20 +764,12 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
   .glass,
   .glass-strong,
   .glass-soft,
-  .liquid-card,
-  .liquid-dock,
-  .liquid-pill,
-  .liquid-chip,
-  .liquid-bubble-in,
-  .liquid-bubble-out,
   .custom-bg {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
-  .glass,
-  .liquid-card,
-  .liquid-dock {
+  .glass {
     background: var(--card);
   }
 
@@ -970,9 +777,7 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
     background: var(--popover);
   }
 
-  .glass-soft,
-  .liquid-pill,
-  .liquid-bubble-in {
+  .glass-soft {
     background: var(--muted);
   }
 }
@@ -1193,37 +998,21 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 .legacy-ui .glass,
 .legacy-ui .glass-strong,
 .legacy-ui .glass-soft,
-.legacy-ui .glass-inset,
-.legacy-ui .liquid-card,
-.legacy-ui .liquid-dock,
-.legacy-ui .liquid-pill,
-.legacy-ui .liquid-lens,
-.legacy-ui .liquid-chip,
-.legacy-ui .liquid-bubble-in,
-.legacy-ui .liquid-bubble-out {
+.legacy-ui .glass-inset {
   border-radius: 0.25rem !important;
 }
 
 .legacy-ui .glass,
 .legacy-ui .glass-strong,
 .legacy-ui .glass-soft,
-.legacy-ui .panel,
-.legacy-ui .liquid-card,
-.legacy-ui .liquid-dock,
-.legacy-ui .liquid-pill,
-.legacy-ui .liquid-lens,
-.legacy-ui .liquid-chip,
-.legacy-ui .liquid-bubble-in,
-.legacy-ui .liquid-bubble-out {
+.legacy-ui .panel {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
 }
 
 .legacy-ui .glass,
-.legacy-ui .panel,
-.legacy-ui .liquid-card,
-.legacy-ui .liquid-dock {
+.legacy-ui .panel {
   background: var(--background) !important;
   border-color: var(--border) !important;
 }
@@ -1235,18 +1024,9 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 
 .legacy-ui .glass-soft,
 .legacy-ui .glass-inset,
-.legacy-ui .security-row,
-.legacy-ui .liquid-pill,
-.legacy-ui .liquid-chip,
-.legacy-ui .liquid-bubble-in {
+.legacy-ui .security-row {
   background: var(--muted) !important;
   box-shadow: none !important;
-}
-
-.legacy-ui .liquid-lens {
-  background: var(--primary) !important;
-  color: var(--primary-foreground) !important;
-  border-color: transparent !important;
 }
 
 .legacy-ui .security-summary,
@@ -1263,27 +1043,6 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 
 .legacy-ui .security-badge {
   background: transparent !important;
-}
-
-.legacy-ui .glass-button-primary,
-.legacy-ui .glass-button-destructive {
-  background: var(--primary) !important;
-  color: var(--primary-foreground) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  filter: none !important;
-}
-
-.legacy-ui .glass-button-destructive {
-  background: var(--destructive) !important;
-  color: var(--destructive-foreground) !important;
-}
-
-.legacy-ui .glass-button-primary:hover:not(:disabled),
-.legacy-ui .glass-button-secondary:hover:not(:disabled),
-.legacy-ui .glass-button-outline:hover:not(:disabled),
-.legacy-ui .glass-button-destructive:hover:not(:disabled) {
-  filter: none !important;
 }
 
 .legacy-ui .press-feedback:hover:not(:disabled),
@@ -1459,4 +1218,82 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 .asleep *::before,
 .asleep *::after {
   animation-play-state: paused !important;
+}
+
+/* Ambient colour field behind the interface: Liquid Glass needs something to refract. */
+.liquid-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+}
+
+.liquid-ambient::before,
+.liquid-ambient::after,
+.liquid-ambient span {
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform;
+}
+
+.liquid-ambient::before {
+  width: 46vw;
+  height: 46vw;
+  left: -12vw;
+  top: -16vw;
+  background: radial-gradient(circle at 40% 40%, rgb(99 102 241 / 0.55), rgb(59 130 246 / 0.22) 45%, transparent 70%);
+}
+
+.liquid-ambient::after {
+  width: 42vw;
+  height: 42vw;
+  right: -14vw;
+  bottom: -18vw;
+  background: radial-gradient(circle at 50% 50%, rgb(236 72 153 / 0.4), rgb(168 85 247 / 0.22) 45%, transparent 72%);
+}
+
+.liquid-ambient span {
+  width: 34vw;
+  height: 34vw;
+  right: 18vw;
+  top: 8vh;
+  background: radial-gradient(circle at 50% 50%, rgb(6 182 212 / 0.34), rgb(34 211 238 / 0.12) 48%, transparent 72%);
+}
+
+.theme-light .liquid-ambient {
+  opacity: 0.55;
+}
+
+.legacy-ui .liquid-ambient {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-ambient::before {
+    animation: liquid-drift-a 26s ease-in-out infinite alternate;
+  }
+
+  .liquid-ambient::after {
+    animation: liquid-drift-b 32s ease-in-out infinite alternate;
+  }
+
+  .liquid-ambient span {
+    animation: liquid-drift-c 24s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes liquid-drift-a {
+  to { transform: translate3d(6vw, 5vh, 0) scale(1.12); }
+}
+
+@keyframes liquid-drift-b {
+  to { transform: translate3d(-7vw, -5vh, 0) scale(0.92); }
+}
+
+@keyframes liquid-drift-c {
+  to { transform: translate3d(-4vw, 7vh, 0) scale(1.15); }
 }

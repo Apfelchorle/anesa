@@ -33,6 +33,7 @@
 
   import type Thumbnailer from './thumbnailer'
 
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { customDoubleClick } from '#lib/modules/navigate'
   import { settings } from '#lib/modules/settings'
   import SUPPORTS from '#lib/modules/settings/supports'
@@ -195,9 +196,10 @@
       <div class={cn(
         '-translate-x-1/2 text-xs leading-none text-nowrap flex flex-col justify-center items-center gap-1 overflow-hidden shadow-2xl',
         modern
-          ? 'liquid-dock rounded-2xl py-2 px-3 has-[img]:p-1 text-foreground'
+          ? 'relative isolate rounded-2xl py-2 px-3 has-[img]:p-1 text-foreground'
           : 'rounded-lg bg-foreground border-primary border py-2 px-3 has-[img]:p-0 text-background text-sm'
       )}>
+        {#if modern}<GlassBackdrop className='bg-popover/60' />{/if}
         {#await getThumbnail(seekIndex)}
           {#if lastThumbnail}
             <div class={cn('relative overflow-hidden', modern ? 'rounded-xl' : 'rounded-lg')}>
@@ -205,9 +207,15 @@
               <div class='absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-[shine_1.6s_ease-in-out_infinite]' />
             </div>
             {#if title}
-              <div class={cn('max-w-28 text-ellipsis overflow-clip absolute top-1.5 px-2 py-0.5 text-[11px] font-medium', modern ? 'liquid-pill rounded-full text-foreground' : 'top-0 bg-primary py-1 rounded-b-lg')}>{title}</div>
+              <div class={cn('max-w-28 text-ellipsis overflow-clip absolute top-1.5 px-2 py-0.5 text-[11px] font-medium', modern ? 'isolate rounded-full text-foreground' : 'top-0 bg-primary py-1 rounded-b-lg')}>
+                {#if modern}<GlassBackdrop />{/if}
+                {title}
+              </div>
             {/if}
-            <div class={cn('absolute bottom-1.5 px-2 py-0.5 text-[11px] font-semibold tabular-nums', modern ? 'liquid-pill rounded-full text-foreground' : 'bottom-0 bg-primary py-1 rounded-t-lg')}>{toTS(seekTime)}</div>
+            <div class={cn('absolute bottom-1.5 px-2 py-0.5 text-[11px] font-semibold tabular-nums', modern ? 'isolate rounded-full text-foreground' : 'bottom-0 bg-primary py-1 rounded-t-lg')}>
+              {#if modern}<GlassBackdrop />{/if}
+              {toTS(seekTime)}
+            </div>
           {:else}
             {#if title}
               <div class='max-w-28 text-ellipsis overflow-clip opacity-75'>{title}</div>
@@ -218,9 +226,15 @@
           {#if src}
             <img {src} alt='thumbnail' class={cn('w-40 min-h-10', modern ? 'rounded-xl' : 'rounded-lg')} loading='lazy' decoding='async' />
             {#if title}
-              <div class={cn('max-w-28 text-ellipsis overflow-clip absolute top-1.5 px-2 py-0.5 text-[11px] font-medium', modern ? 'liquid-pill rounded-full text-foreground' : 'top-0 bg-primary py-1 rounded-b-lg')}>{title}</div>
+              <div class={cn('max-w-28 text-ellipsis overflow-clip absolute top-1.5 px-2 py-0.5 text-[11px] font-medium', modern ? 'isolate rounded-full text-foreground' : 'top-0 bg-primary py-1 rounded-b-lg')}>
+                {#if modern}<GlassBackdrop />{/if}
+                {title}
+              </div>
             {/if}
-            <div class={cn('absolute bottom-1.5 px-2 py-0.5 text-[11px] font-semibold tabular-nums', modern ? 'liquid-pill rounded-full text-foreground' : 'bottom-0 bg-primary py-1 rounded-t-lg')}>{toTS(seekTime)}</div>
+            <div class={cn('absolute bottom-1.5 px-2 py-0.5 text-[11px] font-semibold tabular-nums', modern ? 'isolate rounded-full text-foreground' : 'bottom-0 bg-primary py-1 rounded-t-lg')}>
+              {#if modern}<GlassBackdrop />{/if}
+              {toTS(seekTime)}
+            </div>
           {:else}
             {#if title}
               <div class='max-w-28 text-ellipsis overflow-clip opacity-75'>{title}</div>

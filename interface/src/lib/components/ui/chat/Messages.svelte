@@ -1,11 +1,12 @@
 <script lang='ts'>
   import ChatProfile from './ChatProfile.svelte'
 
-  import type { ChatMessage } from '.'
-  import type { Writable } from 'simple-store-svelte'
-
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
   import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
+
+  import type { ChatMessage } from '.'
+  import type { Writable } from 'simple-store-svelte'
 
   export let messages: Writable<ChatMessage[]>
   $: modern = $settings.tabDesigns.w2g === 'modern' && !$settings.legacyUI
@@ -39,20 +40,26 @@
         </div>
       </div>
       {#each _messages as message, i (i)}
-        <div class={cn(
-          'py-2 px-3.5 mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-88px)]',
-          modern
-            ? cn(
-              incoming ? 'liquid-bubble-in rounded-2xl rounded-tl-md' : 'liquid-bubble-out rounded-2xl rounded-tr-md'
-            )
-            : cn(
-              'bg-muted rounded-t-xl',
-              !incoming && '!bg-theme',
-              incoming ? 'rounded-r-xl' : 'rounded-l-xl'
-            )
-        )}>
-          {message}
-        </div>
+        {#if modern}
+          <Glass
+            as='div'
+            material={incoming ? 'clear' : 'tinted'}
+            surface={incoming ? 'frosted' : 'liquid'}
+            class={cn(
+              'py-2 px-3.5 mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-88px)] rounded-2xl',
+              incoming ? 'rounded-tl-md' : 'bg-primary text-primary-foreground rounded-tr-md'
+            )}>
+            {message}
+          </Glass>
+        {:else}
+          <div class={cn(
+            'py-2 px-3.5 mb-1 select-all text-xs whitespace-pre-wrap max-w-[calc(100%-88px)] bg-muted rounded-t-xl',
+            !incoming && '!bg-theme',
+            incoming ? 'rounded-r-xl' : 'rounded-l-xl'
+          )}>
+            {message}
+          </div>
+        {/if}
       {/each}
     </div>
   </div>

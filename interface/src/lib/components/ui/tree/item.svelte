@@ -3,6 +3,7 @@
 
   import { getMenuContext, getLevelContext } from './context.ts'
 
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { settings } from '#lib/modules/settings'
   import { cn } from '#lib/utils'
 
@@ -34,7 +35,7 @@
 <div class='relative'>
   <button class={cn('w-full flex select-none items-center py-2.5 leading-none font-bold text-sm outline-hidden cursor-pointer disabled:pointer-events-none disabled:opacity-40 text-left my-0.5', $settings.menuStyle === 'classic'
     ? 'rounded-sm pl-4 hover:bg-accent hover:text-accent-foreground'
-    : 'glass-soft text-foreground rounded-lg px-3 transition-colors hover:bg-foreground/8 hover:text-foreground')}
+    : 'relative isolate text-foreground rounded-lg px-3 transition-colors hover:bg-foreground/8 hover:text-foreground')}
     disabled={disabled}
     aria-disabled={disabled}
     on:click={handleClick}
@@ -42,6 +43,7 @@
     class:!bg-primary={isActive || active} class:!text-background={isActive || active}
     class:opacity-30={activeSibling}
     data-open={isActive}>
+    {#if $settings.menuStyle !== 'classic'}<GlassBackdrop />{/if}
     {#if hasSub}
       <slot name='trigger' />
       <ChevronRight class='ml-auto h-4 w-4 mx-2' />

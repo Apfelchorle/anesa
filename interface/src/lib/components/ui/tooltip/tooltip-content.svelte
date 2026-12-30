@@ -1,6 +1,7 @@
 <script lang='ts'>
   import { Tooltip as TooltipPrimitive } from 'bits-ui'
 
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { cn, flyAndScale } from '#lib/utils'
 
   type $$Props = TooltipPrimitive.ContentProps
@@ -20,10 +21,11 @@
   {transitionConfig}
   {sideOffset}
   class={cn(
-    'glass-strong text-foreground z-50 overflow-hidden rounded-xl px-3 py-1.5 text-xs',
+    'isolate text-foreground z-50 overflow-hidden rounded-xl px-3 py-1.5 text-xs',
     className
   )}
   {...$$restProps}
 >
-  <slot />
+  <GlassBackdrop className='bg-popover/80' />
+  <span class='relative z-[1]'><slot /></span>
 </TooltipPrimitive.Content>

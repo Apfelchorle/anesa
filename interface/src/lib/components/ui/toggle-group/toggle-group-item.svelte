@@ -3,8 +3,9 @@
 
   import { type ToggleVariants, getToggleGroupCtx } from './index.js'
 
-  import { toggleVariants } from '#lib/components/ui/toggle'
-  import { cn } from '#lib/utils'
+  import { toggleSurface } from '#lib/components/ui/toggle'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
+  import { settings } from '#lib/modules/settings'
 
   type $$Props = ToggleGroupPrimitive.ItemProps & ToggleVariants
 
@@ -16,19 +17,17 @@
   export let value: $$Props['value']
 
   const ctx = getToggleGroupCtx()
+
+  $: modern = !$settings.legacyUI
+  $: surface = toggleSurface(ctx.variant ?? variant, ctx.size ?? size, typeof className === 'string' ? className : '', modern)
 </script>
 
 <ToggleGroupPrimitive.Item
-  class={cn(
-    toggleVariants({
-      variant: ctx.variant ?? variant,
-      size: ctx.size ?? size
-    }),
-    className
-  )}
+  class={surface.rootClass}
   {value}
   tabindex={0}
   {...$$restProps}
 >
+  {#if modern}<GlassBackdrop material={surface.material} className={surface.backdropClass} />{/if}
   <slot />
 </ToggleGroupPrimitive.Item>

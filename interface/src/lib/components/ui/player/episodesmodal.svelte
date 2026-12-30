@@ -22,7 +22,7 @@
 <div class={cn('text-foreground font-semibold leading-none line-clamp-1 hover:text-muted-foreground hover:underline cursor-pointer text-shadow-lg', modern ? 'text-base sm:text-lg' : 'text-lg font-normal')} use:click={() => goto(`/#/app/anime/${mediaInfo.media.id}`)}>{mediaInfo.session.title}</div>
 <Sheet.Root {portal} bind:open={episodeListOpen}>
   <Sheet.Trigger class={cn('leading-none line-clamp-1 text-left hover:underline bg-transparent', modern ? 'text-xs font-medium text-foreground/70 hover:text-foreground' : 'text-[rgba(217,217,217,0.6)] hover:text-muted-foreground text-sm font-light text-shadow-lg')}>{mediaInfo.session.description}</Sheet.Trigger>
-  <Sheet.Content class={cn('w-full sm:w-[550px] p-0 max-w-full sm:max-size-full overflow-y-scroll flex flex-col !pb-0 shrink-0 gap-0 justify-between overflow-x-clip', modern ? 'liquid-dock border-l border-white/15' : 'bg-background')}>
+  <Sheet.Content class={cn('w-full sm:w-[550px] p-0 max-w-full sm:max-size-full overflow-y-scroll flex flex-col !pb-0 shrink-0 gap-0 justify-between overflow-x-clip rounded-3xl', !modern && 'bg-background')}>
     <div class='contents' on:wheel|stopPropagation>
       {#if mediaInfo.media}
         {#await Promise.all([eps(mediaInfo.media.id), client.single(mediaInfo.media.id)]) then [eps, media]}

@@ -3,6 +3,7 @@
   import FolderOpen from '@lucide/svelte/icons/folder-open'
 
   import { Button } from '#lib/components/ui/button'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { diskWarning, hideDiskWarning } from '#lib/modules/diskSpace'
   import { fastPrettyBytes } from '#lib/utils'
   import { goto } from '$app/navigation'
@@ -89,8 +90,9 @@
     aria-describedby='disk-warning-description'>
     <div
       use:modalFocus
-      class='glass-strong w-full max-w-md overflow-hidden rounded-2xl border border-red-500/45 text-card-foreground shadow-[0_0_70px_-12px_rgba(239,68,68,0.8)]'>
-      <div class='flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center'>
+      class='isolate w-full max-w-md overflow-hidden rounded-2xl border border-red-500/45 text-card-foreground shadow-[0_0_70px_-12px_rgba(239,68,68,0.8)]'>
+      <GlassBackdrop className='bg-popover/80' />
+      <div class='relative z-[1] flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center'>
         <div class='relative grid size-20 place-items-center rounded-full bg-red-500/15 text-red-500 ring-8 ring-red-500/10'>
           <span class='absolute inset-0 rounded-full bg-red-500/20 motion-safe:animate-ping' aria-hidden='true' />
           <CircleAlert class='relative' size={44} strokeWidth={2.2} aria-hidden='true' />

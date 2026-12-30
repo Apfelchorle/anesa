@@ -56,6 +56,8 @@
   import { Maximize, Messages, Minimize } from '#lib/components/icons/animated'
   import { Button, iconSizes } from '#lib/components/ui/button'
   import { W2GChatPanel } from '#lib/components/ui/chat'
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { coverMedium, title } from '#lib/modules/anilist'
   import { authAggregator } from '#lib/modules/auth'
   import { isPlaying } from '#lib/modules/idle'
@@ -1005,31 +1007,36 @@
       {#if $settings.minimalPlayerUI || (SUPPORTS.isMobile && !SUPPORTS.isAndroidTV)}
         <Options {wrapper} bind:open bind:openPath {video} {seekTo} screenshot={ss} {selectAudio} {selectVideo} {fullscreen} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay
           class={cn(
-            'inline-flex p-3 size-12 absolute z-[1] top-4 right-4 pointer-events-auto transition-opacity desktop:select:opacity-100',
-            modern ? 'liquid-pill rounded-full' : 'bg-background/20',
+            'inline-flex p-3 size-12 absolute z-[1] top-4 right-4 pointer-events-auto transition-opacity desktop:select:opacity-100 rounded-full',
+            !modern && 'bg-background/20',
             immersed && 'opacity-0',
             !pointerMoveTimeout && 'delay-150'
           )} />
       {/if}
       {#if fastForwarding}
-        <div class={cn(
-          'absolute top-10 font-bold text-sm animate-[fade-in_.4s_ease] flex items-center leading-none px-4 py-2',
-          modern ? 'liquid-pill rounded-full text-foreground' : 'bg-background/60 rounded-2xl'
-        )}>x2 <FastForward class='ml-2' size='12' fill='currentColor' /></div>
+        {#if modern}
+          <Glass as='div' class='absolute top-10 font-bold text-sm animate-[fade-in_.4s_ease] flex items-center leading-none px-4 py-2 rounded-full text-foreground'>
+            x2 <FastForward class='ml-2' size='12' fill='currentColor' />
+          </Glass>
+        {:else}
+          <div class='absolute top-10 font-bold text-sm animate-[fade-in_.4s_ease] flex items-center leading-none px-4 py-2 bg-background/60 rounded-2xl'>
+            x2 <FastForward class='ml-2' size='12' fill='currentColor' />
+          </div>
+        {/if}
       {/if}
       {#if !SUPPORTS.isAndroidTV}
         <div class='mobile:flex hidden gap-10 absolute items-center transition-opacity z-[0]' class:opacity-0={immersed || seeking} class:delay-150={!pointerMoveTimeout}>
-          <Button class={cn('p-3 size-10 pointer-events-auto rounded-[50%]', modern ? 'liquid-pill' : 'bg-background/20')} variant='ghost' aria-label='Previous episode' disabled={!prev} on:click={() => prev?.()}>
+          <Button class={cn('p-3 size-10 pointer-events-auto rounded-[50%]', !modern && 'bg-background/20')} variant='ghost' aria-label='Previous episode' disabled={!prev} on:click={() => prev?.()}>
             <SkipBack fill='currentColor' strokeWidth='1' />
           </Button>
-          <Button class={cn('p-2.5 size-12 pointer-events-auto rounded-[50%]', modern ? 'liquid-lens' : 'bg-background/20', buffering && 'opacity-10')} variant='ghost' aria-label={paused ? 'Play' : 'Pause'} on:click={playPause}>
+          <Button class={cn('p-2.5 size-12 pointer-events-auto rounded-[50%]', !modern ? 'bg-background/20' : 'bg-primary text-primary-foreground', buffering && 'opacity-10')} variant={modern ? 'default' : 'ghost'} aria-label={paused ? 'Play' : 'Pause'} on:click={playPause}>
             {#if paused}
               <Play fill='currentColor' class='p-0.5' />
             {:else}
               <Pause fill='currentColor' strokeWidth='1' />
             {/if}
           </Button>
-          <Button class={cn('p-3 size-10 pointer-events-auto rounded-[50%]', modern ? 'liquid-pill' : 'bg-background/20')} variant='ghost' aria-label='Next episode' disabled={!next} on:click={() => next?.()}>
+          <Button class={cn('p-3 size-10 pointer-events-auto rounded-[50%]', !modern && 'bg-background/20')} variant='ghost' aria-label='Next episode' disabled={!next} on:click={() => next?.()}>
             <SkipForward fill='currentColor' strokeWidth='1' />
           </Button>
         </div>
@@ -1047,123 +1054,217 @@
     </div>
     {#if currentSkippable}
       <ProgressButton onclick={skip} bind:animating size='default' duration={3000} class={cn(
-        'px-7 font-bold absolute right-10 transition-opacity',
-        modern ? 'bottom-44 liquid-dock rounded-full text-foreground border-white/25' : 'bottom-40',
+        'px-7 font-bold absolute right-10 transition-opacity rounded-full',
+        modern ? 'bottom-44' : 'bottom-40',
         !pointerMoveTimeout && 'delay-150',
         immersed && !animating && 'opacity-0'
       )}>
         Skip {currentSkippable.skiptype ?? ''}
       </ProgressButton>
     {/if}
-    <div class={cn(
-      'absolute flex flex-col transition-[opacity,translate] duration-300 desktop:select:opacity-100',
-      modern
-        ? 'liquid-dock inset-x-4 bottom-4 mx-auto max-w-6xl rounded-[1.75rem] px-5 pt-4 pb-2.5 sm:inset-x-6'
-        : 'w-full bottom-0 gradient px-6 py-3',
-      !pointerMoveTimeout && 'delay-150',
-      immersed && (modern ? 'opacity-0 translate-y-2 pointer-events-none' : 'opacity-0')
-    )}>
-      <div class='flex items-end gap-3'>
-        <div class='flex flex-col gap-1.5 text-left cursor-pointer min-w-0'>
-          <EpisodesModal portal={wrapper} {mediaInfo} />
-        </div>
-        <div class='flex flex-col gap-1.5 grow-0 items-end self-end ml-auto shrink-0'>
-          {#if getChapterTitle(seeking ? seekPercent * safeduration / 100 : currentTime, $chapters)}
-            <div class={cn(
-              'text-xs leading-none line-clamp-1 capitalize',
-              modern ? 'liquid-chip rounded-full px-2.5 py-1 font-medium text-foreground/90' : 'text-[rgba(217,217,217,0.6)] text-sm font-light text-shadow-lg'
-            )}>{getChapterTitle(seeking ? seekPercent * safeduration / 100 : currentTime, $chapters)}</div>
-          {/if}
-          <div class={cn(
-            'ml-auto self-end leading-none text-nowrap cursor-pointer tabular-nums',
-            modern ? 'liquid-pill rounded-full px-3 py-1 text-xs font-semibold text-foreground/90' : 'text-sm font-light text-shadow-lg'
-          )} use:click={toggleTimeFormat}>
-            {#if $timeFormat === 'positive'}
-              {toTS(seeking ? seekPercent * safeduration / 100 : currentTime)} / {toTS(safeduration)}
-            {:else}
-              -{toTS(safeduration - (seeking ? seekPercent * safeduration / 100 : currentTime))} / {toTS(safeduration)}
+    {#if modern}
+      <Glass as='div' class={cn(
+        'absolute flex flex-col transition-[opacity,translate] duration-300 desktop:select:opacity-100 inset-x-4 bottom-4 mx-auto max-w-6xl rounded-[1.75rem] px-5 pt-4 pb-2.5 sm:inset-x-6',
+        !pointerMoveTimeout && 'delay-150',
+        immersed && 'opacity-0 translate-y-2 pointer-events-none'
+      )}>
+        <div class='flex items-end gap-3'>
+          <div class='flex flex-col gap-1.5 text-left cursor-pointer min-w-0'>
+            <EpisodesModal portal={wrapper} {mediaInfo} />
+          </div>
+          <div class='flex flex-col gap-1.5 grow-0 items-end self-end ml-auto shrink-0'>
+            {#if getChapterTitle(seeking ? seekPercent * safeduration / 100 : currentTime, $chapters)}
+              <Glass as='div' material='tinted' class='bg-primary/20 text-xs leading-none line-clamp-1 capitalize rounded-full px-2.5 py-1 font-medium text-foreground/90'>
+                {getChapterTitle(seeking ? seekPercent * safeduration / 100 : currentTime, $chapters)}
+              </Glass>
             {/if}
+            <div class='ml-auto self-end leading-none text-nowrap cursor-pointer tabular-nums isolate rounded-full px-3 py-1 text-xs font-semibold text-foreground/90' use:click={toggleTimeFormat}>
+              <GlassBackdrop />
+              {#if $timeFormat === 'positive'}
+                {toTS(seeking ? seekPercent * safeduration / 100 : currentTime)} / {toTS(safeduration)}
+              {:else}
+                -{toTS(safeduration - (seeking ? seekPercent * safeduration / 100 : currentTime))} / {toTS(safeduration)}
+              {/if}
+            </div>
           </div>
         </div>
+        <Seekbar {duration} {currentTime} buffer={duration ? buffer / duration * 100 : 0} chapters={$chapters} bind:seeking bind:seek={seekPercent} on:seeked={finishSeek} on:seeking={startSeek} {thumbnailer} on:keydown={seekBarKey} on:dblclick={fullscreen} />
+        {#if !$settings.minimalPlayerUI && (!SUPPORTS.isAndroid || SUPPORTS.isAndroidTV) && !SUPPORTS.isIOS}
+          <div class='justify-between gap-2 flex items-center'>
+            <div class='flex text-foreground gap-1.5 items-center'>
+              <Button class='p-3 size-11 relative shrink-0' variant='default' aria-label={paused ? 'Play' : 'Pause'} on:click={playPause} on:keydown={keywrap(playPause)}>
+                {#if paused}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Play size='22px' fill='currentColor' class='p-0.5' />
+                  </div>
+                {:else}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Pause size='22px' fill='currentColor' strokeWidth='1' />
+                  </div>
+                {/if}
+              </Button>
+              {#if prev}
+                <Button class='p-3 size-11' variant='ghost' aria-label='Previous episode' on:click={prev} on:keydown={keywrap(prev)}>
+                  <SkipBack size='22px' fill='currentColor' strokeWidth='1' />
+                </Button>
+              {/if}
+              {#if next}
+                <Button class='p-3 size-11' variant='ghost' aria-label='Next episode' on:click={next} on:keydown={keywrap(next)}>
+                  <SkipForward size='22px' fill='currentColor' strokeWidth='1' />
+                </Button>
+              {/if}
+              <Volume bind:volume={$volume} bind:muted />
+            </div>
+            <div class='flex gap-1.5 items-center'>
+              {#if playbackRate !== 1 && playbackRate}
+                <Button class='p-3 hidden sm:flex leading-none text-sm font-bold tabular-nums h-10 px-3 rounded-full' variant='ghost' on:click={() => openPath(['rate'])} on:keydown={keywrap(() => openPath(['rate']))}>
+                  x{playbackRate?.toFixed(1)}
+                </Button>
+              {/if}
+              <Options {fullscreen} {wrapper} screenshot={ss} {seekTo} bind:open bind:openPath {video} {selectAudio} {selectVideo} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay class='size-11' />
+              {#if $w2globby}
+                <Button class={cn('p-3 relative shrink-0 animated-icon size-11', chatOpen && 'bg-primary/25')} variant={chatOpen ? 'secondary' : 'ghost'} aria-label='Toggle watch together chat' aria-pressed={chatOpen} on:click={() => { chatOpen = !chatOpen }} on:keydown={keywrap(() => { chatOpen = !chatOpen })}>
+                  <Messages size={22} />
+                </Button>
+              {/if}
+              {#if subtitles}
+                <Button class='p-3 size-11' variant='ghost' aria-label='Subtitles' on:click={() => openPath(['subs'])} on:keydown={keywrap(() => openPath(['subs']))}>
+                  <Subtitles size='22px' fill='currentColor' strokeWidth='0' />
+                </Button>
+              {/if}
+              <Button class={cn('p-3 relative shrink-0 size-11', pictureInPictureElement && 'bg-primary/25')} variant={pictureInPictureElement ? 'secondary' : 'ghost'} aria-label={pictureInPictureElement ? 'Exit picture in picture' : 'Picture in picture'} on:click={() => pip.pip()} on:keydown={keywrap(() => pip.pip())}>
+                {#if pictureInPictureElement}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <PictureInPictureExit size='22px' strokeWidth='2' />
+                  </div>
+                {:else}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <PictureInPictureOff size='22px' strokeWidth='2' />
+                  </div>
+                {/if}
+              </Button>
+              {#if $displays.length}
+                <Button class='p-3 hidden sm:flex size-11' variant='ghost' aria-label='Cast to device' on:click={cast} on:keydown={keywrap(cast)}>
+                  <Cast size='22px' strokeWidth='2' />
+                </Button>
+              {/if}
+              <Button class='p-3 relative animated-icon shrink-0 size-11' variant='ghost' aria-label={fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'} on:click={fullscreen} on:keydown={keywrap(fullscreen)}>
+                {#if fullscreenElement}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Minimize size='22px' class='p-0.5' strokeWidth='2.5' />
+                  </div>
+                {:else}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Maximize size='22px' class='p-0.5' strokeWidth='2.5' />
+                  </div>
+                {/if}
+              </Button>
+            </div>
+          </div>
+        {/if}
+      </Glass>
+    {:else}
+      <div class={cn(
+        'absolute flex flex-col transition-[opacity,translate] duration-300 desktop:select:opacity-100 w-full bottom-0 gradient px-6 py-3',
+        !pointerMoveTimeout && 'delay-150',
+        immersed && 'opacity-0'
+      )}>
+        <div class='flex items-end gap-3'>
+          <div class='flex flex-col gap-1.5 text-left cursor-pointer min-w-0'>
+            <EpisodesModal portal={wrapper} {mediaInfo} />
+          </div>
+          <div class='flex flex-col gap-1.5 grow-0 items-end self-end ml-auto shrink-0'>
+            {#if getChapterTitle(seeking ? seekPercent * safeduration / 100 : currentTime, $chapters)}
+              <div class='text-xs leading-none line-clamp-1 capitalize text-[rgba(217,217,217,0.6)] text-sm font-light text-shadow-lg'>{getChapterTitle(seeking ? seekPercent * safeduration / 100 : currentTime, $chapters)}</div>
+            {/if}
+            <div class='ml-auto self-end leading-none text-nowrap cursor-pointer tabular-nums text-sm font-light text-shadow-lg' use:click={toggleTimeFormat}>
+              {#if $timeFormat === 'positive'}
+                {toTS(seeking ? seekPercent * safeduration / 100 : currentTime)} / {toTS(safeduration)}
+              {:else}
+                -{toTS(safeduration - (seeking ? seekPercent * safeduration / 100 : currentTime))} / {toTS(safeduration)}
+              {/if}
+            </div>
+          </div>
+        </div>
+        <Seekbar {duration} {currentTime} buffer={duration ? buffer / duration * 100 : 0} chapters={$chapters} bind:seeking bind:seek={seekPercent} on:seeked={finishSeek} on:seeking={startSeek} {thumbnailer} on:keydown={seekBarKey} on:dblclick={fullscreen} />
+        {#if !$settings.minimalPlayerUI && (!SUPPORTS.isAndroid || SUPPORTS.isAndroidTV) && !SUPPORTS.isIOS}
+          <div class='justify-between gap-2 flex items-center'>
+            <div class='flex text-foreground gap-1.5 items-center'>
+              <Button class='p-3 size-12 relative shrink-0' variant='ghost' aria-label={paused ? 'Play' : 'Pause'} on:click={playPause} on:keydown={keywrap(playPause)}>
+                {#if paused}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Play size='22px' fill='currentColor' class='p-0.5' />
+                  </div>
+                {:else}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Pause size='22px' fill='currentColor' strokeWidth='1' />
+                  </div>
+                {/if}
+              </Button>
+              {#if prev}
+                <Button class='p-3 size-12' variant='ghost' aria-label='Previous episode' on:click={prev} on:keydown={keywrap(prev)}>
+                  <SkipBack size='22px' fill='currentColor' strokeWidth='1' />
+                </Button>
+              {/if}
+              {#if next}
+                <Button class='p-3 size-12' variant='ghost' aria-label='Next episode' on:click={next} on:keydown={keywrap(next)}>
+                  <SkipForward size='22px' fill='currentColor' strokeWidth='1' />
+                </Button>
+              {/if}
+              <Volume bind:volume={$volume} bind:muted />
+            </div>
+            <div class='flex gap-1.5 items-center'>
+              {#if playbackRate !== 1 && playbackRate}
+                <Button class='p-3 hidden sm:flex leading-none text-sm font-bold tabular-nums size-12 text-base' variant='ghost' on:click={() => openPath(['rate'])} on:keydown={keywrap(() => openPath(['rate']))}>
+                  x{playbackRate?.toFixed(1)}
+                </Button>
+              {/if}
+              <Options {fullscreen} {wrapper} screenshot={ss} {seekTo} bind:open bind:openPath {video} {selectAudio} {selectVideo} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay class='' />
+              {#if $w2globby}
+                <Button class={cn('p-3 relative shrink-0 animated-icon size-12')} variant='ghost' aria-label='Toggle watch together chat' aria-pressed={chatOpen} on:click={() => { chatOpen = !chatOpen }} on:keydown={keywrap(() => { chatOpen = !chatOpen })}>
+                  <Messages size={22} />
+                </Button>
+              {/if}
+              {#if subtitles}
+                <Button class='p-3 size-12' variant='ghost' aria-label='Subtitles' on:click={() => openPath(['subs'])} on:keydown={keywrap(() => openPath(['subs']))}>
+                  <Subtitles size='22px' fill='currentColor' strokeWidth='0' />
+                </Button>
+              {/if}
+              <Button class={cn('p-3 relative shrink-0 size-12')} variant='ghost' aria-label={pictureInPictureElement ? 'Exit picture in picture' : 'Picture in picture'} on:click={() => pip.pip()} on:keydown={keywrap(() => pip.pip())}>
+                {#if pictureInPictureElement}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <PictureInPictureExit size='22px' strokeWidth='2' />
+                  </div>
+                {:else}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <PictureInPictureOff size='22px' strokeWidth='2' />
+                  </div>
+                {/if}
+              </Button>
+              {#if $displays.length}
+                <Button class='p-3 hidden sm:flex size-12' variant='ghost' aria-label='Cast to device' on:click={cast} on:keydown={keywrap(cast)}>
+                  <Cast size='22px' strokeWidth='2' />
+                </Button>
+              {/if}
+              <Button class='p-3 relative animated-icon shrink-0 size-12' variant='ghost' aria-label={fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'} on:click={fullscreen} on:keydown={keywrap(fullscreen)}>
+                {#if fullscreenElement}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Minimize size='22px' class='p-0.5' strokeWidth='2.5' />
+                  </div>
+                {:else}
+                  <div transition:scaleBlurFade class='absolute'>
+                    <Maximize size='22px' class='p-0.5' strokeWidth='2.5' />
+                  </div>
+                {/if}
+              </Button>
+            </div>
+          </div>
+        {/if}
       </div>
-      <Seekbar {duration} {currentTime} buffer={duration ? buffer / duration * 100 : 0} chapters={$chapters} bind:seeking bind:seek={seekPercent} on:seeked={finishSeek} on:seeking={startSeek} {thumbnailer} on:keydown={seekBarKey} on:dblclick={fullscreen} />
-      {#if !$settings.minimalPlayerUI && (!SUPPORTS.isAndroid || SUPPORTS.isAndroidTV) && !SUPPORTS.isIOS}
-        <div class='justify-between gap-2 flex items-center'>
-          <div class='flex text-foreground gap-1.5 items-center'>
-            <Button class={cn('p-3 size-11 relative shrink-0', modern ? 'liquid-control-btn' : 'size-12')} variant='ghost' aria-label={paused ? 'Play' : 'Pause'} on:click={playPause} on:keydown={keywrap(playPause)}>
-              {#if paused}
-                <div transition:scaleBlurFade class='absolute'>
-                  <Play size='22px' fill='currentColor' class='p-0.5' />
-                </div>
-              {:else}
-                <div transition:scaleBlurFade class='absolute'>
-                  <Pause size='22px' fill='currentColor' strokeWidth='1' />
-                </div>
-              {/if}
-            </Button>
-            {#if prev}
-              <Button class={cn('p-3', modern ? 'size-11 liquid-control-btn' : 'size-12')} variant='ghost' aria-label='Previous episode' on:click={prev} on:keydown={keywrap(prev)}>
-                <SkipBack size='22px' fill='currentColor' strokeWidth='1' />
-              </Button>
-            {/if}
-            {#if next}
-              <Button class={cn('p-3', modern ? 'size-11 liquid-control-btn' : 'size-12')} variant='ghost' aria-label='Next episode' on:click={next} on:keydown={keywrap(next)}>
-                <SkipForward size='22px' fill='currentColor' strokeWidth='1' />
-              </Button>
-            {/if}
-            <Volume bind:volume={$volume} bind:muted />
-          </div>
-          <div class='flex gap-1.5 items-center'>
-            {#if playbackRate !== 1 && playbackRate}
-              <Button class={cn('p-3 hidden sm:flex leading-none text-sm font-bold tabular-nums', modern ? 'h-10 px-3 liquid-chip rounded-full' : 'size-12 text-base')} variant='ghost' on:click={() => openPath(['rate'])} on:keydown={keywrap(() => openPath(['rate']))}>
-                x{playbackRate?.toFixed(1)}
-              </Button>
-            {/if}
-            <Options {fullscreen} {wrapper} screenshot={ss} {seekTo} bind:open bind:openPath {video} {selectAudio} {selectVideo} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay class={modern ? 'liquid-control-btn size-11' : ''} />
-            {#if $w2globby}
-              <Button class={cn('p-3 relative shrink-0 animated-icon', modern ? 'size-11 liquid-control-btn' : 'size-12', chatOpen && modern && 'liquid-chip')} variant='ghost' aria-label='Toggle watch together chat' aria-pressed={chatOpen} on:click={() => { chatOpen = !chatOpen }} on:keydown={keywrap(() => { chatOpen = !chatOpen })}>
-                <Messages size={22} />
-              </Button>
-            {/if}
-            {#if subtitles}
-              <Button class={cn('p-3', modern ? 'size-11 liquid-control-btn' : 'size-12')} variant='ghost' aria-label='Subtitles' on:click={() => openPath(['subs'])} on:keydown={keywrap(() => openPath(['subs']))}>
-                <Subtitles size='22px' fill='currentColor' strokeWidth='0' />
-              </Button>
-            {/if}
-            <Button class={cn('p-3 relative shrink-0', modern ? 'size-11 liquid-control-btn' : 'size-12', pictureInPictureElement && modern && 'liquid-chip')} variant='ghost' aria-label={pictureInPictureElement ? 'Exit picture in picture' : 'Picture in picture'} on:click={() => pip.pip()} on:keydown={keywrap(() => pip.pip())}>
-              {#if pictureInPictureElement}
-                <div transition:scaleBlurFade class='absolute'>
-                  <PictureInPictureExit size='22px' strokeWidth='2' />
-                </div>
-              {:else}
-                <div transition:scaleBlurFade class='absolute'>
-                  <PictureInPictureOff size='22px' strokeWidth='2' />
-                </div>
-              {/if}
-            </Button>
-            {#if $displays.length}
-              <Button class={cn('p-3 hidden sm:flex', modern ? 'size-11 liquid-control-btn' : 'size-12')} variant='ghost' aria-label='Cast to device' on:click={cast} on:keydown={keywrap(cast)}>
-                <Cast size='22px' strokeWidth='2' />
-              </Button>
-            {/if}
-            <Button class={cn('p-3 relative animated-icon shrink-0', modern ? 'size-11 liquid-control-btn' : 'size-12')} variant='ghost' aria-label={fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'} on:click={fullscreen} on:keydown={keywrap(fullscreen)}>
-              {#if fullscreenElement}
-                <div transition:scaleBlurFade class='absolute'>
-                  <Minimize size='22px' class='p-0.5' strokeWidth='2.5' />
-                </div>
-              {:else}
-                <div transition:scaleBlurFade class='absolute'>
-                  <Maximize size='22px' class='p-0.5' strokeWidth='2.5' />
-                </div>
-              {/if}
-            </Button>
-          </div>
-        </div>
-      {/if}
-    </div>
+    {/if}
   {:else}
     <div class={cn('absolute w-full left-0 bottom-0 flex justify-center', modern ? 'p-2' : '')}>
-      <Button variant='ghost' class={cn('relative', modern ? 'liquid-dock size-10 rounded-full text-foreground shadow-lg hover:scale-105 transition-transform' : 'drop-shadow-[0_0_7px_#000] mb-1')} size='icon' aria-label={paused ? 'Play' : 'Pause'} on:pointerdown={e => { e.stopPropagation(); playPause() }}>
+      <Button variant='ghost' class={cn('relative', modern ? 'size-10 rounded-full text-foreground shadow-lg hover:scale-105 transition-transform' : 'drop-shadow-[0_0_7px_#000] mb-1')} size='icon' aria-label={paused ? 'Play' : 'Pause'} on:pointerdown={e => { e.stopPropagation(); playPause() }}>
         {#if paused}
           <div transition:scaleBlurFade class='absolute'>
             <Play size={modern ? iconSizes.icon : iconSizes.lg} fill='currentColor' class='px-0.5' />

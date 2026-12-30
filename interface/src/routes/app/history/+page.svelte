@@ -10,6 +10,9 @@
   import { Button } from '#lib/components/ui/button'
   import { Load } from '#lib/components/ui/img'
   import { Input } from '#lib/components/ui/input'
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
+  import GlassCard from '#lib/components/ui/liquid-glass/GlassCard.svelte'
   import { episodes, notes } from '#lib/modules/anilist'
   import anilist from '#lib/modules/anilist/client'
   import { ViewerActivity } from '#lib/modules/anilist/queries'
@@ -91,12 +94,12 @@
 <div class='h-full min-w-0 grow overflow-y-auto p-4 md:p-8'>
   <div class='mx-auto flex w-full max-w-4xl flex-col gap-4'>
     {#if modern}
-      <div class='liquid-dock rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4'>
+      <Glass as='div' class='rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4'>
         <div class='space-y-1'>
           <div class='flex items-center gap-2.5'>
             <h1 class='text-2xl font-bold tracking-tight'>Watch History</h1>
             {#if rows.length}
-              <span class='liquid-chip rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums'>{rows.length}</span>
+              <Glass as='span' material='tinted' class='bg-primary/20 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums'>{rows.length}</Glass>
             {/if}
           </div>
           <p class='text-sm text-muted-foreground'>Episodes played on this device{$viewerID ? ', and your AniList activity' : ''}.</p>
@@ -104,16 +107,16 @@
         <Button
           variant='ghost'
           size='sm'
-          class='liquid-pill rounded-full h-9 px-4 gap-1.5 font-semibold disabled:opacity-40 hover:!bg-destructive/20 hover:text-destructive'
+          class='rounded-full h-9 px-4 gap-1.5 font-semibold disabled:opacity-40 hover:!bg-destructive/20 hover:text-destructive'
           disabled={!$watchHistory.length}
           on:click={clearWatchHistory}>
           <Trash2 class='size-4' />
           Clear
         </Button>
-      </div>
+      </Glass>
 
       <div class='sticky top-2 z-20'>
-        <div class='liquid-dock rounded-full flex items-center gap-2 px-4 h-12'>
+        <Glass as='div' class='rounded-full flex items-center gap-2 px-4 h-12'>
           <Search class='size-4 shrink-0 text-muted-foreground' />
           <input
             type='search'
@@ -131,9 +134,9 @@
             </button>
           {/if}
           {#if query && shown.length !== rows.length}
-            <span class='liquid-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums shrink-0'>{shown.length}</span>
+            <Glass as='span' material='tinted' class='bg-primary/20 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums shrink-0'>{shown.length}</Glass>
           {/if}
-        </div>
+        </Glass>
       </div>
     {:else}
       <div class='flex flex-wrap items-center justify-between gap-3'>
@@ -149,21 +152,25 @@
 
       <div class='sticky top-0 z-20'>
         <Search class='pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground' />
-        <Input type='search' class='glass-strong pl-9' placeholder='Search watch history' aria-label='Search watch history' bind:value={query} />
+        <Input type='search' class='pl-9' placeholder='Search watch history' aria-label='Search watch history' bind:value={query} />
       </div>
     {/if}
 
     {#if activityError}
-      <p class={cn('text-sm text-muted-foreground', modern && 'liquid-pill rounded-2xl px-4 py-2.5')}>AniList activity could not be loaded.</p>
+      {#if modern}
+        <Glass as='p' class='text-sm text-muted-foreground rounded-2xl px-4 py-2.5'>AniList activity could not be loaded.</Glass>
+      {:else}
+        <p class='text-sm text-muted-foreground'>AniList activity could not be loaded.</p>
+      {/if}
     {/if}
 
     {#each days as { label, entries } (label)}
       {#if modern}
         <div class='pt-2 flex items-center gap-2'>
-          <span class='liquid-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide text-foreground/90'>
+          <Glass as='span' class='inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide text-foreground/90'>
             <Clock size={12} class='text-primary' />
             {label}
-          </span>
+          </Glass>
           <span class='text-[11px] text-muted-foreground tabular-nums'>{entries.length}</span>
         </div>
       {:else}
@@ -176,9 +183,10 @@
         <div class={cn(
           'group relative flex w-full overflow-hidden',
           modern
-            ? 'liquid-card rounded-2xl p-2.5 gap-3 transition-transform duration-200 hover:-translate-y-0.5'
-            : 'glass-soft'
+            ? 'isolate rounded-2xl p-2.5 gap-3 transition-transform duration-200 hover:-translate-y-0.5'
+            : 'glass-soft relative'
         )}>
+          {#if modern}<GlassBackdrop className='bg-card/60' />{/if}
           <a href='/#/app/anime/{row.mediaId}' class={cn(
             'relative aspect-video shrink-0 self-stretch overflow-clip',
             modern ? 'w-32 sm:w-52 rounded-xl' : 'w-32 sm:w-52'
@@ -187,8 +195,11 @@
             {#if info?.length ?? info?.runtime}
               <div class={cn(
                 'absolute bottom-1.5 right-1.5 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
-                modern ? 'liquid-pill rounded-full text-foreground' : 'rounded bg-accent/80 text-[9.6px] text-secondary-foreground'
-              )}>{info.length ?? info.runtime}m</div>
+                modern ? 'isolate rounded-full text-foreground' : 'rounded bg-accent/80 text-[9.6px] text-secondary-foreground'
+              )}>
+                {#if modern}<GlassBackdrop />{/if}
+                {info.length ?? info.runtime}m
+              </div>
             {/if}
             {#if row.source === 'local'}
               <div class={cn('absolute inset-x-0 bottom-0 bg-foreground/20', modern ? 'h-1.5' : 'h-1')}>
@@ -197,9 +208,9 @@
             {/if}
             <div class='absolute inset-0 flex items-center justify-center transition-colors group-hover:bg-background/35'>
               {#if modern}
-                <div class='liquid-lens grid size-10 place-items-center rounded-full opacity-0 scale-90 transition-all duration-200 group-hover:opacity-100 group-hover:scale-100'>
+                <Glass as='div' material='tinted' class='bg-primary text-primary-foreground grid size-10 place-items-center rounded-full opacity-0 scale-90 transition-all duration-200 group-hover:opacity-100 group-hover:scale-100'>
                   <Play class='size-4 ml-0.5' fill='currentColor' />
-                </div>
+                </Glass>
               {:else}
                 <Play class='size-6 opacity-0 transition-opacity group-hover:opacity-100' fill='currentColor' />
               {/if}
@@ -217,12 +228,12 @@
               <span class={cn('mr-auto text-muted-foreground', modern ? 'text-[11px] font-medium' : 'text-[9.6px]')}>{since(new Date(row.watchedAt))}</span>
               {#if row.source === 'local'}
                 {#if isFinished(row)}
-                  <Button size='xs' class={modern ? 'liquid-lens rounded-full px-3 h-7 border-0' : ''} on:click={() => row.source === 'local' && play(row, row.episode + 1, 0)}>Next episode</Button>
-                  <Button size='xs' variant='secondary' class={modern ? 'liquid-pill rounded-full px-3 h-7 border-0' : ''} on:click={() => row.source === 'local' && play(row, row.episode, 0)}>Play again</Button>
+                  <Button size='xs' class={modern ? 'rounded-full px-3 h-7' : ''} on:click={() => row.source === 'local' && play(row, row.episode + 1, 0)}>Next episode</Button>
+                  <Button size='xs' variant='secondary' class={modern ? 'rounded-full px-3 h-7' : ''} on:click={() => row.source === 'local' && play(row, row.episode, 0)}>Play again</Button>
                 {:else}
-                  <Button size='xs' class={modern ? 'liquid-lens rounded-full px-3 h-7 border-0' : ''} on:click={() => row.source === 'local' && play(row, row.episode, row.currentTime)}>Resume</Button>
+                  <Button size='xs' class={modern ? 'rounded-full px-3 h-7' : ''} on:click={() => row.source === 'local' && play(row, row.episode, row.currentTime)}>Resume</Button>
                 {/if}
-                <Button size='xs' variant='ghost' class={modern ? 'liquid-pill rounded-full size-7 p-0 hover:!bg-destructive/20 hover:text-destructive' : ''} aria-label='Remove from history' on:click={() => removeWatch(row.mediaId, row.episode)}>
+                <Button size='xs' variant='ghost' class={modern ? 'rounded-full size-7 p-0 hover:!bg-destructive/20 hover:text-destructive' : ''} aria-label='Remove from history' on:click={() => removeWatch(row.mediaId, row.episode)}>
                   <X class='size-3.5' />
                 </Button>
               {/if}
@@ -232,13 +243,13 @@
       {/each}
     {:else}
       {#if modern}
-        <div class='liquid-card rounded-3xl py-12 px-6 flex flex-col items-center gap-2.5 text-center'>
-          <div class='liquid-pill grid size-12 place-items-center rounded-2xl text-primary'>
+        <GlassCard class='rounded-3xl' contentClass='py-12 px-6 flex flex-col items-center gap-2.5 text-center'>
+          <Glass as='div' class='grid size-12 place-items-center rounded-2xl text-primary'>
             <Clock size={22} />
-          </div>
+          </Glass>
           <div class='text-sm font-bold'>{rows.length ? 'No matching history' : 'Nothing watched yet'}</div>
           <div class='text-xs text-muted-foreground max-w-xs'>{rows.length ? 'Try another search term to find episodes you watched.' : 'Episodes you watch will appear here with resume progress.'}</div>
-        </div>
+        </GlassCard>
       {:else}
         <p class='py-10 text-center text-sm text-muted-foreground'>{rows.length ? 'No history matches your search.' : 'Nothing watched yet.'}</p>
       {/if}

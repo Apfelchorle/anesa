@@ -18,6 +18,8 @@
   import { QueryCard, TraceCards } from '#lib/components/ui/cards'
   import { ComboBox } from '#lib/components/ui/combobox'
   import { Input, type FormInputEvent } from '#lib/components/ui/input'
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { client } from '#lib/modules/anilist'
   import { click, dragScroll } from '#lib/modules/navigate'
   import { settings } from '#lib/modules/settings'
@@ -391,8 +393,11 @@
   )}>
     <div class={cn(
       'mx-auto flex max-w-5xl flex-col gap-3',
-      modernSearch && 'liquid-dock rounded-[1.75rem] p-3.5 sm:p-4'
+      modernSearch && 'relative isolate rounded-[1.75rem] p-3.5 sm:p-4'
     )}>
+      {#if modernSearch}
+        <GlassBackdrop className='bg-popover/60' />
+      {/if}
       {#if !modernSearch}
         <div class='relative flex w-full min-w-0 items-center'>
           <Input
@@ -411,12 +416,14 @@
       {:else}
         <!-- Liquid Glass expanding optical search capsule -->
         <div class='flex w-full items-center justify-center'>
-          <div class={cn(
-            'search-bar liquid-pill group relative flex w-full items-center gap-3 rounded-full px-4',
-            searchFocused || inputText
-              ? 'h-13 max-w-4xl border-primary/50 bg-background/60 shadow-[0_12px_32px_-12px_var(--primary)] ring-2 ring-primary/20'
-              : 'h-12 max-w-2xl'
-          )}>
+          <Glass
+            material='clear'
+            class={cn(
+              'search-bar group flex w-full items-center gap-3 rounded-full px-4 transition-[height,max-width] duration-300',
+              searchFocused || inputText
+                ? 'h-13 max-w-4xl ring-2 ring-primary/30'
+                : 'h-12 max-w-2xl'
+            )}>
             <div class={cn(
               'grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-200',
               searchFocused ? 'bg-primary/20 text-primary' : 'text-muted-foreground'
@@ -455,18 +462,20 @@
                 Cancel
               </button>
             {/if}
-          </div>
+          </Glass>
         </div>
       {/if}
 
       <!-- Action row -->
       <div class='flex flex-wrap items-center gap-2 md:px-1'>
         {#if modernSearch}
-          <button
+          <Glass
+            as='button'
             type='button'
+            material={$settings.searchFiltersOpen || activeFilters ? 'tinted' : 'clear'}
             class={cn(
               'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold',
-              $settings.searchFiltersOpen || activeFilters ? 'liquid-chip text-foreground' : 'liquid-pill text-foreground/85'
+              $settings.searchFiltersOpen || activeFilters ? 'bg-primary/25 text-foreground' : 'text-foreground/85'
             )}
             aria-label={activeFilters ? `Filters, ${activeFilters} active` : 'Filters'}
             aria-expanded={$settings.searchFiltersOpen}
@@ -475,27 +484,29 @@
             <SlidersHorizontal size={13} />
             Filters
             {#if activeFilters}
-              <span class='liquid-lens grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold' aria-hidden='true'>{activeFilters}</span>
+              <Glass as='span' material='tinted' class='bg-primary text-primary-foreground grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold' aria-hidden='true'>{activeFilters}</Glass>
             {/if}
             <ChevronDown size={13} class={cn('search-chevron', $settings.searchFiltersOpen && 'rotate-180')} />
-          </button>
-          <button
+          </Glass>
+          <Glass
+            as='button'
             type='button'
-            class='liquid-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground/85'
+            class='inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground/85'
             aria-label='Search by image'
             on:click={() => fileInput?.click()}>
             <FileImage class='h-3.5 w-3.5' />
             Image
-          </button>
-          <button
+          </Glass>
+          <Glass
+            as='button'
             type='button'
             on:click={clear}
             disabled={empty(search) && !inputText && !trace}
-            class='liquid-pill animated-icon inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground/85 disabled:pointer-events-none disabled:opacity-40'
+            class='animated-icon inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-foreground/85 disabled:pointer-events-none disabled:opacity-40'
             aria-label='Clear filters'>
             <Trash class={cn('size-3.5', empty(search) && !inputText && !trace ? 'text-muted-foreground opacity-50' : 'text-sky-400')} />
             Clear
-          </button>
+          </Glass>
         {:else}
           <Button
             variant='outline'
@@ -546,32 +557,39 @@
         inert={!showFilters ? true : undefined}>
         <div class='overflow-hidden'>
           <div class='grid gap-2 pb-1 pt-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'>
-            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+              {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Genres</div>
               <ComboBox {groups} multiple={true} bind:value={search.genres} class='w-full' ariaLabel='Genres' />
             </div>
-            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+              {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Year</div>
               <ComboBox items={years} bind:value={search.years} class='w-full' ariaLabel='Year' />
             </div>
-            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+              {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Season</div>
               <ComboBox items={seasons} bind:value={search.seasons} class='w-full' ariaLabel='Season' />
             </div>
-            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+              {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Formats</div>
               <ComboBox items={formats} multiple={true} bind:value={search.formats} class='w-full' ariaLabel='Formats' />
             </div>
-            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+              {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Status</div>
               <ComboBox items={status} multiple={true} bind:value={search.status} class='w-full' ariaLabel='Status' />
             </div>
-            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+            <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+              {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
               <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>Sort</div>
               <ComboBox items={sort} bind:value={search.sort} class='w-full' placeholder='Accuracy' ariaLabel='Sort' />
             </div>
             {#if $viewer?.viewer?.id}
-              <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'liquid-card rounded-2xl' : 'panel')}>
+              <div class={cn('flex min-w-0 flex-col gap-1 p-2.5', modernSearch ? 'relative isolate rounded-2xl' : 'panel')}>
+                {#if modernSearch}<GlassBackdrop className='bg-popover/50' />{/if}
                 <div class='text-[11px] font-bold uppercase tracking-wide text-muted-foreground'>My List</div>
                 <ComboBox items={onlist} bind:value={search.onList} class='w-full' placeholder='List' ariaLabel='My list' />
               </div>
@@ -588,12 +606,13 @@
               type='button'
               class={cn(
                 modernSearch
-                  ? 'liquid-chip inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition-all hover:brightness-110'
+                  ? 'relative isolate inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition-all hover:brightness-110'
                   : cn(badgeVariants(), 'mx-0.5 my-0.5'),
                 'group text-nowrap capitalize'
               )}
               aria-label={`Remove ${item} filter`}
               use:click={() => remove(item)}>
+              {#if modernSearch}<GlassBackdrop className='bg-primary/20' />{/if}
               {item}
               <span class='ml-0 hidden w-0 opacity-0 transition-[width,margin,opacity,display] group-select:ml-2 group-select:block group-select:w-auto group-select:opacity-100 [transition-behavior:allow-discrete]'>
                 <X size={12} />
@@ -617,7 +636,8 @@
 
   {#if draggingImage}
     <div class='pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/55 p-6 backdrop-blur-sm' role='status' aria-live='polite'>
-      <div class='glass-strong flex w-full max-w-md flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-primary/50 px-8 py-10 text-center shadow-2xl'>
+      <div class='relative isolate flex w-full max-w-md flex-col items-center gap-3 overflow-hidden rounded-3xl border-2 border-dashed border-primary/50 px-8 py-10 text-center shadow-2xl'>
+        <GlassBackdrop className='bg-popover/70' />
         <div class='flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary'>
           <FileImage class='size-7' />
         </div>

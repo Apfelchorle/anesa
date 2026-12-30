@@ -5,6 +5,7 @@
   import type { SvelteMediaTimeRange } from 'svelte/elements'
 
   import { Button } from '#lib/components/ui/button'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { settings } from '#lib/modules/settings'
   import { cn, toTS } from '#lib/utils'
 
@@ -94,7 +95,8 @@
 </script>
 
 <div class='absolute top-5 left-5 z-10 w-72 pointer-events-auto'>
-  <div class={cn('overflow-hidden shadow-2xl', modern ? 'liquid-dock rounded-2xl' : 'rounded-xl border border-foreground/10 bg-background/70 backdrop-blur-xl')}>
+  <div class={cn('overflow-hidden shadow-2xl', modern ? 'relative isolate rounded-2xl' : 'rounded-xl border border-foreground/10 bg-background/70 backdrop-blur-xl')}>
+    {#if modern}<GlassBackdrop className='bg-popover/60' />{/if}
     <div class='flex items-center justify-between px-4 py-3 border-b border-foreground/10'>
       <h2 class='text-sm font-semibold tracking-wide text-foreground/90'>Stats for Nerds</h2>
       <Button variant='ghost' size='icon-sm' aria-label='Close stats' on:click={close}>

@@ -3,6 +3,7 @@
   import ChevronUp from '@lucide/svelte/icons/chevron-up'
   import Users from '@lucide/svelte/icons/users'
 
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
   import { settings } from '#lib/modules/settings'
   import { server } from '#lib/modules/torrent'
   import { cn, fastPrettyBits } from '#lib/utils'
@@ -16,7 +17,7 @@
 {#if !$settings.minimalPlayerUI}
   {#if modern}
     <div class={cn('absolute top-4 inset-x-0 flex justify-center pointer-events-none transition-[opacity,translate] duration-300', immersed && 'opacity-0 -translate-y-2')}>
-      <div class='liquid-dock rounded-full px-4 py-1.5 flex items-center gap-4 text-xs font-semibold tabular-nums text-foreground/95'>
+      <Glass as='div' class='rounded-full px-4 py-1.5 flex items-center gap-4 text-xs font-semibold tabular-nums text-foreground/95'>
         <div class='flex items-center gap-1.5'>
           <Users size={14} class='text-primary' />
           <span>{$torrentstats.peers.seeders}</span>
@@ -31,7 +32,7 @@
           <ChevronUp size={14} class='text-sky-400' />
           <span>{fastPrettyBits($torrentstats.speed.up * 8)}/s</span>
         </div>
-      </div>
+      </Glass>
     </div>
   {:else}
     <div class='absolute top-0 flex w-full pointer-events-none justify-center gap-4 pt-3 items-center font-bold text-lg transition-opacity gradient-to-bottom delay-150 text-shadow-lg' class:opacity-0={immersed}>

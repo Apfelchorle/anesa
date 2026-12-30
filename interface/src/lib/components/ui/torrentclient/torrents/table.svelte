@@ -18,6 +18,9 @@
   import { Trash } from '#lib/components/icons/animated'
   import { Button } from '#lib/components/ui/button'
   import * as Dialog from '#lib/components/ui/dialog'
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
+  import GlassCard from '#lib/components/ui/liquid-glass/GlassCard.svelte'
   import * as Table from '#lib/components/ui/table'
   import { client } from '#lib/modules/anilist'
   import { hidePlayerLoading, rememberPlayerOrigin, showPlayerLoading } from '#lib/modules/playerLoading'
@@ -175,42 +178,42 @@
 
 {#if modern}
   <div class='grid grid-cols-2 md:grid-cols-4 gap-3 pb-3'>
-    <div class='liquid-card rounded-2xl p-3.5 flex items-center gap-3'>
-      <div class='liquid-chip grid size-9 shrink-0 place-items-center rounded-xl text-primary'>
+    <GlassCard class='rounded-2xl' contentClass='p-3.5 flex items-center gap-3'>
+      <Glass as='div' material='tinted' class='bg-primary/20 grid size-9 shrink-0 place-items-center rounded-xl text-primary'>
         <Activity size={17} />
-      </div>
+      </Glass>
       <div class='min-w-0'>
         <div class='text-[11px] font-bold uppercase tracking-wider text-muted-foreground'>Active</div>
         <div class='text-lg font-bold tabular-nums leading-tight'>{$torrents.length}</div>
       </div>
-    </div>
-    <div class='liquid-card rounded-2xl p-3.5 flex items-center gap-3'>
-      <div class='grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-emerald-400'>
+    </GlassCard>
+    <GlassCard class='rounded-2xl' contentClass='p-3.5 flex items-center gap-3'>
+      <Glass as='div' material='tinted' class='bg-emerald-500/20 grid size-9 shrink-0 place-items-center rounded-xl text-emerald-400'>
         <ArrowDown size={17} />
-      </div>
+      </Glass>
       <div class='min-w-0'>
         <div class='text-[11px] font-bold uppercase tracking-wider text-muted-foreground'>Download</div>
         <div class='text-lg font-bold tabular-nums leading-tight truncate'>{fastPrettyBits(totalDown * 8)}/s</div>
       </div>
-    </div>
-    <div class='liquid-card rounded-2xl p-3.5 flex items-center gap-3'>
-      <div class='grid size-9 shrink-0 place-items-center rounded-xl bg-sky-500/15 border border-sky-400/25 text-sky-400'>
+    </GlassCard>
+    <GlassCard class='rounded-2xl' contentClass='p-3.5 flex items-center gap-3'>
+      <Glass as='div' material='tinted' class='bg-sky-500/20 grid size-9 shrink-0 place-items-center rounded-xl text-sky-400'>
         <ArrowUp size={17} />
-      </div>
+      </Glass>
       <div class='min-w-0'>
         <div class='text-[11px] font-bold uppercase tracking-wider text-muted-foreground'>Upload</div>
         <div class='text-lg font-bold tabular-nums leading-tight truncate'>{fastPrettyBits(totalUp * 8)}/s</div>
       </div>
-    </div>
-    <div class='liquid-card rounded-2xl p-3.5 flex items-center gap-3'>
-      <div class='grid size-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 border border-violet-400/25 text-violet-400'>
+    </GlassCard>
+    <GlassCard class='rounded-2xl' contentClass='p-3.5 flex items-center gap-3'>
+      <Glass as='div' material='tinted' class='bg-violet-500/20 grid size-9 shrink-0 place-items-center rounded-xl text-violet-400'>
         <Users size={17} />
-      </div>
+      </Glass>
       <div class='min-w-0'>
         <div class='text-[11px] font-bold uppercase tracking-wider text-muted-foreground'>Peers</div>
         <div class='text-lg font-bold tabular-nums leading-tight'>{totalPeers}</div>
       </div>
-    </div>
+    </GlassCard>
   </div>
 {/if}
 
@@ -218,7 +221,7 @@
   {#if modern}
     <div class='flex items-center gap-2'>
       {#if selectedCount}
-        <span class='liquid-chip rounded-full px-3 py-1 text-xs font-semibold tabular-nums'>{selectedCount} selected</span>
+        <Glass as='span' material='tinted' class='bg-primary/20 rounded-full px-3 py-1 text-xs font-semibold tabular-nums'>{selectedCount} selected</Glass>
       {:else}
         <span class='text-xs text-muted-foreground'>Click any row to open it in the player.</span>
       {/if}
@@ -229,7 +232,7 @@
       <Button
         variant='destructive'
         size={modern ? 'sm' : 'icon'}
-        class={cn('border-0 animated-icon', modern && 'liquid-pill rounded-full h-9 px-3.5 gap-1.5 font-semibold disabled:opacity-40 hover:!bg-destructive/30 hover:text-destructive')}
+        class={cn('border-0 animated-icon', modern && 'rounded-full h-9 px-3.5 gap-1.5 font-semibold disabled:opacity-40 hover:!bg-destructive/30 hover:text-destructive')}
         aria-label='Remove selected background downloads'
         builders={[builder]}
         disabled={!$someRowsSelected}>
@@ -239,7 +242,7 @@
         {/if}
       </Button>
     </Dialog.Trigger>
-    <Dialog.Content class={cn('max-w-5xl flex flex-col !w-auto', modern && 'liquid-dock rounded-3xl')}>
+    <Dialog.Content class={cn('max-w-5xl flex flex-col !w-auto', modern && 'rounded-3xl')}>
       <Dialog.Header>
         <Dialog.Title>Remove from background downloads?</Dialog.Title>
         <Dialog.Description>
@@ -265,7 +268,8 @@
   </Dialog.Root>
 </div>
 
-<div class={cn('size-full overflow-clip contain-strict', modern ? 'liquid-card rounded-3xl' : 'rounded-md border')}>
+<div class={cn('size-full overflow-clip contain-strict', modern ? 'relative isolate rounded-3xl' : 'rounded-md border')}>
+  {#if modern}<GlassBackdrop className='bg-card/60' />{/if}
   <Table.Root {...$tableAttrs} class='max-h-full'>
     <Table.Header class='px-5'>
       {#each $headerRows as headerRow, i (i)}
@@ -316,9 +320,9 @@
           <Table.Cell colspan={columns.length} class='h-60 text-center'>
             <div class='flex flex-col items-center gap-3 text-muted-foreground'>
               {#if modern}
-                <div class='liquid-pill grid size-12 place-items-center rounded-2xl text-primary'>
+                <Glass as='div' class='grid size-12 place-items-center rounded-2xl text-primary'>
                   <Download size={22} />
-                </div>
+                </Glass>
                 <div class='text-sm font-semibold text-foreground'>No active downloads</div>
                 <div class='text-xs text-muted-foreground max-w-xs'>Active background torrents will appear here with live progress and transfer speeds.</div>
               {:else}

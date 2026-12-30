@@ -37,7 +37,7 @@ export {
 }
 
 export const sheetVariants = tv({
-  base: 'glass-strong absolute z-50 gap-4 p-6 text-popover-foreground',
+  base: 'isolate absolute z-50 gap-4 p-6 text-popover-foreground',
   variants: {
     side: {
       top: 'inset-x-0 top-0 border-b',

@@ -3,6 +3,8 @@
   import { backIn, backOut } from 'svelte/easing'
   import { fly } from 'svelte/transition'
 
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
+
   /** True while the dragged miniplayer is over the target. */
   export let armed = false
   /** The visible drop circle, used by the parent for hit testing. */
@@ -13,7 +15,8 @@
   <div class='drop-target' class:armed bind:this={target}>
     <span class='ripple' />
     <span class='ripple delayed' />
-    <div class='blob glass-strong'>
+    <div class='blob isolate'>
+      <GlassBackdrop />
       <Trash size={28} />
     </div>
   </div>
@@ -40,6 +43,7 @@
 
   .blob {
     position: relative;
+    isolation: isolate;
     display: grid;
     place-items: center;
     width: 100%;

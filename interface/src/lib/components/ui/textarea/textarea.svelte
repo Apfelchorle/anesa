@@ -18,7 +18,7 @@
 
 <textarea
   class={cn(
-    'glass-inset placeholder:text-muted-foreground flex min-h-[60px] w-full rounded-xl px-3 py-2 text-sm transition-[border-color,box-shadow,background-color] duration-200 focus-visible:border-ring/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50',
+    'border border-foreground/10 bg-foreground/[0.04] placeholder:text-muted-foreground flex min-h-[60px] w-full rounded-xl px-3 py-2 text-sm transition-[border-color,box-shadow,background-color] duration-200 focus-visible:border-ring/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50',
     className
   )}
   bind:value

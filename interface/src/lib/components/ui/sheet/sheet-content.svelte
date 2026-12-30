@@ -6,6 +6,7 @@
 
   import { SheetOverlay, SheetPortal, type Side, sheetTransitions, sheetVariants } from './index.js'
 
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { cn } from '#lib/utils'
 
   let className: string | undefined = undefined
@@ -24,7 +25,8 @@
     class={cn(sheetVariants({ side }), className)}
     {...$$restProps}
   >
-    <slot />
+    <GlassBackdrop className='bg-popover/80' />
+    <div class='relative z-[1] contents'><slot /></div>
     <SheetClose
       class='ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none'
     >

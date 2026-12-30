@@ -6,6 +6,7 @@
 
   import Volume2 from '#lib/components/icons/Volume2.svelte'
   import { Button } from '#lib/components/ui/button'
+  import GlassBackdrop from '#lib/components/ui/liquid-glass/GlassBackdrop.svelte'
   import { keywrap } from '#lib/modules/navigate'
   import { settings } from '#lib/modules/settings'
   import { clamp, cn } from '#lib/utils'
@@ -45,9 +46,10 @@
 
 <div class={cn(
   'hidden sm:flex flex-row items-center group/volume',
-  modern ? 'liquid-pill rounded-full h-11 pr-3 gap-1' : 'size-full gap-2'
+  modern ? 'relative isolate rounded-full h-11 pr-3 gap-1' : 'size-full gap-2'
 )}>
-  <Button class={cn('p-3', modern ? 'size-10 liquid-control-btn' : 'w-12 h-12')} variant='ghost' aria-label={muted ? 'Unmute' : 'Mute'} on:click={mute} on:keydown={keywrap(mute)}>
+  {#if modern}<GlassBackdrop />{/if}
+  <Button class={cn('p-3', modern ? 'size-10' : 'w-12 h-12')} variant='ghost' aria-label={muted ? 'Unmute' : 'Mute'} on:click={mute} on:keydown={keywrap(mute)}>
     {#if muted}
       <VolumeOff size={modern ? '20px' : '24px'} fill='currentColor' />
     {:else if volume === 0}

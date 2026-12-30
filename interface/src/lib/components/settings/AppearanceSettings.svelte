@@ -12,6 +12,9 @@
   import type { DesignMode, TabDesignKey } from '#lib/modules/settings/defaults'
 
   import SettingCard from '#lib/components/SettingCard.svelte'
+  import Glass from '#lib/components/ui/liquid-glass/Glass.svelte'
+  import GlassCard from '#lib/components/ui/liquid-glass/GlassCard.svelte'
+  import GlassTabs from '#lib/components/ui/liquid-glass/GlassTabs.svelte'
   import TabToggle from '#lib/components/TabToggle.svelte'
   import { Button } from '#lib/components/ui/button'
   import { SingleCombo } from '#lib/components/ui/combobox'
@@ -195,19 +198,22 @@
 <SettingCard class='md:flex-col md:items-start gap-4' title='Interface Design Setup' description='Choose between Modern (Liquid Glass redesign) and Classic (Hayase original design) for each tab, or switch everything at once.'>
   <div class='flex flex-wrap items-center justify-between gap-3 w-full'>
     <div class='flex items-center gap-2'>
-      <span class={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
-        allModern ? 'liquid-chip text-foreground' : allClassic ? 'border border-border bg-muted text-muted-foreground' : 'border border-primary/30 bg-primary/10 text-primary'
-      )}>
+      <Glass
+        surface='frosted'
+        look={{ amount: 0.35, adaptive: true }}
+        class={cn(
+          'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
+          allModern ? 'text-foreground' : allClassic ? 'text-muted-foreground' : 'bg-primary/20 text-primary'
+        )}>
         <Sparkles size={12} />
         {allModern ? 'All Modern' : allClassic ? 'All Classic' : 'Custom Mix'}
-      </span>
+      </Glass>
     </div>
     <div class='flex flex-wrap items-center gap-2'>
       <Button
         size='sm'
         variant={allModern ? 'default' : 'outline'}
-        class={cn('rounded-full gap-1.5', allModern && 'liquid-lens')}
+        class='gap-1.5'
         on:click={() => setAllDesigns('modern')}>
         <Sparkles size={14} />
         Set all to Modern
@@ -224,43 +230,24 @@
   <div class='grid w-full gap-2.5 sm:grid-cols-2'>
     {#each designItems as item (item.key)}
       {@const currentMode = getDesign(item.key)}
-      <div class='liquid-card flex flex-col justify-between gap-3 rounded-2xl p-3.5'>
+      <GlassCard class='rounded-2xl' contentClass='flex flex-col justify-between gap-3 p-3.5 h-full'>
         <div class='flex items-start gap-2.5'>
-          <div class='grid size-8 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary'>
+          <Glass surface='frosted' look={{ amount: 0.3, adaptive: true }} class='grid size-8 shrink-0 place-items-center rounded-xl text-primary'>
             <svelte:component this={item.icon} size={16} />
-          </div>
+          </Glass>
           <div class='min-w-0'>
             <div class='text-sm font-bold leading-tight'>{item.label}</div>
             <div class='mt-0.5 text-xs text-muted-foreground leading-snug'>{item.description}</div>
           </div>
         </div>
-        <div class='grid grid-cols-2 gap-1 rounded-full border border-border/60 bg-background/40 p-1' role='group' aria-label={`${item.label} design`}>
-          <button
-            type='button'
-            class={cn(
-              'rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200',
-              currentMode === 'modern'
-                ? 'liquid-lens shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-            aria-pressed={currentMode === 'modern'}
-            on:click={() => setDesign(item.key, 'modern')}>
-            Modern
-          </button>
-          <button
-            type='button'
-            class={cn(
-              'rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200',
-              currentMode === 'classic'
-                ? 'bg-secondary text-secondary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-            aria-pressed={currentMode === 'classic'}
-            on:click={() => setDesign(item.key, 'classic')}>
-            Classic
-          </button>
-        </div>
-      </div>
+        <GlassTabs
+          options={[{ value: 'modern', label: 'Modern' }, { value: 'classic', label: 'Classic' }]}
+          value={currentMode}
+          onValueChange={(mode) => setDesign(item.key, mode as DesignMode)}
+          ariaLabel={`${item.label} design`}
+          size='sm'
+          className='w-full' />
+      </GlassCard>
     {/each}
   </div>
 </SettingCard>
@@ -316,7 +303,7 @@
     <div class='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 w-full'>
       {#each customVarDefs as def (def.key)}
         <div class='flex items-center gap-2 text-sm text-muted-foreground'>
-          <Input type='color' aria-label={`${def.label} color`} bind:value={$settings.customThemeColors[def.key]} class='size-8 shrink-0 cursor-pointer border-0 p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-lg' />
+          <Input type='color' aria-label={`${def.label} color`} bind:value={$settings.customThemeColors[def.key]} class='size-8 shrink-0 cursor-pointer border-0 p-0 [&_input::-webkit-color-swatch-wrapper]:p-0 [&_input::-webkit-color-swatch]:border-none [&_input::-webkit-color-swatch]:rounded-lg' />
           <span>{def.label}</span>
         </div>
       {/each}
