@@ -25,6 +25,8 @@
     's4.anilist.co': true,
     'hayase.ani.zip': true,
     'api.animethemes.moe': true,
+    'rs.animethemes.moe': true,
+    'graphql.animethemes.moe': true,
     'api.aniskip.com': true,
     'api.trace.moe': true,
     'api.myanimelist.net': true,

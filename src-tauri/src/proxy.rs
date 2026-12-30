@@ -33,6 +33,9 @@ const ALLOWED_PROXY_HOSTS: &[&str] = &[
     "s4.anilist.co",
     "hayase.ani.zip",
     "api.animethemes.moe",
+    // GraphQL answers the WebView preflight with a redirect, which CORS forbids.
+    "rs.animethemes.moe",
+    "graphql.animethemes.moe",
     "api.aniskip.com",
     "api.trace.moe",
     "api.myanimelist.net",
