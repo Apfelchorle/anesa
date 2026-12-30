@@ -22,7 +22,7 @@
     cardClass?: string
   }
 
-  export let surface: $$Props['surface'] = 'liquid'
+  export let surface: $$Props['surface'] = undefined
   export let material: $$Props['material'] = 'clear'
   export let tintAmount: $$Props['tintAmount'] = 'default'
   export let tintColor: $$Props['tintColor'] = undefined
@@ -50,7 +50,7 @@
 <div class={cn('relative isolate', !active && 'border border-border bg-card', className)} {...$$restProps}>
   {#if active}
     <div
-      class='pointer-events-none absolute inset-0'
+      class='pointer-events-none absolute inset-0 rounded-[inherit]'
       aria-hidden='true'
       data-glass-skip
       use:react={{ element: glassCard, target: 'div', attrs: {} }} />
