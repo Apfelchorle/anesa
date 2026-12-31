@@ -44,6 +44,7 @@
   import Volume from './volume.svelte'
 
   import type { ResolvedFile } from './resolver'
+  import type { Track } from '../../../../app'
   import type { TorrentFile } from 'native'
   import type { SvelteMediaTimeRange } from 'svelte/elements'
 
@@ -157,6 +158,39 @@
   let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'src'> | undefined
   $: if (video) video.defaultPlaybackRate = $playbackRateStore
   let wrapper: HTMLDivElement
+
+  let audioTracks: Track[] = []
+  let videoTracks: Track[] = []
+  function syncTracks () {
+    audioTracks = [...video?.audioTracks ?? []]
+    videoTracks = [...video?.videoTracks ?? []]
+  }
+  function observeTracks (node: HTMLVideoElement) {
+    const update = () => {
+      audioTracks = [...node.audioTracks ?? []]
+      videoTracks = [...node.videoTracks ?? []]
+    }
+    const audio = node.audioTracks as unknown as EventTarget | undefined
+    const videos = node.videoTracks as unknown as EventTarget | undefined
+    const listen = (target: EventTarget | undefined, method: 'addEventListener' | 'removeEventListener') => {
+      target?.[method]('addtrack', update)
+      target?.[method]('removetrack', update)
+      target?.[method]('change', update)
+    }
+    update()
+    node.addEventListener('loadedmetadata', update)
+    node.addEventListener('loadeddata', update)
+    listen(audio, 'addEventListener')
+    listen(videos, 'addEventListener')
+    return {
+      destroy () {
+        node.removeEventListener('loadedmetadata', update)
+        node.removeEventListener('loadeddata', update)
+        listen(audio, 'removeEventListener')
+        listen(videos, 'removeEventListener')
+      }
+    }
+  }
 
   let canvasSource: CanvasImageSource
   function setSource (video: HTMLVideoElement) {
@@ -932,6 +966,7 @@
         on:dblclick={fullscreen}
         on:loadeddata={checkAudio}
         on:loadedmetadata={loadAnimeProgress}
+        on:tracks={syncTracks}
         on:timeupdate={checkSkippableChapters}
         on:timeupdate={checkCompletion}
         on:loadedmetadata={autoPlay}
@@ -947,6 +982,7 @@
   {:else}
     <video class='size-full touch-none' preload={isMiniplayer ? 'auto' : 'metadata'} class:cursor-none={immersed} class:cursor-pointer={isMiniplayer} class:object-cover={fitWidth} class:opacity-0={!!activeCanvas || seeking || pictureInPictureElement} class:absolute={!!activeCanvas} class:top-0={!!activeCanvas}
       use:setSource
+      use:observeTracks
       use:setPipVideo={{ subtitles, canvas: activeCanvas }}
       use:createDeband={debandEnabled}
       use:createUpscale={{ mode: $settings.playerUpscale, onState: handleUpscaleState }}
@@ -1002,7 +1038,7 @@
         <StatsForNerds {subtitleDelay} {currentTime} {safeduration} {readyState} volume={$volume} {video} {buffered} {videoWidth} {videoHeight} close={() => { showStats = false }} />
       {/if}
       {#if $settings.minimalPlayerUI || (SUPPORTS.isMobile && !SUPPORTS.isAndroidTV)}
-        <Options {wrapper} bind:open bind:openPath {video} {seekTo} screenshot={ss} {selectAudio} {selectVideo} {fullscreen} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay
+        <Options {wrapper} bind:open bind:openPath {audioTracks} {videoTracks} {seekTo} screenshot={ss} {selectAudio} {selectVideo} {fullscreen} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay
           class='inline-flex p-3 size-12 absolute z-[1] top-4 right-4 bg-background/20 pointer-events-auto transition-opacity desktop:select:opacity-100 {immersed && 'opacity-0'} {!pointerMoveTimeout && 'delay-150'}' />
       {/if}
       {#if fastForwarding}
@@ -1090,7 +1126,7 @@
                 x{playbackRate?.toFixed(1)}
               </Button>
             {/if}
-            <Options {fullscreen} {wrapper} screenshot={ss} {seekTo} bind:open bind:openPath {video} {selectAudio} {selectVideo} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay />
+            <Options {fullscreen} {wrapper} screenshot={ss} {seekTo} bind:open bind:openPath {audioTracks} {videoTracks} {selectAudio} {selectVideo} chapters={$chapters} {subtitles} {videoFiles} {selectFile} {pip} bind:playbackRate={$playbackRateStore} bind:subtitleDelay />
             {#if $w2globby}
               <Button class='p-3 size-12 relative shrink-0 animated-icon' variant='ghost' aria-label='Toggle watch together chat' aria-pressed={chatOpen} on:click={() => { chatOpen = !chatOpen }} on:keydown={keywrap(() => { chatOpen = !chatOpen })}>
                 <Messages size={24} />

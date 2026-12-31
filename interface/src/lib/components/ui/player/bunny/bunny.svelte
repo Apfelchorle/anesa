@@ -58,6 +58,7 @@
   const dispatch = createEventDispatcher<{
     loadeddata: undefined
     loadedmetadata: undefined
+    tracks: undefined
     timeupdate: undefined
     fallback: Error
     click: MouseEvent
@@ -106,6 +107,7 @@
     selectedVideoId = video.find(track => track.selected)?.id ?? ''
     audioTracks = audio.map(info => makeTrack(info, 'audio'))
     videoTracks = video.map(info => makeTrack(info, 'video'))
+    dispatch('tracks')
   }
 
   async function load (source = src) {

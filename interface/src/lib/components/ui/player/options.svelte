@@ -11,6 +11,7 @@
   import type PictureInPicture from './pip'
   import type { ResolvedFile } from './resolver'
   import type Subtitles from './subtitles'
+  import type { Track } from '../../../../app'
   import type { Writable } from 'simple-store-svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 
@@ -24,7 +25,8 @@
 
   export let wrapper: HTMLDivElement
 
-  export let video: Pick<HTMLMediaElement, 'audioTracks' | 'videoTracks'> | undefined
+  export let audioTracks: Track[] = []
+  export let videoTracks: Track[] = []
 
   export let selectAudio: (id: string) => void
   export let selectVideo: (id: string) => void
@@ -114,11 +116,11 @@
         </Keybinds>
       {:else}
         <Tree.Root bind:state={treeState}>
-          {#if video?.audioTracks?.length}
+          {#if audioTracks.length}
             <Tree.Item>
               <span slot='trigger'>Audio</span>
               <Tree.Sub>
-                {#each Object.entries(normalizeTracks(video?.audioTracks ?? [])) as [lang, tracks] (lang)}
+                {#each Object.entries(normalizeTracks(audioTracks)) as [lang, tracks] (lang)}
                   <Tree.Item>
                     <span slot='trigger' class='capitalize'>{lang}</span>
                     <Tree.Sub>
@@ -133,11 +135,11 @@
               </Tree.Sub>
             </Tree.Item>
           {/if}
-          {#if video?.videoTracks?.length}
+          {#if videoTracks.length}
             <Tree.Item>
               <span slot='trigger'>Video</span>
               <Tree.Sub>
-                {#each Object.entries(normalizeTracks(video?.videoTracks ?? [])) as [lang, tracks] (lang)}
+                {#each Object.entries(normalizeTracks(videoTracks)) as [lang, tracks] (lang)}
                   <Tree.Item>
                     <span slot='trigger' class='capitalize'>{lang}</span>
                     <Tree.Sub>

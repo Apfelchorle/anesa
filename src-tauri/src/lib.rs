@@ -164,7 +164,7 @@ pub fn run() {
 
             // Create the main window in Rust so we can install a strict navigation guard.
             let app_handle = app.handle().clone();
-            let window =
+            let builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("Anesa")
                     .inner_size(1600.0, 900.0)
@@ -186,8 +186,17 @@ pub fn run() {
                             log::warn!("Blocked webview navigation to {url}");
                         }
                         false
-                    })
-                    .build()?;
+                    });
+
+            // WebView2 (Chromium) hides HTMLMediaElement.audioTracks/videoTracks
+            // behind the AudioVideoTracks feature, unlike WebKit. Enable it so the
+            // player menu can list and switch tracks, and keep wry's defaults.
+            #[cfg(target_os = "windows")]
+            let builder = builder.additional_browser_args(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-blink-features=AudioVideoTracks",
+            );
+
+            let window = builder.build()?;
 
             // Hide-to-tray behavior on close request.
             let app_handle = app.handle().clone();
