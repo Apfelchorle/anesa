@@ -36,6 +36,8 @@
 
   // an empty box folds away once it is left
   function handleFocusOut (event: FocusEvent) {
+    // opening removes the focused button, which also fires this. only the box may fold it
+    if (!(event.target instanceof HTMLInputElement)) return
     if (!query.trim() && !field.contains(event.relatedTarget as Node | null)) expanded = false
   }
 

@@ -237,7 +237,6 @@
   }
 
   .miniplayer {
-    will-change: transform;
     transform: translate3d(
       clamp(
         calc(var(--padding-left, -100vi + 100%)),
