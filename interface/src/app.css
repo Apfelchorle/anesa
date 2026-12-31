@@ -772,14 +772,51 @@ body:has(.custom-fullscreen)> :not(:has(.custom-fullscreen), .custom-fullscreen)
 
 @media (hover: hover) and (pointer: fine) {
   .press-feedback:hover:not(:disabled) {
-    translate: 0 -1px;
-    scale: 1.012;
     filter: brightness(1.08);
   }
+}
 
-  .press-feedback:active:not(:disabled) {
-    translate: 0 0;
-    scale: 0.96;
+/* buttons swell on hover and grow when pressed. the two axes spring at their own pace, which gives the wobble */
+@property --swell-x {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --swell-y {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not(.legacy-ui) .press-feedback:not(:disabled, .underline-offset-4) {
+    --spring-x: linear(0.000, 0.069, 0.240, 0.462, 0.692, 0.897, 1.058, 1.166, 1.222, 1.233, 1.210, 1.167, 1.114, 1.061, 1.015, 0.980, 0.957, 0.947, 0.946, 0.953, 0.964, 0.976, 0.988, 0.999, 1.006, 1.011, 1.013, 1.012, 1.011, 1.008, 1.005, 1.002, 1);
+    --spring-y: linear(0.000, 0.104, 0.357, 0.665, 0.953, 1.169, 1.291, 1.320, 1.278, 1.193, 1.094, 1.004, 0.938, 0.904, 0.898, 0.914, 0.942, 0.974, 1.002, 1.022, 1.032, 1.032, 1.027, 1.017, 1.007, 0.998, 0.992, 0.990, 0.990, 0.992, 0.995, 0.998, 1);
+
+    scale: var(--swell-x) var(--swell-y);
+    transition:
+      --swell-x 742ms var(--spring-x),
+      --swell-y 1299ms var(--spring-y),
+      background-color 180ms,
+      border-color 180ms,
+      color 180ms,
+      box-shadow 180ms,
+      filter 180ms,
+      opacity 150ms,
+      translate 180ms,
+      transform 180ms;
+  }
+
+  /* --swell-room keeps wide buttons from growing more than 6px a side */
+  :root:not(.legacy-ui) .press-feedback:hover:not(:disabled, .underline-offset-4) {
+    --swell-x: min(1.04, 1 + var(--swell-room, 1));
+    --swell-y: 1.04;
+  }
+
+  :root:not(.legacy-ui) .press-feedback:active:not(:disabled, .underline-offset-4) {
+    --swell-x: min(1.08, 1 + var(--swell-room, 1));
+    --swell-y: 1.08;
   }
 }
 

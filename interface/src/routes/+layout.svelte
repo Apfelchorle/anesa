@@ -76,13 +76,20 @@
   // once again, iOS at its finest
   document.body.style.webkitUserSelect = 'none'
   document.body.style.userSelect = 'none'
+
+  // how much a hovered button may grow, see --swell-room in app.css
+  function measureSwell ({ target }: PointerEvent) {
+    if (!(target instanceof Element)) return
+    const button = target.closest<HTMLElement>('.press-feedback')
+    if (button?.offsetWidth) button.style.setProperty('--swell-room', String(12 / button.offsetWidth))
+  }
 </script>
 
 <svelte:head>
   <meta name='viewport' content='width={scale <= 1 ? 'device-width' : 1}, initial-scale={scale}, minimum-scale={scale}, maximum-scale={scale}, user-scalable=no, viewport-fit=cover' />
 </svelte:head>
 
-<svelte:document bind:fullscreenElement />
+<svelte:document bind:fullscreenElement on:pointerover={measureSwell} />
 
 <div class={cn('size-full flex flex-col bg-background relative overflow-clip')} id='root' data-input={$inputType} on:contextmenu|preventDefault>
   <ProgressBar zIndex={100} {displayThresholdMs} />
