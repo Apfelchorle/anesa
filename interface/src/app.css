@@ -100,6 +100,13 @@
 
 /* Registered as a utility so variants such as data-[state=active]:text-contrast
    still get generated under Tailwind v4. */
+/* Registered as a utility so variants such as desktop:select:paused-show
+   still get generated under Tailwind v4. */
+@utility paused-show {
+  --padding-right: unset !important;
+  --padding-left: unset !important;
+}
+
 @utility text-contrast {
   --accessible-color: calc(((((var(--red) * 299) + (var(--green) * 587) + (var(--blue) * 114)) / 1000) - 128) * -1000);
 
