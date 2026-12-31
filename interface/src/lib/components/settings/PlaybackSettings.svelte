@@ -6,7 +6,6 @@
   import { Switch } from '#lib/components/ui/switch'
   import native from '#lib/modules/native'
   import { settings, languageCodes, playerUpscales, SUPPORTS } from '#lib/modules/settings'
-  import { dev } from '$app/env'
 
   const spinnerPositions = { below: 'Below', above: 'Above', left: 'Left', right: 'Right' }
 
@@ -26,11 +25,9 @@
 </SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Player Behavior</div>
-{#if (SUPPORTS.isAndroidTV && SUPPORTS.isUnderPowered) || dev}
-  <SettingCard let:id title='Use Custom Video Player' description='Enables the custom video player. This allows you to switch audio and video tracks and has better codec support, at the cost of higher CPU usage.'>
-    <Switch {id} bind:checked={$settings.playerCustom} />
-  </SettingCard>
-{/if}
+<SettingCard let:id title='Use Custom Video Player' description='Enables the custom video player. This allows you to switch audio and video tracks and has better codec support, at the cost of higher CPU usage.'>
+  <Switch {id} bind:checked={$settings.playerCustom} />
+</SettingCard>
 <SettingCard let:id title='Auto-Play Next Episode' description='Automatically starts playing next episode when a video ends.'>
   <Switch {id} bind:checked={$settings.playerAutoplay} />
 </SettingCard>

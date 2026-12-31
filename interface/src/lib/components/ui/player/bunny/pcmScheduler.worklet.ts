@@ -124,7 +124,7 @@ class PcmScheduler extends AudioWorkletProcessor {
     this._anchorMedia = this._currentMedia()
     this._emitted = 0
     if (this._mode === 'direct' && next !== 1) this._ana = this._readAbs
-    if (this._mode === 'wsola' && next === 1) this._readAbs = this._ana
+    if (this._mode === 'wsola' && next === 1) this._readAbs = Math.round(this._ana)
     this._step = next
     this._mode = next === 1 ? 'direct' : 'wsola'
   }
@@ -195,8 +195,11 @@ class PcmScheduler extends AudioWorkletProcessor {
 
   _synthesize (channels: number) {
     const searchLength = FRAME_SIZE + 2 * TOLERANCE
-    const searchStart = this._ana - TOLERANCE
-    if (this._received < this._ana + TOLERANCE + FRAME_SIZE) return false
+    // _ana advances by a fraction of a frame at most rates. Read from a whole
+    // sample: a fractional index truncates and leaves gaps at chunk edges.
+    const ana = Math.round(this._ana)
+    const searchStart = ana - TOLERANCE
+    if (this._received < ana + TOLERANCE + FRAME_SIZE) return false
 
     const search = this._readRange(searchStart, searchLength, channels)
     if (!search) return false
