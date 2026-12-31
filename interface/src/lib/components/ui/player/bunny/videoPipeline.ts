@@ -72,7 +72,8 @@ export default class VideoPipeline extends TypedEventTarget<VideoPipelineEventMa
   constructor (canvas: HTMLCanvasElement, getClock: () => number) {
     super()
     this.canvas = canvas
-    this._context = canvas.getContext('2d', { alpha: false, desynchronized: true }) ?? undefined
+    // not desynchronized: such a canvas can stay black in the miniplayer until it's moved
+    this._context = canvas.getContext('2d', { alpha: false }) ?? undefined
     this._getClock = getClock
   }
 
