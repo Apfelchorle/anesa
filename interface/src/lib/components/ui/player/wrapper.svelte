@@ -252,6 +252,18 @@
     );
   }
 
+  /* WebView2 can leave the video canvas black here until something makes it recomposite,
+     such as a drag or a page with a backdrop blur. keep a blur too faint to see over it */
+  .miniplayer::after {
+    content: '';
+    position: absolute;
+    inset: 0 1rem;
+    border-radius: 0.5rem;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(0.1px);
+    backdrop-filter: blur(0.1px);
+  }
+
   /* the miniplayer melts toward the trash while it is over it */
   .miniplayer > :global(*) {
     transition: scale 450ms cubic-bezier(0.34, 1.8, 0.5, 1), opacity 200ms, border-radius 300ms;
