@@ -92,6 +92,9 @@ function detectCJKLanguage (str: string) {
 
 // auto translated tracks are numbered from here, above embedded (< 1000) and external (< 2000) ones
 const SYNTHETIC_TRACK = 2000
+// a torrent which only just started can't serve the track list yet, so it's asked for again for 2 minutes
+const TRACK_RETRIES = 24
+const TRACK_RETRY_DELAY = 5000
 // ASS event lines have this many commas before the text, in a streamed chunk and in a file
 const CHUNK_COMMAS = 8
 const FILE_COMMAS = 9
@@ -166,6 +169,8 @@ export default class Subtitles {
 
   _tracks = writable<Record<number | string, { events: Map<string, { text: string, time: number, duration: number }>, meta: SubtitleTrack }>>({})
   _autoSelected = false
+  _adopted: number | undefined
+  _retryTimer: ReturnType<typeof setTimeout> | undefined
 
   synthetic = new Map<number, SyntheticTrack>()
   audioLanguage = normalizeLanguage(this.set.audioLanguage)
@@ -227,15 +232,35 @@ export default class Subtitles {
       }
     }
 
-    const tracks = native.tracks(this.selected.hash, this.selected.id).then(async tracklist => {
+    const loadTracks = async (attempt = 0): Promise<void> => {
+      const tracklist = await native.tracks(this.selected.hash, this.selected.id)
+      if (this._destroyed) return
+      if (!tracklist.length) {
+        if (attempt < TRACK_RETRIES) this._retryTimer = setTimeout(() => { loadTracks(attempt + 1).catch(console.error) }, TRACK_RETRY_DELAY)
+        if (attempt) return
+      }
+
       for (const track of tracklist) {
         const newtrack = this.track(track.number)
+        // cues which arrived before the metadata were assumed to be ASS
+        const early = !newtrack.meta.header
         if (track.header?.startsWith('[Script Info]')) track.type = 'ass'
         track.header ??= defaultHeader
         newtrack.meta = track
+        if (early && track.type !== 'ass') {
+          let index = 0
+          for (const [key, event] of newtrack.events) newtrack.events.set(key, this.constructSub(event, true, index++))
+        }
       }
+      this._tracks.set(this._tracks.value)
+      // the fonts come from the same metadata, so they were missed too
+      if (attempt) loadAttachments()
       await this.initSubtitleRenderer()
       this.scheduleDetection()
+
+      // on a late load, only redraw a track which was picked in the meantime
+      const current = this.current.value
+      if (attempt && current !== -1 && Number(current) !== this._adopted) return await this.selectCaptions(current, false)
 
       if (!this.set.subtitleLanguage) return // if lang set to none dont autoselect
 
@@ -301,10 +326,24 @@ export default class Subtitles {
       }
 
       await this.selectCaptions(tracks[0]![0])
-    }).catch(console.error)
+    }
+
+    const loadAttachments = () => {
+      native.attachments(this.selected.hash, this.selected.id).then(async attachments => {
+        const filtered = attachments.filter(attachment => (fontRx.test(attachment.filename) || attachment.mimetype.toLowerCase().includes('font')) && !this.fonts.includes(attachment.url))
+        const urls = filtered.map(a => a.url)
+        this.fonts.push(...urls)
+        await this.jassub?.ready
+        if (this.jassub?._destroyed) return
+        await this.jassub?.renderer.addFonts(urls)
+      }).catch(console.error)
+    }
+
+    const tracks = loadTracks().catch(console.error)
 
     native.subtitles(this.selected.hash, this.selected.id, async (subtitle, trackNumber) => {
-      await tracks.catch(() => {})
+      await tracks
+      if (this._destroyed) return
       const { events, meta } = this.track(trackNumber)
       // Metadata can arrive after playback has started on a cold torrent. In
       // that case the track entry is empty, so assume ASS (MKV subtitle blocks
@@ -317,13 +356,18 @@ export default class Subtitles {
 
       const selected = this.synthetic.get(Number(this.current.value))
       if (selected?.source === trackNumber) this.scheduleTranslation()
-      if (events.size === 1) this.scheduleDetection()
+      if (events.size === 1) {
+        // lists tracks which are only known by their cues so far
+        this._tracks.set(this._tracks.value)
+        this.scheduleDetection()
+      }
 
       const wasSelected = Number(this.current.value) === trackNumber
       // Adopt the first embedded track that actually produces cues if the track
       // list was empty when playback started.
       if (this.current.value === -1 && this.set.subtitleLanguage && !this._autoSelected) {
         this._autoSelected = true
+        this._adopted = trackNumber
         await this.selectCaptions(trackNumber)
         return
       }
@@ -334,14 +378,7 @@ export default class Subtitles {
       }
     }).catch(console.error)
 
-    native.attachments(this.selected.hash, this.selected.id).then(async attachments => {
-      const filtered = attachments.filter(attachment => (fontRx.test(attachment.filename) || attachment.mimetype.toLowerCase().includes('font')) && !this.fonts.includes(attachment.url))
-      const urls = filtered.map(a => a.url)
-      this.fonts.push(...urls)
-      await this.jassub?.ready
-      if (this.jassub?._destroyed) return
-      await this.jassub?.renderer.addFonts(urls)
-    }).catch(console.error)
+    loadAttachments()
   }
 
   async handleTransfer (e: { dataTransfer?: DataTransfer | null, clipboardData?: DataTransfer | null } & Event) {
@@ -391,6 +428,7 @@ export default class Subtitles {
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
     newtrack.meta = { type, header, number: trackNumber, name, language: detectCJKLanguage(header) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
+    this._tracks.set(this._tracks.value)
     this.scheduleDetection()
     if (this.current.value === -1) {
       await this.initSubtitleRenderer()
@@ -687,6 +725,7 @@ export default class Subtitles {
   destroy () {
     this._destroyed = true
     this._unsubscribe?.()
+    clearTimeout(this._retryTimer)
     clearTimeout(this._detectTimer)
     clearTimeout(this._translateTimer)
     this.jassub?.destroy()

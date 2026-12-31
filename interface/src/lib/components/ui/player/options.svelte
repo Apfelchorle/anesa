@@ -1,6 +1,5 @@
 <script lang='ts'>
   import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical'
-  import { tick } from 'svelte'
 
   import { Input } from '../input'
 
@@ -46,12 +45,20 @@
 
   export let open = false
 
-  let treeState: Writable<string[]>
+  let treeState: Writable<string[]> | undefined
+  let pendingPath: string[] | undefined
+
+  // the menu only exists once the dialog is open, so the path waits for it
+  $: if (treeState && pendingPath) {
+    treeState.set(pendingPath)
+    pendingPath = undefined
+  }
 
   export async function openPath (path: string[]) {
+    // the store of a previously closed menu is stale
+    if (!open) treeState = undefined
+    pendingPath = path
     open = true
-    await tick()
-    treeState.set(path)
   }
 
   let className: HTMLAttributes<HTMLDivElement>['class'] = ''
