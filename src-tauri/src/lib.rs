@@ -193,7 +193,7 @@ pub fn run() {
             // player menu can list and switch tracks, and keep wry's defaults.
             #[cfg(target_os = "windows")]
             let builder = builder.additional_browser_args(
-                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-blink-features=AudioVideoTracks",
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-blink-features=AudioVideoTracks --disable-direct-composition-video-overlays",
             );
 
             let window = builder.build()?;
