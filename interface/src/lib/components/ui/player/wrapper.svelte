@@ -176,7 +176,7 @@
           </div>
         {:then mediaInfo}
           {#if mediaInfo}
-            <div class='size-full player-shell' class:aspect-video={isMiniplayer} use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
+            <div class='size-full flex player-shell' class:aspect-video={isMiniplayer} use:playerEnter={!isMiniplayer && !$settings.legacyUI}>
               <Mediahandler {mediaInfo} />
             </div>
           {/if}
