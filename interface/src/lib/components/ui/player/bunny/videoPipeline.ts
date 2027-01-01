@@ -53,6 +53,7 @@ export default class VideoPipeline extends TypedEventTarget<VideoPipelineEventMa
   _playing = false
   _rafId = 0
   _dropsSincePresent = 0
+  _lastTimestamp = -Infinity
   _retries = 0
   _lastErrorAt = 0
   _retryTimer = 0
@@ -102,6 +103,7 @@ export default class VideoPipeline extends TypedEventTarget<VideoPipelineEventMa
     this.drained = false
     this.mediaEnd = 0
     this._dropsSincePresent = 0
+    this._lastTimestamp = -Infinity
     this.hasFrame = false
 
     if (!this._sink) {
@@ -217,6 +219,13 @@ export default class VideoPipeline extends TypedEventTarget<VideoPipelineEventMa
 
   _present (frame: VideoSample, clock: number) {
     const timestamp = frame.timestamp
+    // Never step back in time. Some decoders hand frames over out of order,
+    // which shows as the picture flicking back and forth.
+    if (timestamp < this._lastTimestamp) {
+      frame.close()
+      return
+    }
+    this._lastTimestamp = timestamp
     if (this._context) {
       frame.draw(this._context, 0, 0, this.canvas.width, this.canvas.height)
     }
