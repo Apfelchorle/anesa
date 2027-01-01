@@ -25,6 +25,9 @@ import TypedEventTarget from '#lib/modules/target'
 import { clamp } from '#lib/utils'
 
 const READY_AHEAD_SECONDS = 0.25
+// The UI redraws on every time and buffer update. Sending one per screen
+// refresh takes main thread time from video presentation.
+const UI_UPDATE_SECONDS = 0.2
 
 export type PlayerState = 'idle' | 'loading' | 'ready' | 'playing' | 'paused' | 'seeking' | 'ended' | 'error'
 
@@ -87,6 +90,8 @@ export default class MediaEngine extends TypedEventTarget<EngineEventMap> {
   _loading = false
   _seeking = 0
   _destroyed = false
+  _lastTimeEmit = 0
+  _lastBufferEmit = 0
   _preferredAudioLanguage = 'jpn'
   _wakeLock = new ScreenWakeLock()
   _firstTimestamp = 0
@@ -123,8 +128,12 @@ export default class MediaEngine extends TypedEventTarget<EngineEventMap> {
       const { bufferedFrames, underruns, active } = event.detail
       const end = Math.min(this.duration, this.audio.time + bufferedFrames / this.audio.inputRate)
       this.bufferedEnd = end
-      this._emit('buffered', { start: 0, end })
-      this._emit('stats', { bufferedFrames, underruns, active })
+      const now = performance.now()
+      if (now - this._lastBufferEmit >= UI_UPDATE_SECONDS * 1000) {
+        this._lastBufferEmit = now
+        this._emit('buffered', { start: 0, end })
+        this._emit('stats', { bufferedFrames, underruns, active })
+      }
       this._updateReadyState()
     })
     this.audio.addEventListener('error', (event) => {
@@ -134,7 +143,10 @@ export default class MediaEngine extends TypedEventTarget<EngineEventMap> {
       // No frame means the pipeline cannot present yet. Do not report
       // progress, so the clock shows the buffering state.
       if (!this.video.hasFrame) return
-      this._emit('timeupdate', { time: event.detail.time })
+      if (Math.abs(event.detail.time - this._lastTimeEmit) >= UI_UPDATE_SECONDS) {
+        this._lastTimeEmit = event.detail.time
+        this._emit('timeupdate', { time: event.detail.time })
+      }
       this._checkEnded(event.detail.time)
       this._updateReadyState()
     })

@@ -21,7 +21,8 @@ const MAX_CONSECUTIVE_DROPS = 5
 // Keep a small queue of decoded frames, so presentation can catch up after a
 // late decode or a seek. Android hardware decoders have a small pool of output
 // buffers, and each open frame holds one, so a large queue stalls the decoder.
-const PREFETCH_FRAMES = 3
+// Elsewhere a few more frames cover uneven decode times.
+const PREFETCH_FRAMES = navigator.userAgent.includes('Android') ? 3 : 6
 // A decoder can reject a decode while it tears down after a seek. A new
 // iterator usually succeeds, so retry before the error reaches the engine.
 const DECODE_RETRY_LIMIT = 5
