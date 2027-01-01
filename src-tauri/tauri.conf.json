@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Anesa",
+  "productName": "anesa",
   "version": "6.5.68",
   "identifier": "com.github.apfelchorle.anesa",
   "build": {
@@ -31,7 +31,7 @@
     ],
     "category": "Video",
     "shortDescription": "Torrent streaming made simple",
-    "longDescription": "Anesa - Torrent streaming made simple (Tauri/Rust)."
+    "longDescription": "anesa - Torrent streaming made simple (Tauri/Rust)."
   },
   "plugins": {
     "deep-link": {

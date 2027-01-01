@@ -61,7 +61,7 @@ export class W2GClient extends EventEmitter<{index: [number], player: [PlayerSta
   }, 1000 * 30)
 
   get inviteLink () {
-    return `https://hayase.watch/w2g/${this.code}`
+    return `anesa://w2g/${this.code}`
   }
 
   constructor (code: string, isHost: boolean, media?: MediaState) {

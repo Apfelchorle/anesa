@@ -25,7 +25,7 @@
 </SettingCard>
 
 <div class='pt-2 text-sm font-bold uppercase tracking-wide text-muted-foreground'>Player Behavior</div>
-<SettingCard let:id title='Use Custom Video Player' description='Enables the custom video player. This allows you to switch audio and video tracks and has better codec support, at the cost of higher CPU usage.'>
+<SettingCard let:id title='Use Custom Video Player' description='Enables the custom video player. This allows you to switch audio and video tracks and has better codec support, at the cost of higher CPU usage. (May Incur Visual glitches)'>
   <Switch {id} bind:checked={$settings.playerCustom} />
 </SettingCard>
 <SettingCard let:id title='Auto-Play Next Episode' description='Automatically starts playing next episode when a video ends.'>

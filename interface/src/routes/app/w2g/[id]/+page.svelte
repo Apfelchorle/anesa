@@ -45,7 +45,7 @@
     $w2globby?.destroy()
   }
   function invite () {
-    native.share({ title: 'Anesa W2G', text: 'Invite people to your Watch Together lobby', url: $w2globby?.inviteLink })
+    native.share({ title: 'anesa W2G', text: 'Invite people to your Watch Together lobby', url: $w2globby?.inviteLink })
   }
   onDestroy(() => {
     if ($w2globby?.destroyed) $w2globby = undefined
@@ -84,9 +84,17 @@
           maxlength={256}
           aria-label='Chat message'
           placeholder='Message' on:keydown={checkInput} />
-        <Button on:click={sendMessage} size='icon' class='border-0 shrink-0' variant='outline' aria-label='Send message'>
-          <SendHorizontal size={18} />
-        </Button>
+<!--        <Button on:click={sendMessage} size='icon' class='border-0 shrink-0' variant='outline' aria-label='Send message'>-->
+<!--          <SendHorizontal size={18} />-->
+<!--        </Button>-->
+        <TransitionButton on:click={sendMessage} size='icon' class='border-0 shrink-0' variant='outline' aria-label='Send message'>
+          <div slot='base'>
+            <SendHorizontal size={18} />
+          </div>
+          <div slot='transition'>
+            <Check class='size-4' />
+          </div>
+        </TransitionButton>
       </div>
     </div>
     <UserList users={processedUsers} />

@@ -33,6 +33,7 @@
     'myanimelist.net': true,
     'api.simkl.com': true,
     'kitsu.app': true,
+    'anesa.pages.dev': true,
     // First-party extension hosts (trusted extensions only).
     'nekobt.to': true,
     'feed.animetosho.net': true,
