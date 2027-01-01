@@ -75,7 +75,9 @@ export default class VideoPipeline extends TypedEventTarget<VideoPipelineEventMa
     super()
     this.canvas = canvas
     // not desynchronized: such a canvas can stay black in the miniplayer until it's moved
-    this._context = canvas.getContext('2d', { alpha: false }) ?? undefined
+    // willReadFrequently keeps the canvas off the GPU. This is a test for HEVC
+    // flicking between frames on Windows, and it costs CPU.
+    this._context = canvas.getContext('2d', { alpha: false, willReadFrequently: true }) ?? undefined
     this._getClock = getClock
   }
 
