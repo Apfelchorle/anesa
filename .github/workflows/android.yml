@@ -7,8 +7,7 @@ on:
     branches: [redesign]
     paths:
       - '.github/workflows/android.yml'
-      - 'src-tauri/android/**'
-      - 'src-tauri/Cargo.toml'
+      - 'src-tauri/**'
 
 permissions:
   contents: read

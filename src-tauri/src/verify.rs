@@ -1,8 +1,14 @@
+#[cfg(desktop)]
 use std::collections::HashSet;
+#[cfg(desktop)]
 use std::sync::mpsc;
+#[cfg(desktop)]
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::AppHandle;
+#[cfg(desktop)]
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+#[cfg(desktop)]
 use url::Url;
 
 #[tauri::command]

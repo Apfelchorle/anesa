@@ -224,18 +224,27 @@ pub async fn select_download<R: Runtime>(
     torrent: State<'_, TorrentState>,
     _kind: Option<String>,
 ) -> Result<Option<String>, String> {
-    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
-        return Ok(settings.get().torrent_path);
-    };
-    let path = folder.into_path().map_err(|e| e.to_string())?;
-    let validated = validate_download_dir(path.to_string_lossy().as_ref())?;
-    let mut path_str = validated.to_string_lossy().into_owned();
-    if !path_str.ends_with(std::path::MAIN_SEPARATOR) {
-        path_str.push(std::path::MAIN_SEPARATOR);
+    // Android and iOS have no folder picker here, so downloads stay where they are.
+    #[cfg(mobile)]
+    {
+        let _ = (app, torrent);
+        Ok(settings.get().torrent_path)
     }
-    settings.update(|s| s.torrent_path = Some(path_str.clone()));
-    torrent.backend().set_download_dir(&path_str).await?;
-    Ok(Some(path_str))
+    #[cfg(desktop)]
+    {
+        let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+            return Ok(settings.get().torrent_path);
+        };
+        let path = folder.into_path().map_err(|e| e.to_string())?;
+        let validated = validate_download_dir(path.to_string_lossy().as_ref())?;
+        let mut path_str = validated.to_string_lossy().into_owned();
+        if !path_str.ends_with(std::path::MAIN_SEPARATOR) {
+            path_str.push(std::path::MAIN_SEPARATOR);
+        }
+        settings.update(|s| s.torrent_path = Some(path_str.clone()));
+        torrent.backend().set_download_dir(&path_str).await?;
+        Ok(Some(path_str))
+    }
 }
 
 /// Spawn an external player for a localhost streaming URL.
@@ -992,24 +1001,29 @@ pub async fn torrent_update_peer_counts(
 
 #[tauri::command]
 pub fn torrent_download_progress(window: WebviewWindow, percent: f64) {
-    use tauri::window::{ProgressBarState, ProgressBarStatus};
-    let p = if percent.is_finite() {
-        percent.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let state = if p <= 0.0 || p >= 1.0 {
-        ProgressBarState {
-            status: Some(ProgressBarStatus::None),
-            progress: None,
-        }
-    } else {
-        ProgressBarState {
-            status: Some(ProgressBarStatus::Normal),
-            progress: Some((p * 100.0).round() as u64),
-        }
-    };
-    let _ = window.set_progress_bar(state);
+    #[cfg(desktop)]
+    {
+        use tauri::window::{ProgressBarState, ProgressBarStatus};
+        let p = if percent.is_finite() {
+            percent.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let state = if p <= 0.0 || p >= 1.0 {
+            ProgressBarState {
+                status: Some(ProgressBarStatus::None),
+                progress: None,
+            }
+        } else {
+            ProgressBarState {
+                status: Some(ProgressBarStatus::Normal),
+                progress: Some((p * 100.0).round() as u64),
+            }
+        };
+        let _ = window.set_progress_bar(state);
+    }
+    #[cfg(mobile)]
+    let _ = (window, percent);
 }
 
 #[tauri::command]
