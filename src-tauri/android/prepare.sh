@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation("rustls:rustls-platform-verifier:$version@aar")
+    implementation("org.rustls:rustls-platform-verifier:$version@aar")
 }
 GRADLE
 echo '-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }' > "$app/rustls.pro"
