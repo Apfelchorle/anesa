@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   # Runs when this file changes. Start it by hand once it is on the default branch.
   push:
-    branches: [redesign]
+    branches: [android-smoke-test]
     paths:
       - '.github/workflows/android.yml'
       - 'src-tauri/**'
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   apk:
-    name: APK (arm64)
+    name: APK (x86_64)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,7 +44,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: x86_64-linux-android
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -75,13 +75,11 @@ jobs:
           bash src-tauri/android/prepare.sh
 
       - name: Build APK
-        run: pnpm tauri android build --apk --target aarch64
+        run: pnpm tauri android build --apk --target x86_64
 
       - name: Sign APK
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_BASE64: ""
         run: |
           key="$RUNNER_TEMP/anesa.keystore"
           if [ -n "$KEYSTORE_BASE64" ]; then
@@ -98,11 +96,18 @@ jobs:
           "$tools/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
-            --out out/anesa-arm64.apk "$RUNNER_TEMP/aligned.apk"
+            --out out/anesa-x86_64.apk "$RUNNER_TEMP/aligned.apk"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v7
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: anesa-android
-          path: out/anesa-arm64.apk
-          if-no-files-found: error
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash smoke.sh
