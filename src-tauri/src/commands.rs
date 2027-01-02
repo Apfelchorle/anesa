@@ -83,21 +83,45 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn window_minimise(window: WebviewWindow) -> Result<(), String> {
-    window.minimize().map_err(|e| e.to_string())
+    #[cfg(desktop)]
+    {
+        window.minimize().map_err(|e| e.to_string())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Ok(())
+    }
 }
 
 #[tauri::command]
 pub fn window_maximise(window: WebviewWindow) -> Result<(), String> {
-    if window.is_maximized().map_err(|e| e.to_string())? {
-        window.unmaximize().map_err(|e| e.to_string())
-    } else {
-        window.maximize().map_err(|e| e.to_string())
+    #[cfg(desktop)]
+    {
+        if window.is_maximized().map_err(|e| e.to_string())? {
+            window.unmaximize().map_err(|e| e.to_string())
+        } else {
+            window.maximize().map_err(|e| e.to_string())
+        }
+    }
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Ok(())
     }
 }
 
 #[tauri::command]
 pub fn window_fullscreen(window: WebviewWindow, enabled: bool) -> Result<(), String> {
-    window.set_fullscreen(enabled).map_err(|e| e.to_string())
+    #[cfg(desktop)]
+    {
+        window.set_fullscreen(enabled).map_err(|e| e.to_string())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (window, enabled);
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -105,20 +129,36 @@ pub fn window_close(
     window: WebviewWindow,
     settings: State<'_, SettingsState>,
 ) -> Result<(), String> {
-    if settings.get().hide_to_tray {
-        window.hide().map_err(|e| e.to_string())
-    } else {
-        window.close().map_err(|e| e.to_string())
+    #[cfg(desktop)]
+    {
+        if settings.get().hide_to_tray {
+            window.hide().map_err(|e| e.to_string())
+        } else {
+            window.close().map_err(|e| e.to_string())
+        }
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (window, settings);
+        Ok(())
     }
 }
 
 #[tauri::command]
 pub fn window_focus(window: WebviewWindow) -> Result<(), String> {
-    if window.is_minimized().map_err(|e| e.to_string())? {
-        window.unminimize().map_err(|e| e.to_string())?;
+    #[cfg(desktop)]
+    {
+        if window.is_minimized().map_err(|e| e.to_string())? {
+            window.unminimize().map_err(|e| e.to_string())?;
+        }
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())
     }
-    window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -143,7 +183,10 @@ pub fn set_zoom(
     } else {
         1.0
     };
+    #[cfg(desktop)]
     window.set_zoom(clamped).map_err(|e| e.to_string())?;
+    #[cfg(mobile)]
+    let _ = window;
     Ok(settings.update(|s| s.zoom = clamped))
 }
 

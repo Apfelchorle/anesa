@@ -7,6 +7,18 @@ use url::Url;
 
 #[tauri::command]
 pub async fn open_anilist_verification(app: AppHandle) -> Result<String, String> {
+    // A second window is not available on Android or iOS.
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Err("AniList verification is not available on this device yet".to_string())
+    }
+    #[cfg(desktop)]
+    verify_in_window(app).await
+}
+
+#[cfg(desktop)]
+async fn verify_in_window(app: AppHandle) -> Result<String, String> {
     // Reuse an existing verification window if one is open.
     if let Some(existing) = app.get_webview_window("anilist-verify") {
         let _ = existing.set_focus();

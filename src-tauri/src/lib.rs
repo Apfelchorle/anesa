@@ -1,6 +1,8 @@
 #[macro_use]
 mod macros;
 
+#[cfg(target_os = "android")]
+mod android_tls;
 pub mod cast;
 mod commands;
 mod discord;
@@ -15,6 +17,7 @@ mod settings;
 mod sleep;
 mod torrent;
 mod translate;
+#[cfg(desktop)]
 mod tray;
 mod verify;
 
@@ -46,19 +49,23 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_store::Builder::default().build())
-        .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
+        .plugin(tauri_plugin_deep_link::init());
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+        for arg in argv {
+            if arg.starts_with("hayase://") || arg.starts_with("anesa://") {
+                protocol::handle_deep_link(app, &arg);
             }
-            for arg in argv {
-                if arg.starts_with("hayase://") || arg.starts_with("anesa://") {
-                    protocol::handle_deep_link(app, &arg);
-                }
-            }
-        }))
+        }
+    }));
+
+    let builder = builder
         .setup(|app| {
             // Load settings from the platform app-config dir, importing legacy Electron settings once.
             let config_dir = app.path().app_config_dir()?;
@@ -102,7 +109,14 @@ pub fn run() {
                 .as_deref()
                 .filter(|p| !p.trim().is_empty())
                 .map(std::path::PathBuf::from)
-                .unwrap_or_else(|| std::env::temp_dir().join("webtorrent"));
+                .unwrap_or_else(|| {
+                    // Android apps cannot write to the system temp directory.
+                    #[cfg(target_os = "android")]
+                    if let Ok(cache) = app.path().app_cache_dir() {
+                        return cache.join("webtorrent");
+                    }
+                    std::env::temp_dir().join("webtorrent")
+                });
             let torrent_data_dir = app
                 .path()
                 .app_data_dir()
@@ -160,19 +174,13 @@ pub fn run() {
             app.manage(PlayerState::default());
             app.manage(discord::DiscordState::new());
 
+            #[cfg(desktop)]
             tray::setup_tray(app.handle())?;
 
             // Create the main window in Rust so we can install a strict navigation guard.
             let app_handle = app.handle().clone();
             let builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title("Anesa")
-                    .inner_size(1600.0, 900.0)
-                    .min_inner_size(480.0, 360.0)
-                    .decorations(false)
-                    // Tauri's own file drop handler blocks HTML5 drop events on Windows.
-                    .disable_drag_drop_handler()
-                    .shadow(true)
                     .initialization_script(include_str!("../init-bridge.js"))
                     .on_navigation(move |url| {
                         if is_internal_url(url) {
@@ -188,6 +196,16 @@ pub fn run() {
                         false
                     });
 
+            #[cfg(desktop)]
+            let builder = builder
+                .title("Anesa")
+                .inner_size(1600.0, 900.0)
+                .min_inner_size(480.0, 360.0)
+                .decorations(false)
+                // Tauri's own file drop handler blocks HTML5 drop events on Windows.
+                .disable_drag_drop_handler()
+                .shadow(true);
+
             // WebView2 (Chromium) hides HTMLMediaElement.audioTracks/videoTracks
             // behind the AudioVideoTracks feature, unlike WebKit. Enable it so the
             // player menu can list and switch tracks, and keep wry's defaults.
@@ -196,10 +214,13 @@ pub fn run() {
                 "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-blink-features=AudioVideoTracks --disable-direct-composition-video-overlays",
             );
 
+            #[cfg_attr(mobile, allow(unused_variables))]
             let window = builder.build()?;
 
             // Hide-to-tray behavior on close request.
+            #[cfg(desktop)]
             let app_handle = app.handle().clone();
+            #[cfg(desktop)]
             window.on_window_event(move |event| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if let Some(state) = app_handle.try_state::<SettingsState>() {

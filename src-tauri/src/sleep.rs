@@ -1,10 +1,13 @@
 //! Native half of sleep mode: slower torrents, moon-badged icons and a window out of the way.
 //! The slower limit is applied to the running session only, so it is never written to settings.
 
-use tauri::{image::Image, AppHandle, Manager, State};
+#[cfg(desktop)]
+use tauri::Manager;
+use tauri::{image::Image, AppHandle, State};
 
 use crate::settings::SettingsState;
 use crate::torrent::TorrentState;
+#[cfg(desktop)]
 use crate::tray::TRAY_ID;
 
 const SPEED_FACTOR: f64 = 0.01;
@@ -20,6 +23,7 @@ fn sleeping_speed(configured: f64) -> f64 {
     base * SPEED_FACTOR
 }
 
+#[cfg_attr(mobile, allow(dead_code))]
 /// Draws a crescent moon on a dark disc into an RGBA buffer.
 fn draw_moon(rgba: &mut [u8], width: u32, height: u32, cx: f32, cy: f32, radius: f32) {
     let inside = |x: f32, y: f32, ox: f32, oy: f32, r: f32| {
@@ -47,6 +51,7 @@ fn draw_moon(rgba: &mut [u8], width: u32, height: u32, cx: f32, cy: f32, radius:
     }
 }
 
+#[cfg_attr(mobile, allow(dead_code))]
 /// The app icon with the moon in its bottom right corner.
 fn badged(icon: &Image<'_>) -> Image<'static> {
     let (width, height) = (icon.width(), icon.height());
@@ -84,29 +89,34 @@ pub async fn set_sleep_mode(
     }
     torrent.backend().update_settings(&limits).await?;
 
-    if let (Some(tray), Some(icon)) = (app.tray_by_id(TRAY_ID), app.default_window_icon()) {
-        let (icon, tooltip) = if asleep {
-            (badged(icon), "Anesa (asleep)")
-        } else {
-            (icon.clone(), "Anesa")
-        };
-        tray.set_icon(Some(icon)).map_err(|e| e.to_string())?;
-        tray.set_tooltip(Some(tooltip)).map_err(|e| e.to_string())?;
-    }
-
-    if let Some(window) = app.get_webview_window("main") {
-        #[cfg(target_os = "windows")]
-        window
-            .set_overlay_icon(asleep.then(overlay))
-            .map_err(|e| e.to_string())?;
-        if asleep {
-            if current.hide_to_tray {
-                window.hide().map_err(|e| e.to_string())?;
+    #[cfg(desktop)]
+    {
+        if let (Some(tray), Some(icon)) = (app.tray_by_id(TRAY_ID), app.default_window_icon()) {
+            let (icon, tooltip) = if asleep {
+                (badged(icon), "Anesa (asleep)")
             } else {
-                window.minimize().map_err(|e| e.to_string())?;
+                (icon.clone(), "Anesa")
+            };
+            tray.set_icon(Some(icon)).map_err(|e| e.to_string())?;
+            tray.set_tooltip(Some(tooltip)).map_err(|e| e.to_string())?;
+        }
+
+        if let Some(window) = app.get_webview_window("main") {
+            #[cfg(target_os = "windows")]
+            window
+                .set_overlay_icon(asleep.then(overlay))
+                .map_err(|e| e.to_string())?;
+            if asleep {
+                if current.hide_to_tray {
+                    window.hide().map_err(|e| e.to_string())?;
+                } else {
+                    window.minimize().map_err(|e| e.to_string())?;
+                }
             }
         }
     }
+    #[cfg(mobile)]
+    let _ = app;
     Ok(())
 }
 
